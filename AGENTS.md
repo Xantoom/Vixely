@@ -18,9 +18,12 @@ bun run typecheck && bun run lint && bun run fmt:check && bun run test
 bun run test:rust
 ```
 
-- Browser scenarios are in `e2e/` (see its README). Run them with `JOBS=1` when a result looks odd: under load the dev
-  server makes some of them time out. `BASE=http://localhost:5400` points them at a dev server on another port.
 - After changing a patched package, delete `node_modules/.vite` and restart the dev server.
+- `FFMPEG=/path/to/ffmpeg bun scripts/app-samples.ts` rewrites the example files the editors offer (`public/samples/`).
+  The home page pictures (`public/shots/`, 1920 and 960 px WebP, light and dark) and `public/og-image.png` are taken from
+  the app by hand.
+- A page can `import('/src/...')` from the dev server but `/@fs` paths fail: put temporary probe modules in `src/` and
+  delete them after.
 
 ## Layout
 
@@ -28,7 +31,9 @@ bun run test:rust
 - `src/workers`: everything heavy runs off the main thread. `src/document`: rules shared by timed editors.
 - `src/app`: site shell, pages and the service worker's client; `messages/`: every string, in both languages.
 - `patches/`: bun patches of Mediabunny (TrueHD in transport streams, HDR, 10 bits) and JASSUB. Port them when upgrading: `bun patch <pkg>`,
-  reapply with `patch -p1`, delete any `.rej` or `.orig` left behind, then `bun patch --commit`.
+  reapply with `patch -p1`, delete any `.rej` or `.orig` left behind, then `bun patch --commit`. bun applies patches
+  without fuzz: on a shifted file it can insert hunks at the wrong line and still succeed. Only `dist/modules` is
+  patched; `src/media/mediabunny-patch.test.ts` guards the M2TS path.
 - `vendor/`: gifski without threads for WebAssembly, truehd without what took 15 GB to compile; see their `VIXELY.md`.
 
 ## Rules of the product
@@ -37,6 +42,8 @@ bun run test:rust
 - Encoding on the graphics card that fails offers a retry in software. No silent fallback.
 - A size limit is a ceiling: it never inflates a file, and estimates must be honest.
 - 7.1 TrueHD is decoded as 5.1, because Web Audio drops dialogue with 8 channels; copying keeps the 7.1.
+- Never cut features, codecs, fallbacks or format support to save download size. Size cuts are only those that lose
+  nothing (lazy loading, deduplication, compression).
 
 ## Rules of the interface
 
@@ -49,6 +56,19 @@ bun run test:rust
 - Phones: media full width at the top, then the timeline, the panel and the tool bar at the bottom.
 - Aim for 120 fps: animate only `transform` and `opacity`, no CSS blur on large areas.
 - Check every interface change in French and English at 1440, 1100, 820 and 390 px, light and dark.
+- Home: a big drop zone at the top (phones too), then a plain list of what the app does.
+- Behind media: a blurred ambient copy of the picture (`Ambient`), never flat black. Phones: full-bleed media, no black
+  bars.
+- Info panel: never repeat the file name, flag only what can't play. Tooltips never repeat visible words.
+- One shared player bar (`PlayerControls`) for video, GIF and audio: time and fit on the left, play centred, volume
+  bubble left of the track menus.
+- Compare: a hold-to-compare button plus a side-by-side toggle with a draggable line (original on the left).
+- Video editor: no multi-track montage. The Info timeline only seeks; cutting is in Edit. Sound and subtitle tracks are
+  one HandBrake-style Tracks tab (one table per kind, one line unfolds at a time).
+- Clicking a subtitle line seeks to its start, even while playing. GIFs loop with a stop button; over 1 min they start
+  paused.
+- Menus: a fixed title, the check on the left, the selected item not bold.
+- Panels slide open without making the rest of the app jump.
 
 ## Local files
 

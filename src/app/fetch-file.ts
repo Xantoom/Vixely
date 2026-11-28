@@ -47,7 +47,7 @@ export async function fetchFile(address: string, signal?: AbortSignal): Promise<
 	return new File([blob], nameFrom(url, response), { type: blob.type });
 }
 
-/** The example each editor offers, made for Vixely (e2e/app-samples.ts). */
+/** The example each editor offers, made for Vixely (scripts/app-samples.ts). */
 const SAMPLES: Record<MediaKind, string> = {
 	video: 'sunset.mkv',
 	image: 'lake.jpg',

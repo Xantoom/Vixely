@@ -2,7 +2,7 @@ import { getLocale } from '@/paraglide/runtime.js';
 import { useTheme } from '../theme';
 
 /**
- * A picture of the app (e2e/screenshots.ts), in the theme and language on screen. `sizes` says
+ * A picture of the app (public/shots), in the theme and language on screen. `sizes` says
  * how wide it is shown, so phones load the small one.
  */
 export function Shot({

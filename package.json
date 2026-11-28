@@ -62,6 +62,7 @@
 	},
 	"devDependencies": {
 		"@inlang/paraglide-js": "^3.2.2",
+		"@napi-rs/canvas": "1.2.1",
 		"@shadcn/lint": "^0.2.5",
 		"@tailwindcss/vite": "^4.3.5",
 		"@tanstack/router-plugin": "^1.169.0",

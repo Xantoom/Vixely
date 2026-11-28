@@ -6,10 +6,10 @@ name: CI
 on:
     push:
         branches: [main]
-        paths-ignore: ['**.md', 'e2e/**', 'LICENSE']
+        paths-ignore: ['**.md', 'LICENSE']
     pull_request:
         branches: [main]
-        paths-ignore: ['**.md', 'e2e/**', 'LICENSE']
+        paths-ignore: ['**.md', 'LICENSE']
     workflow_dispatch:
 
 permissions:

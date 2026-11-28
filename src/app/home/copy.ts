@@ -6,7 +6,7 @@ import type { MediaKind } from '@/editors/registry';
 import { getLocale } from '@/paraglide/runtime.js';
 
 interface ShotCopy {
-	/** The picture, in public/shots (e2e/screenshots.ts). */
+	/** The picture, in public/shots (taken from the app in light and dark, 1920 and 960 px WebP). */
 	name: string;
 	caption: string;
 	alt: string;

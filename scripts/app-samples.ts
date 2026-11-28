@@ -3,7 +3,7 @@
  * here, so they carry no one else's rights: a painted landscape, the same landscape as a 10 s
  * video at sunset with music and English and French subtitles, a GIF of it, and the music alone.
  *
- *   FFMPEG=/path/to/ffmpeg bun app-samples.ts
+ *   FFMPEG=/path/to/ffmpeg bun scripts/app-samples.ts
  */
 import { createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
