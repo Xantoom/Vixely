@@ -374,6 +374,11 @@ export const useSession = create<SessionState>((set, get) => ({
 	},
 }));
 
+/** Whether at least one editor has a file or a batch loaded. */
+export function hasOpenFile(state: Pick<SessionState, 'opened' | 'batch'>): boolean {
+	return Object.keys(state.opened).length > 0 || state.batch !== null;
+}
+
 /** The file `kind`'s editor has open, if any. */
 export function useOpened(kind: MediaKind): OpenedFile | null {
 	return useSession((state) => state.opened[kind] ?? null);

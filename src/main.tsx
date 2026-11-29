@@ -5,10 +5,10 @@ import { tooltips } from 'xantoom-design/js';
 import { countPage } from './app/analytics';
 import { ErrorScreen } from './app/ErrorScreen';
 import { barePath, localePath, setAddressReplacer, startLocale } from './app/locale';
-import { applyUpdate, startPwa, usePwa, warmApp } from './app/pwa';
+import { autoUpdateWhenIdle, startPwa, warmApp } from './app/pwa';
 import { isMediaKind } from './editors/registry';
 import { clearLeftovers } from './media/save-target';
-import { useSession } from './media/session';
+import { hasOpenFile, useSession } from './media/session';
 import { routeTree } from './routeTree.gen';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
@@ -63,20 +63,16 @@ try {
 }
 
 /**
- * A new version takes over by itself when nothing would be lost: no file is open, and the visitor
- * goes to another page or leaves the tab. With a file open, the button in the bar asks.
+ * A new version takes over automatically whenever no file is loaded in an editor (and none is being
+ * opened). With a file open, the button in the bar asks before reloading.
  */
-const nothingOpen = () => {
-	const { opened, batch } = useSession.getState();
-	return Object.keys(opened).length === 0 && !batch;
-};
-const updateFree = () => usePwa.getState().updateReady && nothingOpen();
-router.subscribe('onBeforeNavigate', ({ toLocation, pathChanged }) => {
-	if (pathChanged && updateFree()) applyUpdate(new URL(toLocation.publicHref, location.origin).href);
-});
-document.addEventListener('visibilitychange', () => {
-	if (document.visibilityState === 'hidden' && updateFree()) applyUpdate();
-});
+autoUpdateWhenIdle(
+	() => {
+		const state = useSession.getState();
+		return !hasOpenFile(state) && state.reading === null;
+	},
+	(listener) => useSession.subscribe(listener),
+);
 
 // Counted once the page has its title, which its own effects set.
 router.subscribe('onResolved', ({ toLocation }) => {

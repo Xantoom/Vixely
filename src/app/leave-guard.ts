@@ -9,6 +9,12 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
 	event.preventDefault();
 }
 
+/** Clears active unload holds when the user already confirmed leaving (such as applying an update). */
+export function allowLeave() {
+	holds.clear();
+	window.removeEventListener('beforeunload', onBeforeUnload);
+}
+
 /**
  * Asks before the tab closes or reloads while `active`: the browser's own "Leave site?" question.
  * Leaving within the app is not affected.

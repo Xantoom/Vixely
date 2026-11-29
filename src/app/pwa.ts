@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { allowLeave } from './leave-guard';
 
 /**
  * The installed app and its service worker (src/service-worker.ts): offline use, updates, and the
@@ -20,7 +21,7 @@ declare global {
 }
 
 interface PwaState {
-	/** A new version is ready: it takes over when the page reloads through `update`. */
+	/** A new version is ready: it takes over when the page reloads through `applyUpdate`. */
 	updateReady: boolean;
 	/** The browser offers to install the site as an app. */
 	installable: boolean;
@@ -30,6 +31,9 @@ export const usePwa = create<PwaState>(() => ({ updateReady: false, installable:
 
 let registration: ServiceWorkerRegistration | null = null;
 let installPrompt: InstallPrompt | null = null;
+let controlled = false;
+let silentWorker: ServiceWorker | null = null;
+let reloading = false;
 
 /** Whether the connection is one to spare: no data saver, not 2G. */
 export function generousConnection(): boolean {
@@ -55,15 +59,58 @@ export function warmApp() {
 	else setTimeout(ask, 3000);
 }
 
+/** Built JS and CSS files this page loaded, used to tell whether a worker serves the same build. */
+function pageAssets(): string[] {
+	return [
+		...document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'),
+		...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href]'),
+	]
+		.map((el) => new URL(el instanceof HTMLScriptElement ? el.src : el.href).pathname)
+		.filter((path) => path.startsWith('/assets/'));
+}
+
+/** Whether `worker` already owns the exact assets running in this page. */
+async function matchesPage(worker: ServiceWorker): Promise<boolean> {
+	const paths = pageAssets();
+	if (paths.length === 0) return false;
+	return new Promise((resolve) => {
+		const channel = new MessageChannel();
+		const timer = setTimeout(() => {
+			channel.port1.onmessage = null;
+			resolve(false);
+		}, 500);
+		channel.port1.onmessage = (event: MessageEvent<unknown>) => {
+			clearTimeout(timer);
+			resolve(event.data === true);
+		};
+		try {
+			worker.postMessage({ type: 'has', paths }, [channel.port2]);
+		} catch {
+			clearTimeout(timer);
+			resolve(false);
+		}
+	});
+}
+
+async function handleWaiting(waiting: ServiceWorker) {
+	if (await matchesPage(waiting)) {
+		// The page already loaded this build from the network: let the new worker take over silently.
+		silentWorker = waiting;
+		waiting.postMessage({ type: 'update' });
+		return;
+	}
+	usePwa.setState({ updateReady: true });
+}
+
 function watch(found: ServiceWorkerRegistration) {
 	registration = found;
-	if (found.waiting && navigator.serviceWorker.controller) usePwa.setState({ updateReady: true });
+	if (found.waiting && navigator.serviceWorker.controller) void handleWaiting(found.waiting);
 	found.addEventListener('updatefound', () => {
 		const installing = found.installing;
 		installing?.addEventListener('statechange', () => {
 			if (installing.state !== 'installed') return;
 			// The first worker of a visit is no update: it simply starts.
-			if (navigator.serviceWorker.controller) usePwa.setState({ updateReady: true });
+			if (navigator.serviceWorker.controller) void handleWaiting(installing);
 		});
 	});
 }
@@ -80,6 +127,24 @@ export function startPwa() {
 	});
 
 	if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+	controlled = Boolean(navigator.serviceWorker.controller);
+	navigator.serviceWorker.addEventListener('controllerchange', () => {
+		const active = navigator.serviceWorker.controller;
+		if (!controlled) {
+			controlled = Boolean(active);
+			return;
+		}
+		if (reloading) return;
+		if (active && active === silentWorker) {
+			silentWorker = null;
+			return;
+		}
+		silentWorker = null;
+		if (!active) return;
+		void matchesPage(active).then((same) => {
+			if (!same) usePwa.setState({ updateReady: true });
+		});
+	});
 	window.addEventListener('load', () => {
 		navigator.serviceWorker
 			.register('/sw.js')
@@ -90,6 +155,9 @@ export function startPwa() {
 			.catch(() => {
 				// Without it the site still works, online.
 			});
+	});
+	window.addEventListener('online', () => {
+		void registration?.update().catch(() => {});
 	});
 	// Long sessions look for a new version now and then.
 	setInterval(
@@ -105,17 +173,41 @@ export function startPwa() {
  * new worker has taken over. Files open are closed by it: the button asks first (UpdateButton).
  */
 export function applyUpdate(href = location.href) {
+	if (reloading) return;
+	reloading = true;
+	allowLeave();
 	const go = () => {
 		if (href === location.href) location.reload();
 		else location.assign(href);
 	};
 	const waiting = registration?.waiting;
-	if (!waiting) {
+	if (!waiting || waiting.state === 'redundant') {
 		go();
 		return;
 	}
 	navigator.serviceWorker.addEventListener('controllerchange', go, { once: true });
 	waiting.postMessage({ type: 'update' });
+}
+
+/**
+ * Applies a ready update automatically whenever `canUpdate()` is true: both when a new version
+ * arrives and when `subscribe` signals the app became idle (such as closing the last open file).
+ */
+export function autoUpdateWhenIdle(
+	canUpdate: () => boolean,
+	subscribe: (listener: () => void) => () => void,
+	apply: () => void = applyUpdate,
+): () => void {
+	const check = () => {
+		if (usePwa.getState().updateReady && canUpdate()) apply();
+	};
+	const unsubPwa = usePwa.subscribe(check);
+	const unsubIdle = subscribe(check);
+	check();
+	return () => {
+		unsubPwa();
+		unsubIdle();
+	};
 }
 
 /** Shows the browser's install question. */

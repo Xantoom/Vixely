@@ -20,6 +20,7 @@ interface FetchEvent extends ExtendableEvent {
 interface ExtendableMessageEvent extends ExtendableEvent {
 	readonly data: unknown;
 	readonly source: { postMessage(message: unknown): void } | null;
+	readonly ports: readonly MessagePort[];
 }
 interface WorkerScope {
 	readonly location: Location;
@@ -70,6 +71,14 @@ self.addEventListener('message', (event) => {
 	const data: unknown = event.data;
 	const type = typeof data === 'object' && data !== null && 'type' in data ? data.type : null;
 	if (type === 'update') void self.skipWaiting();
+	if (type === 'has') {
+		const paths = typeof data === 'object' && data !== null && 'paths' in data ? data.paths : null;
+		const match =
+			Array.isArray(paths) &&
+			paths.length > 0 &&
+			paths.every((path) => typeof path === 'string' && everything.has(path));
+		event.ports[0]?.postMessage(match);
+	}
 	// Cached a few at a time, so the page stays quick while it happens.
 	if (type === 'warm') event.waitUntil(warm());
 	if (type === 'take-shared') event.waitUntil(takeShared(event));
