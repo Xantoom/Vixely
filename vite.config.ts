@@ -32,7 +32,7 @@ export default defineConfig({
 			},
 		},
 		tanstackRouter({ target: 'react', autoCodeSplitting: true }),
-		react(),
+		react({ compiler: true }),
 		tailwindcss(),
 		paraglideVitePlugin({
 			project: './project.inlang',
