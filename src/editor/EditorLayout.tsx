@@ -6,7 +6,6 @@ import {
 	House,
 	Keyboard,
 	Languages,
-	Monitor,
 	Moon,
 	Redo2,
 	Scan,
@@ -27,6 +26,7 @@ import {
 	useRef,
 	useState,
 } from 'react';
+import { SystemIcon } from 'xantoom-design/react';
 import { AppBar, type EditorActions } from '@/app/AppBar';
 import { entranceSide, useEditorEntrance, useShownOnce } from '@/app/editor-motion';
 import { changeLocale, LOCALE_NAMES } from '@/app/locale';
@@ -461,7 +461,7 @@ export function EditorLayout({
 				[
 					['light', m.theme_light(), Sun],
 					['dark', m.theme_dark(), Moon],
-					['system', m.theme_system(), Monitor],
+					['system', m.theme_system(), SystemIcon],
 				] as const
 			)
 				.filter(([id]) => id !== themeMode)

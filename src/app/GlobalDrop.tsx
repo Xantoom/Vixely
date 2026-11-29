@@ -172,7 +172,7 @@ export function GlobalDrop() {
 			data-media={editor}
 			className="pointer-events-none fixed inset-2 z-50 grid place-items-center rounded-lg border-2 border-dashed border-[var(--ed)] bg-[color-mix(in_srgb,var(--x-bg)_70%,transparent)]"
 		>
-			<span className="bg-ed text-ed-ink rounded-md px-4 py-2 text-lg font-semibold">{m.drop_anywhere()}</span>
+			<span className="bg-ed text-ed-ink rounded-md px-4 py-2 text-md font-semibold">{m.drop_anywhere()}</span>
 		</div>
 	);
 }

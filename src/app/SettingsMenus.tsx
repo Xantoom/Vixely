@@ -1,4 +1,5 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
+import { SystemIcon, ThemeCycle } from 'xantoom-design/react';
 import { m } from '@/paraglide/messages.js';
 import { locales } from '@/paraglide/runtime.js';
 import { Flag } from '@/ui/Flag';
@@ -22,33 +23,21 @@ export function LanguageMenu() {
 	);
 }
 
-const THEME_ICONS = { light: Sun, dark: Moon, system: Monitor } as const;
-
-/** Light, dark or the system's theme; the button shows the mode chosen. */
+/** Light, dark or the system's theme: the design system's switch, one press to the next; the button shows the mode chosen. */
 export function ThemeMenu() {
 	const { mode } = useTheme();
-	const Icon = THEME_ICONS[mode];
-	const labels: Record<ThemeMode, string> = {
-		light: m.theme_light(),
-		dark: m.theme_dark(),
-		system: m.theme_system(),
-	};
+	const name = (id: ThemeMode): string =>
+		m.command_theme({ name: { light: m.theme_light(), dark: m.theme_dark(), system: m.theme_system() }[id] });
 	return (
-		<Menu
-			label={m.theme_menu()}
-			title={m.theme_menu()}
+		<ThemeCycle
 			value={mode}
-			items={(['light', 'dark', 'system'] as const).map((id) => {
-				const ItemIcon = THEME_ICONS[id];
-				return {
-					value: id,
-					label: labels[id],
-					leading: <ItemIcon className="size-[1.05rem]" aria-hidden="true" />,
-				};
-			})}
+			labels={{ system: name('system'), light: name('light'), dark: name('dark') }}
+			icons={{
+				system: <SystemIcon className="size-5" />,
+				light: <Sun className="size-5" />,
+				dark: <Moon className="size-5" />,
+			}}
 			onChange={setThemeMode}
-		>
-			<Icon className="size-5" aria-hidden="true" />
-		</Menu>
+		/>
 	);
 }

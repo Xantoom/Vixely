@@ -1,5 +1,5 @@
-import { Search } from 'lucide-react';
-import { type ComponentType, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ComponentType, useState } from 'react';
+import { type CommandGroup, CommandPalette as DsCommandPalette, Dialog } from 'xantoom-design/react';
 import { m } from '@/paraglide/messages.js';
 
 export interface Command {
@@ -11,102 +11,60 @@ export interface Command {
 	run: () => void;
 }
 
-/** A modal dialog drawn by the app: centred near the top, closed by Escape or a click outside. */
-function Dialog({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-	const ref = useRef<HTMLDialogElement>(null);
-	useEffect(() => {
-		const dialog = ref.current;
-		// Removing the element closes it: closing it here would report a close to the parent, which
-		// React's double mount in development would take for the user's.
-		if (dialog && !dialog.open) dialog.showModal();
-	}, []);
-	return (
-		<dialog
-			ref={ref}
-			aria-label={label}
-			onClose={onClose}
-			onClick={(event) => {
-				if (event.target === event.currentTarget) onClose();
-			}}
-			className="bg-raised text-fg animate-[pop_0.24s_var(--ease-spring)] mx-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] overflow-hidden rounded-lg p-0 shadow-[0_24px_64px_-16px_rgb(0_0_0/0.35),0_0_0_1px_var(--x-line)] backdrop:bg-black/35 backdrop:backdrop-blur-[3px]"
-		>
-			{children}
-		</dialog>
-	);
-}
-
 /** Folds accents and case, so « regl » finds « Réglages ». */
 function fold(text: string): string {
 	return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
-/** Every action of the editor, found by typing a few letters (Ctrl or ⌘ + K). */
+/** Which group a command falls in, from its id. */
+function groupOf(id: string): 'editors' | 'theme' | 'language' | 'actions' {
+	if (id.startsWith('editor-')) return 'editors';
+	if (id.startsWith('theme-')) return 'theme';
+	if (id.startsWith('language-')) return 'language';
+	return 'actions';
+}
+
+/**
+ * Every action of the editor, found by typing a few letters (Ctrl or ⌘ + K): the design system's command palette,
+ * shown while it is mounted.
+ */
 export function CommandPalette({ commands, onClose }: { commands: Command[]; onClose: () => void }) {
 	const [query, setQuery] = useState('');
-	const [selected, setSelected] = useState(0);
-	const listId = useId();
-	const shown = commands.filter((command) => fold(command.label).includes(fold(query.trim())));
-	const index = Math.min(selected, shown.length - 1);
-	const run = (command: Command | undefined) => {
-		if (!command) return;
-		onClose();
-		command.run();
+	const needle = fold(query.trim());
+	const shown = commands.filter((command) => fold(command.label).includes(needle));
+	const names = {
+		actions: m.command_actions(),
+		editors: m.command_editors(),
+		theme: m.theme_menu(),
+		language: m.language_menu(),
 	};
+	const groups: CommandGroup[] = (['actions', 'editors', 'theme', 'language'] as const).map((id) => ({
+		id,
+		label: names[id],
+		items: shown
+			.filter((command) => groupOf(command.id) === id)
+			.map((command) => {
+				const Icon = command.icon;
+				return {
+					id: command.id,
+					label: command.label,
+					icon: <Icon className="size-5" aria-hidden="true" />,
+					hint: command.keys ? <Keys keys={command.keys} /> : undefined,
+					onSelect: command.run,
+				};
+			}),
+	}));
 	return (
-		<Dialog label={m.command_search()} onClose={onClose}>
-			<div className="border-line flex items-center gap-3 border-b px-5">
-				<Search className="text-fg-faint size-5 flex-none" aria-hidden="true" />
-				<input
-					autoFocus
-					role="combobox"
-					aria-expanded="true"
-					aria-controls={listId}
-					aria-activedescendant={shown[index] ? `${listId}-${shown[index].id}` : undefined}
-					value={query}
-					placeholder={m.command_search()}
-					onChange={(event) => {
-						setQuery(event.target.value);
-						setSelected(0);
-					}}
-					onKeyDown={(event) => {
-						if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-							event.preventDefault();
-							const step = event.key === 'ArrowDown' ? 1 : -1;
-							setSelected((index + step + shown.length) % Math.max(1, shown.length));
-						} else if (event.key === 'Enter') {
-							event.preventDefault();
-							run(shown[index]);
-						}
-					}}
-					className="text-lead h-14 flex-1 bg-transparent outline-none"
-				/>
-			</div>
-			<div id={listId} role="listbox" aria-label={m.command_search()} className="max-h-[22rem] overflow-auto p-2">
-				{shown.length === 0 && <p className="text-ui text-fg-faint px-3 py-4">{m.command_none()}</p>}
-				{shown.map((command, position) => {
-					const Icon = command.icon;
-					return (
-						<div
-							key={command.id}
-							id={`${listId}-${command.id}`}
-							role="option"
-							aria-selected={position === index}
-							onPointerMove={() => {
-								setSelected(position);
-							}}
-							onClick={() => {
-								run(command);
-							}}
-							className="text-ui aria-selected:bg-ed-soft aria-selected:text-ed-text flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5"
-						>
-							<Icon className="size-5 flex-none" aria-hidden="true" />
-							<span className="flex-1">{command.label}</span>
-							{command.keys && <Keys keys={command.keys} />}
-						</div>
-					);
-				})}
-			</div>
-		</Dialog>
+		<DsCommandPalette
+			open
+			onClose={onClose}
+			label={m.command_search()}
+			placeholder={m.command_search()}
+			query={query}
+			onQueryChange={setQuery}
+			groups={groups}
+			empty={m.command_none()}
+		/>
 	);
 }
 
@@ -115,10 +73,7 @@ function Keys({ keys }: { keys: string }) {
 	return (
 		<span className="flex gap-1">
 			{keys.split(' ').map((key) => (
-				<kbd
-					key={key}
-					className="text-caption text-fg-faint min-w-6 rounded-[0.35rem] px-1.5 py-0.5 text-center shadow-[inset_0_0_0_1px_var(--x-line-strong)]"
-				>
+				<kbd key={key} className="x-kbd">
 					{key}
 				</kbd>
 			))}
@@ -131,15 +86,14 @@ export interface ShortcutGroup {
 	shortcuts: [label: string, keys: string][];
 }
 
-/** The keyboard shortcuts of the editor on screen (the ? key). */
+/** The keyboard shortcuts of the editor on screen (the ? key), in the design system's dialog. */
 export function ShortcutHelp({ groups, onClose }: { groups: ShortcutGroup[]; onClose: () => void }) {
 	return (
-		<Dialog label={m.shortcuts_title()} onClose={onClose}>
-			<div className="grid max-h-[70vh] gap-6 overflow-auto px-6 pt-5 pb-6">
-				<h2 className="text-title font-[650] tracking-[-0.02em]">{m.shortcuts_title()}</h2>
+		<Dialog open onClose={onClose} title={m.shortcuts_title()} closeLabel={m.shortcuts_close()}>
+			<div className="grid gap-6">
 				{groups.map((group) => (
 					<section key={group.title} className="grid gap-1">
-						<h3 className="text-small text-fg-faint font-medium">{group.title}</h3>
+						<h2 className="text-small font-semibold">{group.title}</h2>
 						{group.shortcuts.map(([label, keys]) => (
 							<div
 								key={label}

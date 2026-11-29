@@ -100,7 +100,7 @@ export function DropZone({
 						/>
 					))}
 				</span>
-				<span className="mt-1.5 text-lg font-semibold tracking-[-0.015em]">
+				<span className="mt-1.5 text-md font-semibold tracking-[-0.015em]">
 					{reading ?? (
 						<>
 							<span className="pointer-coarse:hidden">{m.drop_title()}</span>
