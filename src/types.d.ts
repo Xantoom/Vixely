@@ -44,3 +44,8 @@ declare class FileReaderSync {
 
 /** The app's version, from package.json (vite.config.ts). */
 declare const __VIXELY_VERSION__: string;
+
+/** Internal React Compiler runtime entry, wrapped by `src/app/compiler-runtime.ts`. */
+declare module 'react/compiler-runtime' {
+	export function c(size: number): unknown[];
+}
