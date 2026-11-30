@@ -79,10 +79,9 @@ async function lighterFrame(
 	if (until === undefined) return null;
 	let packet = await packets.getKeyPacket(from, { metadataOnly: true });
 	for (let tries = 0; packet && tries < LATER_TRIES; tries += 1) {
-		// oxlint-disable-next-line no-await-in-loop -- one key frame after the other
+		// one key frame after the other
 		packet = await packets.getNextKeyPacket(packet, { metadataOnly: true });
 		if (!packet || packet.timestamp >= until) return null;
-		// oxlint-disable-next-line no-await-in-loop
 		const frame = await canvases.getCanvas(packet.timestamp);
 		if (frame && !isBlack(frame.canvas)) return frame;
 	}
@@ -97,7 +96,7 @@ async function want(run: number, times: number[]) {
 	const exact = times.length > 0 && Math.max(...times) - Math.min(...times) <= EXACT_SPAN;
 	const keys: number[] = [];
 	for (const time of exact ? [] : times) {
-		// oxlint-disable-next-line no-await-in-loop -- packet lookups are index reads, one after the other
+		// packet lookups are index reads, one after the other
 		const key = await packets.getKeyPacket(Math.max(start, time), { metadataOnly: true });
 		const found = key?.timestamp ?? start;
 		keys.push(replaced.get(found) ?? found);
@@ -123,7 +122,7 @@ async function want(run: number, times: number[]) {
 		if (run !== generation) return;
 		if (!frame || key === undefined) continue;
 		if (!exact && isBlack(frame.canvas)) {
-			// oxlint-disable-next-line no-await-in-loop -- rarely more than the first slot
+			// rarely more than the first slot
 			const later = await lighterFrame(packets, canvases, key, reach.get(key));
 			if (later) {
 				// Kept under its own time: zoomed in, the black picture still shows where it is.

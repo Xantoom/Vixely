@@ -146,7 +146,6 @@ async function batchKindOf(files: File[], prefer: MediaKind | undefined): Promis
 	if (prefer && BATCH_KINDS[prefer]) return prefer;
 	for (const file of files) {
 		// Sequential on purpose: the first recognised file decides, the rest is not read.
-		// oxlint-disable-next-line no-await-in-loop
 		const result = await identify(file);
 		if (!result.ok) continue;
 		if (BATCH_KINDS[result.value.kind]) return result.value.kind;

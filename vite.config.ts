@@ -14,10 +14,16 @@ const isolationHeaders = {
 	'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+const pkg: unknown = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+const version =
+	typeof pkg === 'object' && pkg !== null && 'version' in pkg && typeof pkg.version === 'string'
+		? pkg.version
+		: '0.0.0';
 
 // The preview also runs under the site's policy, so the browser checks see what it blocks.
-const policy = /Content-Security-Policy: (.+)/.exec(readFileSync(new URL('./public/_headers', import.meta.url), 'utf8'))?.[1] ?? '';
+const policy =
+	/Content-Security-Policy: (.+)/.exec(readFileSync(new URL('./public/_headers', import.meta.url), 'utf8'))?.[1] ??
+	'';
 const compilerRuntime = fileURLToPath(new URL('./src/app/compiler-runtime.ts', import.meta.url));
 const compilerRuntimeNormalized = compilerRuntime.replaceAll('\\', '/');
 

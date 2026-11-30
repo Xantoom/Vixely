@@ -101,13 +101,20 @@ function BatchTable({
 					className="bg-sunken border-line text-caption text-fg-faint sticky top-0 grid h-7 items-center border-b font-medium"
 					style={{ gridTemplateColumns: columns }}
 				>
-					{[m.info_file(), m.info_format(), m.subs_lines(), m.subs_first_line(), '', ''].map(
-						(label, index) => (
-							<span key={index} role="columnheader" className="truncate px-2">
-								{label}
-							</span>
-						),
-					)}
+					{(
+						[
+							['file', m.info_file()],
+							['format', m.info_format()],
+							['lines', m.subs_lines()],
+							['first', m.subs_first_line()],
+							['status', ''],
+							['remove', ''],
+						] as const
+					).map(([id, label]) => (
+						<span key={id} role="columnheader" className="truncate px-2">
+							{label}
+						</span>
+					))}
 				</div>
 				{batch.map((item) => {
 					const { doc } = read.get(item.id) ?? { doc: undefined };

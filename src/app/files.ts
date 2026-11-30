@@ -37,12 +37,12 @@ async function walk(entry: FileSystemEntry, files: File[]): Promise<void> {
 	const reader = entry.createReader();
 	// readEntries returns at most 100 entries per call; an empty batch means the folder is done.
 	for (;;) {
-		// oxlint-disable-next-line no-await-in-loop -- each call returns the next batch of the same folder
+		// each call returns the next batch of the same folder
 		const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
 			reader.readEntries(resolve, reject);
 		});
 		if (batch.length === 0) return;
-		// oxlint-disable-next-line no-await-in-loop -- the next batch is read once this one is walked
+		// the next batch is read once this one is walked
 		await Promise.all(batch.map(async (child) => walk(child, files)));
 	}
 }

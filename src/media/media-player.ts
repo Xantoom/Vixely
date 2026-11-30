@@ -308,7 +308,6 @@ export class MediaPlayer {
 				return;
 			}
 			// Frames follow the display: one update per repaint.
-			// oxlint-disable-next-line no-await-in-loop
 			await nextFrame();
 		}
 	}
@@ -392,7 +391,6 @@ export class MediaPlayer {
 		let behind = false;
 		try {
 			// Pictures come one after the other, each waiting for its time.
-			// oxlint-disable-next-line no-await-in-loop
 			while (run === this.run && (next = (await samples.next()).value ?? null)) {
 				// The clock jumped past a removed passage: decoding starts again where it is.
 				if (next.timestamp + next.duration < this.time() - CATCH_UP) {
@@ -400,7 +398,6 @@ export class MediaPlayer {
 					break;
 				}
 				while (run === this.run && next.timestamp > this.time() + 0.004) {
-					// oxlint-disable-next-line no-await-in-loop
 					await nextFrame();
 				}
 				if (run !== this.run) break;
@@ -432,7 +429,6 @@ export class MediaPlayer {
 					const at = Math.max(this.stillRequest, this.firstPicture);
 					this.stillRequest = null;
 					try {
-						// oxlint-disable-next-line no-await-in-loop
 						const sample = await this.sink?.getSample(at);
 						if (sample) {
 							if (!this.playing) this.draw(sample);

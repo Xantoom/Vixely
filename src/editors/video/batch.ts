@@ -113,7 +113,7 @@ async function subtitleTracks(
 		const tracks: MuxTrack[] = [];
 		for (const [index, info] of readable.entries()) {
 			const packets = extracted[index];
-			// oxlint-disable-next-line no-await-in-loop -- one track at a time keeps memory low
+			// one track at a time keeps memory low
 			const doc = packets ? await trackDoc(info, packets).catch(() => null) : null;
 			if (!doc) continue;
 			const key = `subtitle-${info.id}`;
@@ -158,7 +158,6 @@ export async function exportVideoBatch(job: VideoBatchJob): Promise<number> {
 		let save = null;
 		try {
 			// One file at a time: each is read and written as a stream, but encoders are few.
-			// oxlint-disable-next-line no-await-in-loop
 			const [sound, subtitles, source] = await Promise.all([
 				soundTracks(item.file),
 				subtitleTracks(item.file, settings),
@@ -166,7 +165,6 @@ export async function exportVideoBatch(job: VideoBatchJob): Promise<number> {
 			]);
 			if (!sound.upright || !source) throw new Error('No video');
 			// A platform's settings depend on each video: its height, its frame rate.
-			// oxlint-disable-next-line no-await-in-loop
 			const encoders = await videoEncoders(sound.upright);
 			// A platform with a frame of its own (9:16 for TikTok) crops each video to it, from the middle.
 			const blank = createVideoDoc(sound.duration);
@@ -187,10 +185,8 @@ export async function exportVideoBatch(job: VideoBatchJob): Promise<number> {
 				: settings;
 			const name = uniqueName(outputName(item.file.name, container.extension), taken);
 			const type = { mime: container.mime, extension: container.extension, description: container.label };
-			// oxlint-disable-next-line no-await-in-loop
 			save = await (job.folder ? job.folder.open(name) : downloadTarget(name, type));
 			const tracks = [...sound.tracks, ...subtitles.tracks];
-			// oxlint-disable-next-line no-await-in-loop
 			await exportConverted(
 				{
 					file: item.file,
@@ -213,12 +209,10 @@ export async function exportVideoBatch(job: VideoBatchJob): Promise<number> {
 				progress,
 				signal,
 			);
-			// oxlint-disable-next-line no-await-in-loop
 			await save.commit();
 			exported += 1;
 			job.onStatus(item.id, 'done');
 		} catch (error) {
-			// oxlint-disable-next-line no-await-in-loop
 			await save?.discard().catch(() => undefined);
 			if (signal.aborted) break;
 			console.error(error);

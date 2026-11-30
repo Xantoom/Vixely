@@ -88,7 +88,6 @@ async function warm(): Promise<void> {
 	const cache = await caches.open(CACHE);
 	const missing: string[] = [];
 	for (const path of REST) {
-		// oxlint-disable-next-line no-await-in-loop
 		if (!(await cache.match(path))) missing.push(path);
 	}
 	const next = async (): Promise<void> => {
@@ -177,10 +176,8 @@ async function takeShared(event: ExtendableMessageEvent): Promise<void> {
 	const keys = await cache.keys();
 	const files: File[] = [];
 	for (const key of keys) {
-		// oxlint-disable-next-line no-await-in-loop
 		const response = await cache.match(key);
 		if (!response) continue;
-		// oxlint-disable-next-line no-await-in-loop
 		const blob = await response.blob();
 		files.push(
 			new File([blob], decodeURIComponent(response.headers.get('x-name') ?? 'shared'), {

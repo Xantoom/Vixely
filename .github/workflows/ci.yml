@@ -130,9 +130,9 @@ jobs:
             - uses: Swatinem/rust-cache@v2
               if: steps.tested.outputs.cache-hit != 'true'
 
-            - name: Test
+            - name: Lint and test
               if: steps.tested.outputs.cache-hit != 'true'
-              run: cargo test --workspace --profile ci && touch .rust-tested
+              run: cargo clippy --workspace --all-targets --no-deps -- -D warnings && cargo test --workspace --profile ci && touch .rust-tested
 
             - name: Remember the passed run
               if: steps.tested.outputs.cache-hit != 'true'

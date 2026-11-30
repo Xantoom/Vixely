@@ -446,18 +446,15 @@ async function copyAudio({
 		let outputTime = firstPacket && (ranges[0]?.start ?? 0) <= 0 ? Math.min(0, firstPacket.timestamp) : 0;
 		const startTime = outputTime;
 		for (const range of ranges) {
-			// oxlint-disable-next-line no-await-in-loop
 			const start = (await sink.getPacket(range.start)) ?? firstPacket;
 			if (!start) continue;
 			// Ranges are copied in order, each after the previous one.
-			// oxlint-disable-next-line no-await-in-loop
 			for await (const packet of sink.packets(start)) {
 				if (signal.aborted) throw new DOMException('The export was stopped.', 'AbortError');
 				const middle = packet.timestamp + packet.duration / 2;
 				if (middle >= range.end) break;
 				if (middle < range.start) continue;
 				const copy = packet.clone({ timestamp: outputTime });
-				// oxlint-disable-next-line no-await-in-loop
 				await packets.add(copy, written === 0 ? { decoderConfig } : undefined);
 				written += 1;
 				outputTime += packet.duration;
@@ -582,7 +579,6 @@ async function encodeAudio({
 		for (const range of ranges) {
 			const from = Math.max(0, range.start - DECODER_PREROLL);
 			// Ranges are encoded in order, each after the previous one.
-			// oxlint-disable-next-line no-await-in-loop
 			for await (const sample of sink.samples(from, range.end)) {
 				if (signal.aborted) {
 					sample.close();
@@ -609,9 +605,7 @@ async function encodeAudio({
 				}
 				sample.close();
 				// The noise reduction and the equalizer run on the kept audio, end to end.
-				// oxlint-disable-next-line no-await-in-loop
 				processor ??= await SoundProcessor.create(changes, planes, sampleRate);
-				// oxlint-disable-next-line no-await-in-loop
 				await emit(processor.push({ data, frames: count }));
 			}
 		}

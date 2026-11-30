@@ -51,9 +51,7 @@ export async function exportAudioBatch(job: AudioBatchJob): Promise<number> {
 		};
 		try {
 			// Files are processed one at a time: each already uses several threads while decoding.
-			// oxlint-disable-next-line no-await-in-loop
 			const file = await readableFile(item.file, item.format);
-			// oxlint-disable-next-line no-await-in-loop
 			const { duration, source } = await describe(file);
 			let doc: AudioDoc = { ...job.template, duration, trim: { start: 0, end: duration }, cuts: [] };
 			// Normalizing and compressing both need the loudness of each file.
@@ -67,7 +65,6 @@ export async function exportAudioBatch(job: AudioBatchJob): Promise<number> {
 				};
 				signal.addEventListener('abort', stop);
 				try {
-					// oxlint-disable-next-line no-await-in-loop
 					await reader.done;
 				} finally {
 					signal.removeEventListener('abort', stop);
@@ -79,13 +76,11 @@ export async function exportAudioBatch(job: AudioBatchJob): Promise<number> {
 			// Kept encodings differ from file to file: each file gets its own type.
 			const type = outputType(settings, source, doc);
 			const name = uniqueName(outputName(item.file.name, type.extension), taken);
-			// oxlint-disable-next-line no-await-in-loop
 			const save = await job.destination(name, {
 				mime: type.mime,
 				extension: type.extension,
 				description: type.label,
 			});
-			// oxlint-disable-next-line no-await-in-loop
 			await exportAudio({
 				file,
 				track: null,

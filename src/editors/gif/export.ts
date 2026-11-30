@@ -140,7 +140,6 @@ async function drawFrames(
 					sampling: settings.sampling ?? 'smooth',
 				});
 				// Frames are drawn and encoded in order; each waits for the previous one.
-				// oxlint-disable-next-line no-await-in-loop
 				await add(frame, canvas, () => context.getImageData(0, 0, layout.width, layout.height));
 			}
 			index += 1;
@@ -364,7 +363,6 @@ export async function exportWithinLimit(
 			height: Math.max(1, Math.round((settings.exact.height * width) / settings.exact.width)),
 		};
 		// Attempts depend on each other: each width comes from the last size.
-		// oxlint-disable-next-line no-await-in-loop
 		blob = await exportGif({ ...options, settings: { ...settings, width, exact } });
 		if (blob.size <= limit) return { blob, fittedWidth: width, fits: true };
 	}

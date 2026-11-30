@@ -23,6 +23,6 @@
 		"run_worker_first": ["/count"],
 	},
 	"analytics_engine_datasets": [{ "binding": "VISITS", "dataset": "vixely_visits" }],
-	"workers_dev": true,
+	"workers_dev": false,
 	"preview_urls": false,
 }

@@ -121,7 +121,7 @@ class Pace {
 		this.times[track] = time;
 		this.release();
 		while (!this.stopped && time - Math.min(...this.times) > MAX_GAP) {
-			// oxlint-disable-next-line no-await-in-loop -- waits for the other tracks to catch up
+			// waits for the other tracks to catch up
 			await new Promise<void>((resolve) => this.waiting.push(resolve));
 		}
 	}
@@ -306,7 +306,7 @@ export async function copyTracks(
 				: parts
 					? placed
 					: [{ range: { start: Number.NEGATIVE_INFINITY, end: total }, shift: 0 }];
-			// oxlint-disable-next-line no-await-in-loop -- a few tracks, read once
+			// a few tracks, read once
 			const own = await track.getCodec();
 			const copied =
 				plan.encode === null &&
@@ -320,7 +320,7 @@ export async function copyTracks(
 					plan.encode === null || plan.encode === 'auto' ? soundCodec(own, job.container) : plan.encode;
 				const { bitrate } = plan;
 				// Browsers without their own AAC encoder (Chromium) get the WebAssembly one.
-				// oxlint-disable-next-line no-await-in-loop -- a few tracks, set up once
+				// a few tracks, set up once
 				await ensureEncoder(codec, { numberOfChannels: track.numberOfChannels, sampleRate: track.sampleRate });
 				const source = new AudioSampleSource({ codec, bitrate: bitrate * 1000 });
 				output.addAudioTrack(source, metadata);
@@ -375,12 +375,12 @@ async function copyVideo(
 	try {
 		for (const { range, shift } of placed) {
 			const start =
-				// oxlint-disable-next-line no-await-in-loop -- parts are copied in order
+				// parts are copied in order
 				(await sink.getKeyPacket(range.start, { verifyKeyPackets: true })) ??
-				// oxlint-disable-next-line no-await-in-loop -- parts are copied in order
+				// parts are copied in order
 				(await sink.getFirstKeyPacket({ verifyKeyPackets: true }));
 			if (!start) continue;
-			// oxlint-disable-next-line no-await-in-loop -- parts are copied in order
+			// parts are copied in order
 			for await (const packet of sink.packets(start, undefined, { verifyKeyPackets: true })) {
 				if (signal.aborted) return;
 				if (packet.timestamp >= range.stop) break;
@@ -413,10 +413,10 @@ async function copyAudio(
 	let first = true;
 	try {
 		for (const { range, shift } of placed) {
-			// oxlint-disable-next-line no-await-in-loop -- parts are copied in order
+			// parts are copied in order
 			const start: EncodedPacket | null = (await sink.getPacket(range.start)) ?? (await sink.getFirstPacket());
 			if (!start) continue;
-			// oxlint-disable-next-line no-await-in-loop -- parts are copied in order
+			// parts are copied in order
 			for await (const packet of sink.packets(start)) {
 				if (signal.aborted) return;
 				if (packet.timestamp >= range.end) break;
@@ -451,7 +451,7 @@ async function encodeAudio(
 				Number.isFinite(start) ? start : undefined,
 				Number.isFinite(end) ? end : undefined,
 			);
-			// oxlint-disable-next-line no-await-in-loop -- parts are encoded in order
+			// parts are encoded in order
 			for await (const sample of samples) {
 				const placedPieces = placeAudio(sample, [part], 0, gain);
 				const changed = sound ? sound.apply(placedPieces, sample) : placedPieces;
@@ -459,9 +459,9 @@ async function encodeAudio(
 				sample.close();
 				for (const piece of pieces) {
 					if (!signal.aborted) {
-						// oxlint-disable-next-line no-await-in-loop -- pieces are encoded in order
+						// pieces are encoded in order
 						await source.add(piece);
-						// oxlint-disable-next-line no-await-in-loop -- pieces are encoded in order
+						// pieces are encoded in order
 						await pace.at(index, piece.timestamp);
 					}
 					piece.close();

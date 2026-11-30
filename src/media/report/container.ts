@@ -120,7 +120,6 @@ async function readMoov(file: Blob): Promise<Uint8Array | null> {
 	let at = 0;
 	while (at + 8 <= file.size) {
 		// Each box header says where the next one starts.
-		// oxlint-disable-next-line no-await-in-loop
 		const head = await bytes(file, at, 16);
 		const view = new DataView(head.buffer);
 		let size = view.getUint32(0);

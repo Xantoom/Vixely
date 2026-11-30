@@ -78,7 +78,18 @@ async function build(crate: Crate): Promise<void> {
 		return;
 	}
 	console.log(`${crate.out}: building…`);
-	const args = ['build', crate.dir, '--target', 'web', '--release', '--out-dir', `../${crate.out}`, '--out-name', crate.name, '--no-pack'];
+	const args = [
+		'build',
+		crate.dir,
+		'--target',
+		'web',
+		'--release',
+		'--out-dir',
+		`../${crate.out}`,
+		'--out-name',
+		crate.name,
+		'--no-pack',
+	];
 	const threaded = crate.threads
 		? {
 				args: ['--', '--features', crate.threads.join(','), '-Z', 'build-std=panic_abort,std'],
@@ -86,20 +97,19 @@ async function build(crate: Crate): Promise<void> {
 					RUSTUP_TOOLCHAIN: NIGHTLY,
 					// Replaces .cargo/config.toml's flags: threads need atomics and a shared memory,
 					// allowed to grow to 4 GB for large pictures.
-					RUSTFLAGS:
-						[
-							'-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128',
-							// A memory the workers share, with the thread-local storage wasm-bindgen sets up.
-							...[
-								'--shared-memory',
-								'--import-memory',
-								'--max-memory=4294967296',
-								'--export=__wasm_init_tls',
-								'--export=__tls_size',
-								'--export=__tls_align',
-								'--export=__tls_base',
-							].map((arg) => `-C link-arg=${arg}`),
-						].join(' '),
+					RUSTFLAGS: [
+						'-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128',
+						// A memory the workers share, with the thread-local storage wasm-bindgen sets up.
+						...[
+							'--shared-memory',
+							'--import-memory',
+							'--max-memory=4294967296',
+							'--export=__wasm_init_tls',
+							'--export=__tls_size',
+							'--export=__tls_align',
+							'--export=__tls_base',
+						].map((arg) => `-C link-arg=${arg}`),
+					].join(' '),
 					// Its own folder, so the two builds don't keep invalidating each other.
 					CARGO_TARGET_DIR: join(process.cwd(), 'target', 'threads'),
 				},
@@ -125,7 +135,7 @@ async function build(crate: Crate): Promise<void> {
 // which share theirs and go one after another.
 const lane = async (crates: Crate[]) => {
 	for (const crate of crates) {
-		// oxlint-disable-next-line no-await-in-loop -- these share a target folder
+		// these share a target folder
 		await build(crate);
 	}
 };

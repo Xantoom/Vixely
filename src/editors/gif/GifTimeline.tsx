@@ -44,7 +44,6 @@ function Filmstrip({ source, width, view }: { source: FrameSource; width: number
 			for (let i = 0; i < count; i++) {
 				const time = view.start + ((i + 0.5) * thumbWidth * (view.end - view.start)) / canvas.width;
 				// Thumbnails are read one by one, left to right.
-				// oxlint-disable-next-line no-await-in-loop
 				const picture = await source.fetch(Math.min(time, source.duration - 1e-3));
 				if (!active) return;
 				// A picture freed while switching files has no size left: it is skipped.

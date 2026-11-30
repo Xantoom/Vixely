@@ -105,9 +105,8 @@ export async function exportSubtitleBatch({ items, settings, destination, signal
 		try {
 			const format = outputFormat(doc, settings);
 			const name = uniqueName(outputName(item.file.name, FORMAT_FILES[format].extension, ['ssa']), taken);
-			// oxlint-disable-next-line no-await-in-loop -- one file at a time, in the list's order
+			// one file at a time, in the list's order
 			const blob = await writeFile(applyTiming(doc, settings), format, name.replace(/\.[^.]+$/, ''));
-			// oxlint-disable-next-line no-await-in-loop
 			await destination.write(name, blob);
 			onStatus(item.id, 'done');
 			written += 1;

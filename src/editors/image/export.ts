@@ -171,7 +171,7 @@ async function fitWeight(
 	let best: Blob | null = null;
 	for (let tries = 0; tries < WEIGHT_TRIES && low <= high; tries++) {
 		const middle = Math.floor((low + high) / 2);
-		// oxlint-disable-next-line no-await-in-loop -- each try decides the next
+		// each try decides the next
 		const blob = await encode(middle, false);
 		if (blob.size <= limit) {
 			best = blob;
@@ -198,14 +198,12 @@ async function exportIco(source: ImageBitmap, doc: ImageDoc, size: Size, samplin
 			height: Math.max(1, Math.round(size.height * scale)),
 		};
 		// Sequential on purpose: one picture and one encoder call at a time.
-		// oxlint-disable-next-line no-await-in-loop
 		const picture = await renderPicture(source, doc, inner, false, sampling, true);
 		const square = new OffscreenCanvas(side, side);
 		const context = square.getContext('2d');
 		if (!context) throw new Error('No 2D canvas');
 		context.drawImage(picture.canvas, Math.round((side - inner.width) / 2), Math.round((side - inner.height) / 2));
 		const rgba = new Uint8Array(context.getImageData(0, 0, side, side).data.buffer);
-		// oxlint-disable-next-line no-await-in-loop
 		const png = await encodeImage({
 			op: 'encode',
 			format: 'png',

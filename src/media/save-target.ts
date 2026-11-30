@@ -207,7 +207,7 @@ async function newFileIn(folder: FileSystemDirectoryHandle, name: string): Promi
 	const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
 	for (let number = 1; ; number++) {
 		const free = number === 1 ? name : `${stem} (${number})${extension}`;
-		// oxlint-disable-next-line no-await-in-loop -- one name after the other until one is free
+		// one name after the other until one is free
 		const taken = await folder.getFileHandle(free).then(
 			() => true,
 			(error: unknown) => {
@@ -218,7 +218,6 @@ async function newFileIn(folder: FileSystemDirectoryHandle, name: string): Promi
 			},
 		);
 		if (taken) continue;
-		// oxlint-disable-next-line no-await-in-loop
 		const handle = await folder.getFileHandle(free, { create: true });
 		return fileTarget(handle, async () => folder.removeEntry(free).catch(() => undefined));
 	}

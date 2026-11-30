@@ -12,7 +12,8 @@ const GROUPS: Record<string, string> = {
 	faces: '😀 😂 🤣 😊 😍 🥰 😘 😎 🤩 🥳 😇 🙂 😉 😋 😜 🤪 🤔 🤨 😐 😏 😬 🙄 😴 🤯 😱 😭 😢 🥺 😡 🤬 😤 😳 🥶 🥵 🤮 🤡 💀 👻 👽 🤖 😈 💩 🙈 🙉 🙊',
 	hands: '👍 👎 👏 🙌 🙏 🤝 👋 ✌️ 🤞 🤟 🤘 👌 🤌 👈 👉 👆 👇 ☝️ ✊ 👊 💪 🫶 👀 🧠',
 	hearts: '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💖 💯 💢 💥 💫 💦 💨 💬 💭 💤',
-	symbols: '🔥 ✨ ⭐ 🌟 ⚡ 🎉 🎊 🎁 🏆 🥇 👑 💎 💰 📌 📍 🎯 🚀 💡 🔔 🎵 🎶 ✅ ❌ ❗ ❓ ⚠️ 🚫 ⛔ 🆗 🆕 🔴 🟢 🔵 ⬆️ ⬇️ ⬅️ ➡️ ↗️ 🔄',
+	symbols:
+		'🔥 ✨ ⭐ 🌟 ⚡ 🎉 🎊 🎁 🏆 🥇 👑 💎 💰 📌 📍 🎯 🚀 💡 🔔 🎵 🎶 ✅ ❌ ❗ ❓ ⚠️ 🚫 ⛔ 🆗 🆕 🔴 🟢 🔵 ⬆️ ⬇️ ⬅️ ➡️ ↗️ 🔄',
 	nature: '☀️ 🌙 ⛅ 🌈 ❄️ 🌊 🌸 🌹 🌻 🌴 🍀 🍁 🐶 🐱 🦊 🐻 🐼 🐸 🐵 🦄 🐝 🦋 🐢 🐙',
 	food: '🍕 🍔 🍟 🌮 🍩 🍪 🎂 🍦 🍿 ☕ 🍺 🍷 🥂 🍓 🍉 🥑',
 	activities: '⚽ 🏀 🎮 🎬 📸 🎤 🎧 🎸 🎨 📚 💻 📱 ⏰ ✈️ 🚗 🏠',
@@ -33,7 +34,9 @@ const list: Record<string, string[]> = {};
 for (const [group, emojis] of Object.entries(GROUPS)) {
 	list[group] = [];
 	for (const emoji of emojis.split(' ')) {
-		const name = [file(emoji, false), file(emoji, true)].find((candidate) => existsSync(join(source, `${candidate}.svg`)));
+		const name = [file(emoji, false), file(emoji, true)].find((candidate) =>
+			existsSync(join(source, `${candidate}.svg`)),
+		);
 		if (!name) throw new Error(`No Twemoji for ${emoji}`);
 		copyFileSync(join(source, `${name}.svg`), join(out, `${name}.svg`));
 		list[group].push(name);

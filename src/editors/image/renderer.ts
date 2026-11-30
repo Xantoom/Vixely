@@ -694,7 +694,7 @@ export class ImageRenderer {
 					const state = gl.clientWaitSync(sync, 0, 0);
 					if (state === gl.WAIT_FAILED) throw new Error('The GPU did not answer');
 					if (state === gl.ALREADY_SIGNALED || state === gl.CONDITION_SATISFIED) break;
-					// oxlint-disable-next-line no-await-in-loop -- waits for the GPU, a step at a time
+					// waits for the GPU, a step at a time
 					await new Promise((resolve) => setTimeout(resolve, 4));
 				}
 			}

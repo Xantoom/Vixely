@@ -121,25 +121,33 @@ export function StylesPanel({ title }: { title: string }) {
 		<>
 			<PanelTitle>{m.tool_styles()}</PanelTitle>
 			<div role="radiogroup" aria-label={m.tool_styles()} className="-mx-2.5 grid gap-0.5">
-				{styles.map((item, at) => (
-					<button
-						key={`${item.name}-${at}`}
-						type="button"
-						role="radio"
-						aria-checked={at === index}
-						onClick={() => {
-							setChosen(at);
-						}}
-						className="hover:bg-sunken aria-checked:bg-ed-soft group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-sm px-2.5 py-2 text-left"
-					>
-						<span className="text-body truncate" style={{ fontFamily: item.fontname }}>
-							{item.name}
-						</span>
-						<span className="text-small text-fg-faint x-tabular">
-							{m.style_lines({ count: use.get(item.name ?? '') ?? 0 })}
-						</span>
-					</button>
-				))}
+				{(() => {
+					const seen = new Map<string, number>();
+					return styles.map((item, at) => {
+						const name = item.name ?? '';
+						const count = (seen.get(name) ?? 0) + 1;
+						seen.set(name, count);
+						return (
+							<button
+								key={count === 1 ? name : `${name}#${count}`}
+								type="button"
+								role="radio"
+								aria-checked={at === index}
+								onClick={() => {
+									setChosen(at);
+								}}
+								className="hover:bg-sunken aria-checked:bg-ed-soft group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-sm px-2.5 py-2 text-left"
+							>
+								<span className="text-body truncate" style={{ fontFamily: item.fontname }}>
+									{item.name}
+								</span>
+								<span className="text-small text-fg-faint x-tabular">
+									{m.style_lines({ count: use.get(name) ?? 0 })}
+								</span>
+							</button>
+						);
+					});
+				})()}
 			</div>
 			<div className="flex gap-1">
 				<IconButton

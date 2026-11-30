@@ -273,13 +273,11 @@ async function pickPoster(
 	let best: { bitmap: ImageBitmap; light: number } | null = null;
 	for (const fraction of [0.1, 0.25, 0.5]) {
 		// Sequential on purpose: stop decoding as soon as a usable frame is found.
-		// oxlint-disable-next-line no-await-in-loop
 		const frame = await sink.getCanvas(start + (duration - start) * fraction);
 		if (!frame) continue;
 		const light = luminance(frame.canvas);
 		if (best && light <= best.light) continue;
 		best?.bitmap.close();
-		// oxlint-disable-next-line no-await-in-loop
 		best = { bitmap: await createImageBitmap(frame.canvas), light };
 		if (light >= DARK_FRAME) break;
 	}

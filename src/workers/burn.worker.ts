@@ -2,7 +2,7 @@
  * Draws text subtitles for an export, one picture at a time, with the libass build JASSUB ships:
  * the same renderer as the preview, drawing into a canvas of its own rather than on screen.
  */
-// oxlint-disable-next-line no-restricted-imports -- JASSUB's renderer, without its on-screen wrapper
+// JASSUB's renderer, without its on-screen wrapper.
 import { ASSRenderer } from 'jassub/dist/worker/worker.js';
 import type { BurnRequest, BurnResponse } from '@/media/burn-protocol';
 

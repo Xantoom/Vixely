@@ -29,12 +29,21 @@ function origin(referrer: unknown): string {
 	}
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
 async function count(request: Request, env: Env): Promise<Response> {
 	if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
 	const body: unknown = await request.json().catch(() => null);
-	if (typeof body !== 'object' || body === null) return new Response(null, { status: 400 });
-	const { page, language, screen, from } = body as Record<string, unknown>;
-	if (typeof page !== 'string' || !PAGE.test(page) || !LANGUAGES.has(String(language)) || !SCREENS.has(String(screen))) {
+	if (!isRecord(body)) return new Response(null, { status: 400 });
+	const { page, language, screen, from } = body;
+	if (
+		typeof page !== 'string' ||
+		!PAGE.test(page) ||
+		!LANGUAGES.has(String(language)) ||
+		!SCREENS.has(String(screen))
+	) {
 		return new Response(null, { status: 400 });
 	}
 	const country = (request as Request & { cf?: { country?: string } }).cf?.country ?? '';

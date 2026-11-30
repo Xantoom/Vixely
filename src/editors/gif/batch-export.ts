@@ -31,10 +31,8 @@ export async function exportGifBatch(job: GifBatchJob): Promise<number> {
 		job.onStatus(item.id, 'working');
 		try {
 			// One file at a time: each holds all its frames in memory while it exports.
-			// oxlint-disable-next-line no-await-in-loop
 			const source = await openAnimation(item.file, item.format, () => {}, signal);
 			try {
-				// oxlint-disable-next-line no-await-in-loop
 				const { blob } = await exportWithinLimit(
 					{
 						file: item.file,
@@ -55,7 +53,6 @@ export async function exportGifBatch(job: GifBatchJob): Promise<number> {
 						: blob.type === 'image/gif'
 							? 'gif'
 							: FORMAT_FILES[settings.format].extension;
-				// oxlint-disable-next-line no-await-in-loop
 				await job.destination.write(uniqueName(outputName(item.file.name, extension), taken), blob);
 			} finally {
 				source.dispose();

@@ -38,7 +38,7 @@ async function readRanges(
 		while (next < count) {
 			const k = next++;
 			const start = ranges[k * 2] ?? 0;
-			// oxlint-disable-next-line no-await-in-loop -- each reader reads in turn
+			// each reader reads in turn
 			const part = new Uint8Array(await from.slice(start, start + (ranges[k * 2 + 1] ?? 0)).arrayBuffer());
 			starts[k] = start;
 			lengths[k] = part.length;

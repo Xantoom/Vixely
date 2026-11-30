@@ -59,7 +59,16 @@ function pagesInLanguage(): Page[] {
 			title: `Vixely | ${m.home_title()}`,
 			description: m.site_description(),
 			app: true,
-			sections: [{ title: home.faqTitle, body: home.faq.map(([question, answer]) => <p key={question}><strong>{question}</strong> {answer}</p>) }],
+			sections: [
+				{
+					title: home.faqTitle,
+					body: home.faq.map(([question, answer]) => (
+						<p key={question}>
+							<strong>{question}</strong> {answer}
+						</p>
+					)),
+				},
+			],
 			sources: [route('index')],
 		},
 		...editors.map(([path, title, description]) => ({
@@ -88,7 +97,13 @@ function pagesInLanguage(): Page[] {
 			};
 		}),
 		// What the browser supports: useful to its reader, of no use to search engines.
-		{ path: '/system', title: `${m.system_title()} | Vixely`, description: m.system_lede(), index: false, sources: [route('system')] },
+		{
+			path: '/system',
+			title: `${m.system_title()} | Vixely`,
+			description: m.system_lede(),
+			index: false,
+			sources: [route('system')],
+		},
 	];
 }
 
@@ -160,7 +175,10 @@ function head(page: Page, locale: Locale): string {
 		page.index === false
 			? []
 			: [
-					...locales.map((other) => `<link rel="alternate" hreflang="${other}" href="${SITE}${localePath(page.path, other)}" />`),
+					...locales.map(
+						(other) =>
+							`<link rel="alternate" hreflang="${other}" href="${SITE}${localePath(page.path, other)}" />`,
+					),
 					`<link rel="alternate" hreflang="x-default" href="${SITE}${page.path}" />`,
 				];
 	return [
@@ -175,7 +193,9 @@ function head(page: Page, locale: Locale): string {
 		`<meta property="og:title" content="${title}" />`,
 		`<meta property="og:description" content="${description}" />`,
 		`<meta property="og:locale" content="${OG_LOCALE[locale]}" />`,
-		...locales.filter((other) => other !== locale).map((other) => `<meta property="og:locale:alternate" content="${OG_LOCALE[other]}" />`),
+		...locales
+			.filter((other) => other !== locale)
+			.map((other) => `<meta property="og:locale:alternate" content="${OG_LOCALE[other]}" />`),
 		`<meta property="og:image" content="${HERE}/og-image.png" />`,
 		'<meta property="og:image:width" content="1200" />',
 		'<meta property="og:image:height" content="630" />',
@@ -245,7 +265,10 @@ for (const locale of locales) {
 // Any other address: the app's page, which says the page doesn't exist, with a 404 (wrangler.jsonc).
 writeFileSync(
 	join(DIST, '404.html'),
-	withoutDescription.replace(placeholder, '<title>Vixely</title>\n\t\t<meta name="robots" content="noindex" />\n\t\t'),
+	withoutDescription.replace(
+		placeholder,
+		'<title>Vixely</title>\n\t\t<meta name="robots" content="noindex" />\n\t\t',
+	),
 );
 // Vite's manifest isn't published.
 writeFileSync(join(DIST, '.assetsignore'), '.vite\n');
@@ -260,9 +283,15 @@ const alternatesOf = (path: string) =>
 writeFileSync(
 	join(DIST, 'sitemap.xml'),
 	`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${locales
-		.flatMap((locale) => listed.map((page) => `\t<url><loc>${SITE}${localePath(page.path, locale)}</loc>${alternatesOf(page.path)}</url>`))
+		.flatMap((locale) =>
+			listed.map(
+				(page) => `\t<url><loc>${SITE}${localePath(page.path, locale)}</loc>${alternatesOf(page.path)}</url>`,
+			),
+		)
 		.join('\n')}\n</urlset>\n`,
 );
 writeFileSync(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 
-console.log(`Prerendered ${count} pages in ${locales.length} languages, ${listed.length * locales.length} in the sitemap.`);
+console.log(
+	`Prerendered ${count} pages in ${locales.length} languages, ${listed.length * locales.length} in the sitemap.`,
+);

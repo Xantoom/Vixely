@@ -1,5 +1,5 @@
 import { ALL_FORMATS, BlobSource, Input, type InputAudioTrack } from 'mediabunny';
-import { canDecode } from './decoders';
+import { canDecodeAudio } from './audio-decoders';
 
 /** An audio track of a file, as players list them. */
 export interface AudioTrackInfo {
@@ -33,7 +33,7 @@ async function describe(track: InputAudioTrack, id = track.containerId): Promise
 		track.getNumberOfChannels(),
 		track.getSampleRate(),
 		track.getDisposition(),
-		canDecode(track),
+		canDecodeAudio(track),
 	]);
 	return {
 		id,

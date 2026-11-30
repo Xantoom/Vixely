@@ -61,16 +61,13 @@ async function aiffToWav(file: File): Promise<File> {
 	let tags: Blob | null = null;
 	for (let at = 12; at + 8 <= file.size;) {
 		// Sequential on purpose: each chunk says where the next starts. A file has only a few.
-		// oxlint-disable-next-line no-await-in-loop
 		const head = await bytes(file, at, at + 8);
 		const size = new DataView(head.buffer).getUint32(4);
 		const body = at + 8;
 		const id = ascii(head, 0);
 		if (id === 'COMM') {
-			// oxlint-disable-next-line no-await-in-loop
 			comm = await bytes(file, body, body + size);
 		} else if (id === 'SSND') {
-			// oxlint-disable-next-line no-await-in-loop
 			const offset = new DataView((await bytes(file, body, body + 4)).buffer).getUint32(0);
 			const start = body + 8 + offset;
 			sound = { start, length: Math.min(size - 8 - offset, file.size - start) };
@@ -88,7 +85,6 @@ async function aiffToWav(file: File): Promise<File> {
 		const parts: BlobPart[] = [converter.header().slice()];
 		const piece = converter.sample_bytes() << 20;
 		for (let at = 0; at < length; at += piece) {
-			// oxlint-disable-next-line no-await-in-loop
 			const data = await bytes(file, sound.start + at, sound.start + Math.min(length, at + piece));
 			converter.convert(data);
 			parts.push(data);
@@ -139,7 +135,7 @@ async function alacToWav(file: File): Promise<File | null> {
 	for (let frame = 0; frame * block < data.length; frame += rate) {
 		const piece = data.subarray(frame * block, Math.min(data.length, (frame + rate) * block));
 		const packet = new EncodedPacket(piece, 'key', frame / rate, piece.length / block / rate);
-		// oxlint-disable-next-line no-await-in-loop -- packets go in order
+		// packets go in order
 		await source.add(
 			packet,
 			frame === 0 ? { decoderConfig: { codec, numberOfChannels: channels, sampleRate: rate } } : undefined,

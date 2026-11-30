@@ -19,9 +19,16 @@ const files = walk(DIST)
 	.map((path) => `/${relative(DIST, path).replaceAll('\\', '/')}`)
 	.filter(
 		(path) =>
-			!['/sw.js', '/robots.txt', '/sitemap.xml', '/og-image.png', '/404.html', '/_headers', '/_redirects', '/healthz'].includes(
-				path,
-			) && !path.startsWith('/.'),
+			![
+				'/sw.js',
+				'/robots.txt',
+				'/sitemap.xml',
+				'/og-image.png',
+				'/404.html',
+				'/_headers',
+				'/_redirects',
+				'/healthz',
+			].includes(path) && !path.startsWith('/.'),
 	)
 	.toSorted();
 
@@ -32,14 +39,18 @@ const SUBTITLE_FONTS =
 	/\/(arimo|tinos|cousine|gelasio|comic-neue|carlito|geist|geist-mono|oswald|playfair-display|caveat)-latin(-ext)?-(400|700)-(normal|italic)-[^/]+\.woff2$/;
 const NON_LATIN_UI_FONT = /\/(inter|jetbrains-mono)-(cyrillic|greek|vietnamese)[^/]*\.woff2$/;
 const importsMemory = (path: string) =>
-	WebAssembly.Module.imports(new WebAssembly.Module(readFileSync(join(DIST, path)))).some(({ kind }) => kind === 'memory');
+	WebAssembly.Module.imports(new WebAssembly.Module(readFileSync(join(DIST, path)))).some(
+		({ kind }) => kind === 'memory',
+	);
 const lazy = files.filter(
 	(path) =>
 		SUBTITLE_FONTS.test(path) ||
 		NON_LATIN_UI_FONT.test(path) ||
 		path.endsWith('.woff') ||
 		path.startsWith('/shots/') ||
-		/\/mediabunny-(dts|ac3|prores)-|\/libheif-bundle-|\/vixely_truehd_bg-|\/jassub-worker-[^m/][^/]*\.wasm$/.test(path) ||
+		/\/mediabunny-(dts|ac3|prores)-|\/libheif-bundle-|\/vixely_truehd_bg-|\/jassub-worker-[^m/][^/]*\.wasm$/.test(
+			path,
+		) ||
 		(/\/vixely_image_bg-[^/]+\.wasm$/.test(path) && !importsMemory(path)),
 );
 // The pages, what the first page loads, and the app's icons.
@@ -53,7 +64,8 @@ for (const sheet of [...linked].filter((path) => path?.endsWith('.css'))) {
 	}
 }
 const shell = files.filter(
-	(path) => path.endsWith('.html') || linked.has(path) || path.startsWith('/icons/') || path === '/manifest.webmanifest',
+	(path) =>
+		path.endsWith('.html') || linked.has(path) || path.startsWith('/icons/') || path === '/manifest.webmanifest',
 );
 const rest = files.filter((path) => !shell.includes(path) && !lazy.includes(path));
 
@@ -67,5 +79,8 @@ const [output] = built.outputs;
 if (!built.success || !output) throw new Error(built.logs.join('\n'));
 writeFileSync(join(DIST, 'sw.js'), await output.text());
 
-const size = (list: string[]) => (list.reduce((sum, path) => sum + statSync(join(DIST, path)).size, 0) / 1e6).toFixed(1);
-console.log(`Service worker: ${shell.length} files at install (${size(shell)} MB), ${rest.length} after (${size(rest)} MB), ${lazy.length} on use (${size(lazy)} MB).`);
+const size = (list: string[]) =>
+	(list.reduce((sum, path) => sum + statSync(join(DIST, path)).size, 0) / 1e6).toFixed(1);
+console.log(
+	`Service worker: ${shell.length} files at install (${size(shell)} MB), ${rest.length} after (${size(rest)} MB), ${lazy.length} on use (${size(lazy)} MB).`,
+);

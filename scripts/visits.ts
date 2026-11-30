@@ -32,8 +32,14 @@ async function top(column: keyof typeof COLUMNS, limit: number): Promise<{ key: 
 }
 
 console.log(`## Visits, last ${days} days (${dataset})`);
-for (const [column, limit] of [['page', 40], ['language', 5], ['screen', 5], ['country', 15], ['from', 15]] as const) {
-	// oxlint-disable-next-line no-await-in-loop -- one table after the other, in order
+for (const [column, limit] of [
+	['page', 40],
+	['language', 5],
+	['screen', 5],
+	['country', 15],
+	['from', 15],
+] as const) {
+	// one table after the other, in order
 	const rows = await top(column, limit);
 	console.log(`\n| ${column} | visits |\n| --- | ---: |`);
 	for (const { key, visits } of rows) console.log(`| ${key} | ${visits} |`);

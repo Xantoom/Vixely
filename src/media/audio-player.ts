@@ -1,9 +1,9 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
 import { type GainPoint, gainAt } from '@/document/gain-curve';
 import { type Range, sameRanges, toOutput, toSource, totalLength } from '@/document/timemap';
+import { canDecodeAudio } from './audio-decoders';
 import { findAudioTrack } from './audio-tracks';
 import { DECODER_PREROLL } from './decoder';
-import { canDecode } from './decoders';
 import { sameCompressor } from './dynamics';
 import { listeningGain, useListening } from './listening';
 import { EQ_BANDS, EQ_Q, type Planar, type SoundChanges, SoundProcessor } from './sound';
@@ -69,7 +69,7 @@ export class AudioPlayer {
 	constructor(file: File, track: number | null = null) {
 		this.input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 		this.sink = findAudioTrack(this.input, track)
-			.then(async (track) => (track && (await canDecode(track)) ? new AudioBufferSink(track) : null))
+			.then(async (track) => (track && (await canDecodeAudio(track)) ? new AudioBufferSink(track) : null))
 			.catch(() => null);
 	}
 
@@ -333,7 +333,6 @@ export class AudioPlayer {
 			const start = Math.max(range.start, from);
 			const rangeOutput = toOutput(ranges, start);
 			// Ranges play one after the other: each waits for the previous one to be scheduled.
-			// oxlint-disable-next-line no-await-in-loop
 			for await (const { buffer, timestamp, duration } of sink.buffers(
 				Math.max(0, start - DECODER_PREROLL),
 				range.end,
@@ -344,10 +343,9 @@ export class AudioPlayer {
 				if (clipEnd <= clipStart) continue;
 				const when =
 					this.anchor.context + (rangeOutput + (clipStart - start) - this.anchor.output) / this.speed;
-				// oxlint-disable-next-line no-await-in-loop -- buffers go through in order
+				// buffers go through in order
 				await send(buffer, when, clipStart - timestamp, clipEnd - clipStart);
 				while (when - context.currentTime > LOOKAHEAD && run === this.run) {
-					// oxlint-disable-next-line no-await-in-loop
 					await sleep(100);
 				}
 			}

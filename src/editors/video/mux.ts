@@ -480,7 +480,7 @@ export async function exportVideo(
 		if (track.number === null) {
 			const doc = currentDoc(job, track);
 			if (!track.include || !doc) continue;
-			// oxlint-disable-next-line no-await-in-loop -- one track at a time keeps memory low
+			// one track at a time keeps memory low
 			streams.push(await streamOf(doc));
 			written(doc);
 			added.push({ stream: streams.length - 1, ...details });
@@ -489,7 +489,7 @@ export async function exportVideo(
 		if (track.include && track.edited) {
 			const doc = currentDoc(job, track);
 			if (doc) {
-				// oxlint-disable-next-line no-await-in-loop -- one track at a time keeps memory low
+				// one track at a time keeps memory low
 				streams.push(await streamOf(doc));
 				written(doc);
 				// The track is written anew: it takes all its details from here.
@@ -620,7 +620,7 @@ export class SizeLimitError extends Error {
 async function copyInto(file: File, save: SaveTarget) {
 	const step = 8 * 1024 * 1024;
 	for (let start = 0; start < file.size; start += step) {
-		// oxlint-disable-next-line no-await-in-loop -- in order, a piece at a time
+		// in order, a piece at a time
 		await save.append(new Uint8Array(await file.slice(start, start + step).arrayBuffer()));
 	}
 }
@@ -735,7 +735,7 @@ export async function exportConverted(
 			const placed = cutSubtitles(subtitleDoc, ranges, settings.mode === 'encode' ? speedOf(doc) : 1);
 			if (mkv && placed.format === 'ass')
 				for (const family of scriptFamilies(toAssScript(placed, job.title))) families.add(family);
-			// oxlint-disable-next-line no-await-in-loop -- one track at a time keeps memory low
+			// one track at a time keeps memory low
 			list.push(await (mkv ? matroskaStream(placed) : timedTextStream(placed)));
 			tracks.push({
 				stream: list.length - 1,
@@ -791,18 +791,15 @@ export async function exportConverted(
 					const pictures = Math.max(1, size - passSound);
 					const share = Math.max(0.1, Math.min(0.95, (limit * 0.95 - later - passSound) / pictures));
 					bitrate = Math.max(50, Math.floor(bitrate * share));
-					// oxlint-disable-next-line no-await-in-loop -- each try decides the next
+					// each try decides the next
 					await written.remove();
-					// oxlint-disable-next-line no-await-in-loop
 					written = await scratch();
-					// oxlint-disable-next-line no-await-in-loop
 					await convertVideo(
 						{ ...convert, settings: { ...settings, bitrate }, strict: true },
 						written.target,
 						step(0),
 						signal,
 					);
-					// oxlint-disable-next-line no-await-in-loop
 					size = (await written.file()).size;
 				}
 				if (!merge && !remuxed) await copyInto(await written.file(), save);
@@ -885,7 +882,7 @@ export async function exportConverted(
 		}
 	} finally {
 		for (const file of scratches) {
-			// oxlint-disable-next-line no-await-in-loop -- a couple of files
+			// a couple of files
 			await file.remove();
 		}
 	}

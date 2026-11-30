@@ -145,7 +145,6 @@ export class GifEncoder {
 		// A few frames ahead keep the encoder busy, about 30 MB at 1080p.
 		while (this.inFlight >= GifEncoder.AHEAD) {
 			// Stopped or failed: the result says why, and nothing more is taken in.
-			// oxlint-disable-next-line no-await-in-loop
 			await Promise.race([
 				new Promise<void>((resolve) => {
 					this.room = resolve;

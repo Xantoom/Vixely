@@ -10,6 +10,7 @@ export function useCssColors(tokens: readonly string[]): string[] {
 	const { theme } = useTheme();
 	return useMemo(() => {
 		const probe = document.createElement('span');
+		probe.dataset.theme = theme;
 		probe.style.display = 'none';
 		document.body.append(probe);
 		const colors = tokens.map((token) => {

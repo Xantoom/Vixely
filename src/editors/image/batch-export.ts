@@ -46,18 +46,16 @@ export async function exportBatch({
 		for (let item = queue.shift(); item && !signal.aborted; item = queue.shift()) {
 			onStatus(item.id, 'working');
 			try {
-				// oxlint-disable-next-line no-await-in-loop -- a few images at a time keeps memory flat
+				// a few images at a time keeps memory flat
 				const [bitmap, photo] = await Promise.all([
 					decodeStill(item.file, item.format),
 					readPhotoMetadata(item.file),
 				]);
 				if (!bitmap) throw new Error('Unreadable image');
 				const itemDoc = adaptDoc(doc, editedSize, bitmap, ratio);
-				// oxlint-disable-next-line no-await-in-loop
 				const blob = await exportImage(bitmap, itemDoc, settings, photo).finally(() => {
 					bitmap.close();
 				});
-				// oxlint-disable-next-line no-await-in-loop
 				await destination.write(uniqueName(exportName(item.file.name, settings.format), taken), blob);
 				exported += 1;
 				onStatus(item.id, 'done', { before: item.file.size, after: blob.size });

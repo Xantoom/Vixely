@@ -18,15 +18,15 @@ export interface FontInfo {
 }
 
 export const FONTS: FontInfo[] = [
-	{ id: 'geist', family: 'Geist Variable', label: 'Geist', bold: true, italic: false },
+	{ id: 'geist', family: 'Geist', label: 'Geist', bold: true, italic: false },
 	{ id: 'anton', family: 'Anton', label: 'Anton', bold: false, italic: false },
 	{ id: 'bebas', family: 'Bebas Neue', label: 'Bebas Neue', bold: false, italic: false },
-	{ id: 'oswald', family: 'Oswald Variable', label: 'Oswald', bold: true, italic: false },
-	{ id: 'playfair', family: 'Playfair Display Variable', label: 'Playfair Display', bold: true, italic: true },
+	{ id: 'oswald', family: 'Oswald', label: 'Oswald', bold: true, italic: false },
+	{ id: 'playfair', family: 'Playfair Display', label: 'Playfair Display', bold: true, italic: true },
 	{ id: 'pacifico', family: 'Pacifico', label: 'Pacifico', bold: false, italic: false },
 	{ id: 'marker', family: 'Permanent Marker', label: 'Permanent Marker', bold: false, italic: false },
-	{ id: 'caveat', family: 'Caveat Variable', label: 'Caveat', bold: true, italic: false },
-	{ id: 'mono', family: 'Geist Mono Variable', label: 'Geist Mono', bold: true, italic: false },
+	{ id: 'caveat', family: 'Caveat', label: 'Caveat', bold: true, italic: false },
+	{ id: 'mono', family: 'Geist Mono', label: 'Geist Mono', bold: true, italic: false },
 ];
 
 export function fontInfo(id: FontId): FontInfo {

@@ -172,7 +172,6 @@ export async function openVideo(file: File, fps: number | null): Promise<FrameSo
 					if (run !== prefetchRun) return;
 					const time = missing[index] ?? 0;
 					index += 1;
-					// oxlint-disable-next-line no-await-in-loop
 					if (frame) await remember(time / 1000, frame.canvas);
 				}
 			})().catch(() => undefined);
@@ -201,11 +200,11 @@ export async function openVideo(file: File, fps: number | null): Promise<FrameSo
 				const pictures = new Map<number, ImageBitmap>();
 				try {
 					let index = 0;
-					// oxlint-disable-next-line no-await-in-loop -- one block after the other, in order
+					// one block after the other, in order
 					for await (const frame of sink.canvasesAtTimestamps(forward)) {
 						const time = forward[index] ?? 0;
 						index += 1;
-						// oxlint-disable-next-line no-await-in-loop -- the sink reuses its canvases
+						// the sink reuses its canvases
 						if (frame) pictures.set(time, await createImageBitmap(frame.canvas));
 					}
 					for (const time of block) {
@@ -265,7 +264,6 @@ export async function openImages(
 	const bitmaps: ImageBitmap[] = [];
 	for (const image of images) {
 		// One by one: a few dozen photos decoded at once would not fit in memory.
-		// oxlint-disable-next-line no-await-in-loop
 		const bitmap = await fitImage(image, width, height);
 		if (bitmap) bitmaps.push(bitmap);
 		onProgress(bitmaps.length);
@@ -303,7 +301,6 @@ function framesSource(frames: Frame[], width: number, height: number): FrameSour
 			const added: Frame[] = [];
 			let clock = duration;
 			for (const image of images) {
-				// oxlint-disable-next-line no-await-in-loop
 				const bitmap = await fitImage(image, width, height);
 				if (!bitmap) continue;
 				added.push({ bitmap, start: clock, duration: IMAGE_DELAY });

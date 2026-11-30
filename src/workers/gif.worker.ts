@@ -38,7 +38,6 @@ async function decode(bytes: ArrayBuffer, format: string) {
 			try {
 				const pixels = new ImageData(new Uint8ClampedArray(frame.rgba), frame.width, frame.height);
 				// Frames are handed over one at a time, so a long GIF shows while it decodes.
-				// oxlint-disable-next-line no-await-in-loop
 				const bitmap = await createImageBitmap(pixels);
 				post({ type: 'frame', bitmap, delay: frame.delay }, [bitmap]);
 			} finally {

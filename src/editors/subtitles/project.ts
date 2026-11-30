@@ -349,7 +349,7 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 			ready(get().tracks, shown?.key ?? 'new', { fonts });
 
 			for (let id = nextTrack(); id !== null && mine === run; id = nextTrack()) {
-				// oxlint-disable-next-line no-await-in-loop -- one batch at a time, the most wanted first
+				// one batch at a time, the most wanted first
 				await readBatch(id);
 			}
 		} catch {

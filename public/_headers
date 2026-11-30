@@ -21,7 +21,3 @@
 
 /healthz
   Content-Type: text/plain; charset=utf-8
-
-# Only the real site is listed by search engines; the workers.dev addresses never are.
-https://:worker.:account.workers.dev/*
-  X-Robots-Tag: noindex, nofollow
