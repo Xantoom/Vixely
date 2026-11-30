@@ -1135,8 +1135,6 @@
 	"subs_line_pick": "Choisissez une réplique dans la liste, ou ajoutez-en une.",
 	"subs_characters": "{count} car.",
 	"subs_line_actions": "Actions",
-	"tracks_mono": "Mono",
-	"tracks_stereo": "Stéréo",
 	"tracks_encoding": "Encodage",
 	"tracks_keep": "Garder telle quelle",
 	"tracks_reencode": "Réencoder",
@@ -1148,21 +1146,6 @@
 	"tracks_include_one": "Garder {name} dans le fichier",
 	"tracks_col_burn": "Incrustés",
 	"tracks_kept": "{kept} sur {count}",
-	"tracks_channels": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} canal",
-				"countPlural=other": "{count} canaux"
-			}
-		}
-	],
 	"tracks_lines": [
 		{
 			"declarations": [

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { peekTaskIntent } from '@/app/tasks';
-import { canRedo, canUndo, commit, createHistory, type History, redo, replace, undo } from '@/document/history';
+import { canRedo, canUndo, createHistory, type HistorySlice, historySlice } from '@/document/history';
 import { clampView, type Range } from '@/document/timemap';
 import type { OverlayEditing } from '@/editor/overlays/editing';
 import type { Gpu } from '@/media/gpu';
@@ -61,12 +61,9 @@ function startingSettings({ source, encoders, shortSide }: ExportSource): VideoE
 	return intent?.encode ? { ...settings, mode: 'encode' } : settings;
 }
 
-interface VideoEditorState {
+interface VideoEditorState extends HistorySlice<VideoDoc> {
 	/** The file the history belongs to. Another file starts a fresh history. */
 	owner: object | null;
-	history: History<VideoDoc>;
-	/** Document before the gesture in progress, so a whole drag becomes one undo step. */
-	gestureStart: VideoDoc | null;
 	/** Passage selected on the timeline, in source seconds. Not part of the document. */
 	selection: Range | null;
 	/** Visible part of the timeline, in source seconds. */
@@ -83,11 +80,6 @@ interface VideoEditorState {
 	batchKey: object | null;
 
 	load: (owner: object, duration: number, batchKey?: object | null) => void;
-	apply: (change: (doc: VideoDoc) => VideoDoc) => void;
-	preview: (change: (doc: VideoDoc) => VideoDoc) => void;
-	settle: () => void;
-	undo: () => void;
-	redo: () => void;
 	setSelection: (selection: Range | null) => void;
 	setView: (view: Range) => void;
 	setCropAspect: (aspect: AspectId) => void;
@@ -98,9 +90,8 @@ interface VideoEditorState {
 }
 
 export const useVideoEditor = create<VideoEditorState>((set, get) => ({
+	...historySlice(createVideoDoc(0), set, get),
 	owner: null,
-	history: createHistory(createVideoDoc(0)),
-	gestureStart: null,
 	selection: null,
 	view: { start: 0, end: 0 },
 	cropAspect: 'original',
@@ -139,32 +130,6 @@ export const useVideoEditor = create<VideoEditorState>((set, get) => ({
 		if (settings.encoder) keepEncoder(settings.encoder);
 		const current = get().exportSettings;
 		if (current) set({ exportSettings: { ...current, ...settings } });
-	},
-
-	apply(change) {
-		const { history } = get();
-		set({ history: commit(history, change(history.present)), gestureStart: null });
-	},
-
-	preview(change) {
-		const { history, gestureStart } = get();
-		set({ history: replace(history, change(history.present)), gestureStart: gestureStart ?? history.present });
-	},
-
-	settle() {
-		const { history, gestureStart } = get();
-		if (!gestureStart) return;
-		set({ history: commit(replace(history, gestureStart), history.present), gestureStart: null });
-	},
-
-	undo() {
-		get().settle();
-		set({ history: undo(get().history) });
-	},
-
-	redo() {
-		get().settle();
-		set({ history: redo(get().history) });
 	},
 
 	setSelection(selection) {

@@ -2,7 +2,7 @@
  * A compressor, as a stream: loud passages are turned down, then the whole is turned up again, so
  * a voice that comes and goes sounds even. Channels share one gain, so the stereo image holds.
  */
-import type { Planar } from './sound';
+import type { Planar } from './planar';
 
 export interface CompressorSettings {
 	/** Level above which the sound is turned down, in dBFS. */

@@ -107,78 +107,10 @@ export function withAssFonts(script: string, fonts: readonly FontAttachment[]): 
 
 // ── Matroska ──
 
-const ATTACHMENTS = 0x1941a469;
-const ATTACHED_FILE = 0x61a7;
-const FILE_NAME = 0x466e;
-const FILE_MEDIA_TYPE = 0x4660;
-const FILE_DATA = 0x465c;
-const FILE_UID = 0x46ae;
-
-function idBytes(id: number): number[] {
-	const bytes: number[] = [];
-	for (let value = id; value > 0; value = Math.floor(value / 256)) bytes.unshift(value & 255);
-	return bytes;
-}
-
-/** An EBML element: its ID, its size on eight bytes, its content. */
-function element(id: number, content: Uint8Array): Uint8Array {
-	const head = idBytes(id);
-	const out = new Uint8Array(head.length + 8 + content.length);
-	out.set(head);
-	const size = new DataView(out.buffer, head.length, 8);
-	size.setUint32(0, Math.floor(content.length / 2 ** 32));
-	size.setUint32(4, content.length >>> 0);
-	out[head.length] = 0x01;
-	out.set(content, head.length + 8);
-	return out;
-}
-
-function concat(parts: readonly Uint8Array[]): Uint8Array {
-	const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-	let at = 0;
-	for (const part of parts) {
-		out.set(part, at);
-		at += part.length;
-	}
-	return out;
-}
-
-function mediaType(name: string): string {
+/** MIME type of an attached font file, from its extension. */
+export function fontMediaType(name: string): string {
 	const extension = name.toLowerCase().split('.').pop();
 	if (extension === 'otf') return 'font/otf';
 	if (extension === 'ttc') return 'font/collection';
 	return 'font/ttf';
-}
-
-/** The content of an EBML element: what follows its ID and size. */
-function contentOf(element: Uint8Array): Uint8Array {
-	let at = 0;
-	// The ID's length is told by its first byte's leading zeros, and so is the size's.
-	const width = (byte: number) => Math.clz32(byte) - 23;
-	at += width(element[0] ?? 0);
-	const sizeWidth = width(element[at] ?? 0);
-	return element.subarray(at + sizeWidth);
-}
-
-/**
- * An Attachments element holding the files of `existing` (an Attachments element from the source,
- * kept as it is) and `fonts`.
- */
-export function attachmentsElement(existing: Uint8Array | null, fonts: readonly FontAttachment[]): Uint8Array {
-	const encoder = new TextEncoder();
-	const files = fonts.map((font) => {
-		const uid = new Uint8Array(8);
-		crypto.getRandomValues(uid);
-		uid[0] = (uid[0] ?? 0) | 1;
-		return element(
-			ATTACHED_FILE,
-			concat([
-				element(FILE_NAME, encoder.encode(font.name)),
-				element(FILE_MEDIA_TYPE, encoder.encode(mediaType(font.name))),
-				element(FILE_DATA, font.bytes),
-				element(FILE_UID, uid),
-			]),
-		);
-	});
-	return element(ATTACHMENTS, concat([...(existing ? [contentOf(existing)] : []), ...files]));
 }

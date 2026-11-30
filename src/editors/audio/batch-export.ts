@@ -1,4 +1,5 @@
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
+import { type ItemStatus, runBatch } from '@/media/batch';
 import { readPeaks } from '@/media/peaks';
 import { readableFile } from '@/media/readable';
 import { outputName, uniqueName } from '@/media/save';
@@ -7,8 +8,7 @@ import type { BatchFile } from '@/media/session';
 import { type AudioDoc, compressOf, envelope, keptRanges, resolveGain } from './document';
 import { type AudioExportSettings, exportAudio, outputType, readSourceFormat, type SourceFormat } from './export';
 
-export type { ItemStatus } from '@/editor/BatchList';
-import type { ItemStatus } from '@/editor/BatchList';
+export type { ItemStatus };
 
 export interface AudioBatchJob {
 	items: BatchFile[];
@@ -41,15 +41,15 @@ async function describe(file: File): Promise<{ duration: number; source: SourceF
  */
 export async function exportAudioBatch(job: AudioBatchJob): Promise<number> {
 	const { items, settings, signal } = job;
-	const taken = new Set<string>();
-	let exported = 0;
-	for (const [index, item] of items.entries()) {
-		if (signal.aborted) break;
-		job.onStatus(item.id, 'working');
-		const report = (fraction: number) => {
-			job.onProgress((index + fraction) / items.length);
-		};
-		try {
+	return runBatch({
+		items,
+		signal,
+		onStatus: job.onStatus,
+		onProgress: job.onProgress,
+		onError: (error) => {
+			console.error(error);
+		},
+		async process(item, { taken, report }) {
 			// Files are processed one at a time: each already uses several threads while decoding.
 			const file = await readableFile(item.file, item.format);
 			const { duration, source } = await describe(file);
@@ -72,7 +72,7 @@ export async function exportAudioBatch(job: AudioBatchJob): Promise<number> {
 				const unity = { ...doc, gain: 0 };
 				doc = resolveGain(doc, reader.loudness.measure(keptRanges(unity), envelope(unity)));
 			}
-			if (signal.aborted) break;
+			if (signal.aborted) return undefined;
 			// Kept encodings differ from file to file: each file gets its own type.
 			const type = outputType(settings, source, doc);
 			const name = uniqueName(outputName(item.file.name, type.extension), taken);
@@ -93,13 +93,7 @@ export async function exportAudioBatch(job: AudioBatchJob): Promise<number> {
 					report(measuring ? 0.5 + fraction / 2 : fraction);
 				},
 			});
-			exported += 1;
-			job.onStatus(item.id, 'done');
-		} catch (error) {
-			if (signal.aborted) break;
-			console.error(error);
-			job.onStatus(item.id, 'failed');
-		}
-	}
-	return exported;
+			return undefined;
+		},
+	});
 }

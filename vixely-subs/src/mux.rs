@@ -19,6 +19,11 @@ use crate::mkv::{
 };
 
 const ATTACHMENTS: u32 = mkv::ATTACHMENTS;
+const ATTACHED_FILE: u32 = 0x61A7;
+const FILE_NAME: u32 = 0x466E;
+const FILE_MEDIA_TYPE: u32 = 0x4660;
+const FILE_DATA: u32 = 0x465C;
+const FILE_UID: u32 = 0x46AE;
 const CUE_TIME: u32 = 0xB3;
 const CUE_RELATIVE_POSITION: u32 = 0xF0;
 const TRACK_UID: u32 = 0x73C5;
@@ -115,6 +120,25 @@ fn header_length(id: u32, size: u64) -> u64 {
 /// An Attachments element around the given content (its AttachedFile children).
 pub fn attachments(content: &[u8]) -> Vec<u8> {
 	element(ATTACHMENTS, content)
+}
+
+/// One Matroska AttachedFile element, ready to be placed inside an Attachments element.
+pub fn attached_file(name: &str, mime: &str, data: &[u8], uid: u64) -> Vec<u8> {
+	let mut body = Vec::with_capacity(name.len() + mime.len() + data.len() + 32);
+	body.extend(element(FILE_NAME, name.as_bytes()));
+	body.extend(element(FILE_MEDIA_TYPE, mime.as_bytes()));
+	body.extend(element(FILE_DATA, data));
+	body.extend(uint8(FILE_UID, uid));
+	element(ATTACHED_FILE, &body)
+}
+
+/// Strips the outer Attachments header so existing and added AttachedFile children can be combined.
+pub fn attachments_content(existing: &[u8]) -> &[u8] {
+	let mut cursor = io::Cursor::new(existing);
+	match read_header(&mut cursor) {
+		Ok(header) if header.id == ATTACHMENTS => &existing[cursor.position() as usize..],
+		_ => existing,
+	}
 }
 
 fn element(id: u32, content: &[u8]) -> Vec<u8> {
@@ -1098,5 +1122,17 @@ mod tests {
 		let size = out.len() as u64;
 		let file = mkv::probe(&mut Cursor::new(out), size).unwrap();
 		assert_eq!(file.tracks.len(), 1);
+	}
+
+	#[test]
+	fn appends_attachments_keeping_existing() {
+		let first = attachments(&attached_file("old.ttf", "font/ttf", &[9], 1));
+		let mut combined = attachments_content(&first).to_vec();
+		combined.extend(attached_file("new.otf", "font/otf", &[7, 7], 2));
+		let element = attachments(&combined);
+		assert_eq!(&element[..4], &[0x19, 0x41, 0xA4, 0x69]);
+		let text = String::from_utf8_lossy(&element);
+		assert!(text.find("old.ttf").unwrap() < text.find("new.otf").unwrap());
+		assert!(text.contains("font/otf"));
 	}
 }

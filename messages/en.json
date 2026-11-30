@@ -1120,8 +1120,6 @@
 	"subs_line_pick": "Pick a line in the list, or add one.",
 	"subs_characters": "{count} chars",
 	"subs_line_actions": "Actions",
-	"tracks_mono": "Mono",
-	"tracks_stereo": "Stereo",
 	"tracks_encoding": "Encoding",
 	"tracks_keep": "Keep as it is",
 	"tracks_reencode": "Re-encode",
@@ -1133,21 +1131,6 @@
 	"tracks_include_one": "Keep {name} in the file",
 	"tracks_col_burn": "Burned in",
 	"tracks_kept": "{kept} of {count}",
-	"tracks_channels": [
-		{
-			"declarations": [
-				"input count",
-				"local countPlural = count: plural"
-			],
-			"selectors": [
-				"countPlural"
-			],
-			"match": {
-				"countPlural=one": "{count} channel",
-				"countPlural=other": "{count} channels"
-			}
-		}
-	],
 	"tracks_lines": [
 		{
 			"declarations": [

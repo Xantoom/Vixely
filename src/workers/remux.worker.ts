@@ -3,7 +3,7 @@
  * which only a worker can do, and the new file goes back to the page chunk by chunk, each one
  * asked for once the previous one is written. See `src/media/remux.ts`.
  */
-import { attachmentsElement } from '@/media/font-attach';
+import { fontMediaType } from '@/media/font-attach';
 import type { RemuxJob, RemuxRequest, RemuxResponse } from '@/media/remux';
 import { loadSubs } from '@/wasm/subs';
 
@@ -49,9 +49,12 @@ async function start(job: RemuxJob) {
 		const fonts = job.fonts ?? [];
 		// The fonts given join the attachments the new file would have, from the source or elsewhere.
 		const from = job.attachmentsFrom ?? (fonts.length > 0 ? job.file : undefined);
-		let attachments = from ? subs.attachments_element(reading(from), from.size) : undefined;
-		if (fonts.length > 0) attachments = attachmentsElement(attachments ?? null, fonts);
+		const attachments = from ? subs.attachments_element(reading(from), from.size) : undefined;
 		if (attachments) plan.set_attachments(attachments);
+		for (const font of fonts) {
+			const uid = Math.floor(Math.random() * 2 ** 52) + 1;
+			plan.add_attachment(font.name, fontMediaType(font.name), font.bytes, uid);
+		}
 		if (job.title !== undefined) plan.set_title(job.title);
 		const { file } = job;
 		const read = reading(file);

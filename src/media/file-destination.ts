@@ -1,6 +1,5 @@
 import { zipSync } from 'fflate';
-import { saveFile } from '@/editors/image/export';
-import { isPickerCancel } from './save';
+import { isPickerCancel, saveFile } from './save';
 
 /**
  * Where the files of a batch go when each one is made whole in memory (images, GIFs): a folder

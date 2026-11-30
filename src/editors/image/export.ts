@@ -2,7 +2,7 @@ import { drawOverlays, loadOverlayAssets } from '@/editor/overlays/draw';
 import { encodeImage } from '@/media/image-codec';
 import { encodeBmp, encodeTiff, ICO_SIZES, jpegQuality, packIco } from '@/media/image-formats';
 import type { PhotoMetadata } from '@/media/probe';
-import { download, isPickerCancel, outputName } from '@/media/save';
+import { outputName } from '@/media/save';
 import { effectiveCrop, fitWithin, type ImageDoc, type Size } from './document';
 import { ImageRenderer, type Sampling } from './renderer';
 import type { ExportSettings, ImageFormat } from './store';
@@ -225,28 +225,4 @@ export function exportName(original: string, format: ImageFormat): string {
 		FORMAT_INFO[format].extension,
 		format === 'jpeg' ? ['jpeg', 'jpg'] : format === 'tiff' ? ['tiff', 'tif'] : [],
 	);
-}
-
-/**
- * Saves a file. Where the browser allows it, the user picks the destination; otherwise the file
- * goes to the downloads folder. Resolves with false if the user cancelled.
- */
-export async function saveFile(blob: Blob, name: string): Promise<boolean> {
-	if (window.showSaveFilePicker) {
-		try {
-			const handle = await window.showSaveFilePicker({
-				suggestedName: name,
-				types: [{ description: blob.type, accept: { [blob.type]: [`.${name.split('.').pop() ?? ''}`] } }],
-			});
-			const writable = await handle.createWritable();
-			await writable.write(blob);
-			await writable.close();
-			return true;
-		} catch (error) {
-			if (isPickerCancel(error)) return false;
-			// Other failures (permissions, policy) fall back to a regular download.
-		}
-	}
-	download(blob, name);
-	return true;
 }

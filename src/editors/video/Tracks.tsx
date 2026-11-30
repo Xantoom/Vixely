@@ -8,7 +8,8 @@ import { PanelTitle } from '@/editor/EditorLayout';
 import { Section } from '@/editor/panel-parts';
 import { EDITORS } from '@/editors/registry';
 import { formatDb } from '@/lib/format';
-import { languageName } from '@/lib/language';
+import { channelLayout, languageName } from '@/lib/language';
+import { audioBitrate } from '@/media/audio-tracks';
 import { identify } from '@/media/identify';
 import { usePlayback } from '@/media/playback';
 import { readableFile } from '@/media/readable';
@@ -17,7 +18,7 @@ import { m } from '@/paraglide/messages.js';
 import { Button, IconButton } from '@/ui/Button';
 import { FieldRow, Select, Slider, Switch } from '@/ui/fields';
 import { isAdded, useSubtitleProject } from '../subtitles/project';
-import { CONTAINERS, audioBitrates, type TrackEncode, type VideoContainer } from './export';
+import { CONTAINERS, type TrackEncode, type VideoContainer } from './export';
 import { audioCodecName, audioId, type MuxKind, type MuxTrack, useMuxSettings, useMuxTracks } from './mux';
 import { useVideoEditor } from './store';
 
@@ -63,13 +64,6 @@ function trackLabel(track: MuxTrack): string {
 	return [language || (track.kind === 'subtitle' ? '' : fallback), track.name].filter(Boolean).join(', ') || fallback;
 }
 
-const CHANNEL_NAMES: Record<number, () => string> = {
-	1: () => m.tracks_mono(),
-	2: () => m.tracks_stereo(),
-	6: () => '5.1',
-	8: () => '7.1',
-};
-
 /** What a track is, in a few words: its codec, its channels and bitrate for sound, its lines for subtitles. */
 function useTrackFacts(file: File, track: MuxTrack): string[] {
 	const id = track.kind === 'audio' ? audioId(track.key) : null;
@@ -89,34 +83,19 @@ function useTrackFacts(file: File, track: MuxTrack): string[] {
 				})(),
 	);
 	const facts = [track.codec];
-	if (audio) facts.push(CHANNEL_NAMES[audio.channels]?.() ?? m.tracks_channels({ count: audio.channels }));
+	if (audio) facts.push(channelLayout(audio.channels));
 	if (bitrate) facts.push(`${bitrate} kb/s`);
 	if (lines !== null) facts.push(m.tracks_lines({ count: lines }));
 	return facts.filter(Boolean);
 }
 
-/** Bitrates measured once per file and track: reading them takes a moment. */
-const bitrates = new WeakMap<File, Map<number, Promise<number>>>();
-
 function useAudioBitrate(file: File, id: number | null): number | null {
 	const [found, setFound] = useState<number | null>(null);
 	useEffect(() => {
 		if (id === null) return;
-		let known = bitrates.get(file);
-		if (!known) {
-			known = new Map();
-			bitrates.set(file, known);
-		}
-		let measured = known.get(id);
-		if (!measured) {
-			measured = audioBitrates(file, [id])
-				.then((all) => all.get(id) ?? 0)
-				.catch(() => 0);
-			known.set(id, measured);
-		}
 		let live = true;
-		void measured.then((value) => {
-			if (live) setFound(value || null);
+		void audioBitrate(file, id).then((value) => {
+			if (live) setFound(value);
 		});
 		return () => {
 			live = false;

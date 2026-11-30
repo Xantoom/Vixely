@@ -3,8 +3,8 @@ import { ArrowLeft, ArrowRight, Copy, Download, ImagePlus, ImageUp, ListChecks, 
 import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { Section } from '@/editor/panel-parts';
-import { saveFile } from '@/editors/image/export';
 import { EDITORS } from '@/editors/registry';
+import { saveFile } from '@/media/save';
 import { useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button, IconButton } from '@/ui/Button';

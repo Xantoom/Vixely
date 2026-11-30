@@ -3,7 +3,7 @@
  * HandBrake do with a queue: each keeps all its sound and subtitle tracks, and its fonts.
  */
 import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
-import type { ItemStatus } from '@/editor/BatchList';
+import { type ItemStatus, runBatch } from '@/media/batch';
 import { outputName, uniqueName } from '@/media/save';
 import { downloadTarget, type FolderTargets } from '@/media/save-target';
 import type { BatchFile } from '@/media/session';
@@ -147,77 +147,75 @@ async function subtitleTracks(
 export async function exportVideoBatch(job: VideoBatchJob): Promise<number> {
 	const { items, settings, signal } = job;
 	const container = CONTAINERS[settings.container];
-	const taken = new Set<string>();
-	let exported = 0;
-	for (const [index, item] of items.entries()) {
-		if (signal.aborted) break;
-		job.onStatus(item.id, 'working');
-		const progress = (share: number) => {
-			job.onProgress((index + share) / items.length);
-		};
-		let save = null;
-		try {
-			// One file at a time: each is read and written as a stream, but encoders are few.
-			const [sound, subtitles, source] = await Promise.all([
-				soundTracks(item.file),
-				subtitleTracks(item.file, settings),
-				readVideoSource(item.file, item.format),
-			]);
-			if (!sound.upright || !source) throw new Error('No video');
-			// A platform's settings depend on each video: its height, its frame rate.
-			const encoders = await videoEncoders(sound.upright);
-			// A platform with a frame of its own (9:16 for TikTok) crops each video to it, from the middle.
-			const blank = createVideoDoc(sound.duration);
-			const doc = settings.preset
-				? { ...blank, picture: presetPicture(blank.picture, sound.upright, settings.preset) }
-				: blank;
-			const own = settings.preset
-				? {
-						...settings,
-						...presetSettings(
-							settings.preset,
-							source,
-							encoders,
-							shortSide(outputSize(doc.picture, sound.upright, null)),
-							settings.encoder,
-						),
-					}
-				: settings;
-			const name = uniqueName(outputName(item.file.name, container.extension), taken);
-			const type = { mime: container.mime, extension: container.extension, description: container.label };
-			save = await (job.folder ? job.folder.open(name) : downloadTarget(name, type));
-			const tracks = [...sound.tracks, ...subtitles.tracks];
-			await exportConverted(
-				{
-					file: item.file,
-					format: item.format,
-					tracks,
-					originals: tracks,
-					shown: () => {
-						throw new Error('No subtitle editor in a batch');
-					},
-					title: item.file.name.replace(/\.[^.]+$/, ''),
-					docs: subtitles.docs,
-					fonts: subtitles.fonts,
-					doc,
-					settings: { ...own, mode: 'encode', burn: null, audio: resolveAudio(own, source) },
-					upright: sound.upright,
-					source,
-					bitDepth: bitDepthOf(encoders, own.codec, own.encoder),
-				},
-				save,
-				progress,
-				signal,
-			);
-			await save.commit();
-			exported += 1;
-			job.onStatus(item.id, 'done');
-		} catch (error) {
-			await save?.discard().catch(() => undefined);
-			if (signal.aborted) break;
+	return runBatch({
+		items,
+		signal,
+		onStatus: job.onStatus,
+		onProgress: job.onProgress,
+		onError: (error) => {
 			console.error(error);
-			job.onStatus(item.id, 'failed');
-		}
-	}
-	return exported;
+		},
+		async process(item, { taken, report }) {
+			let save = null;
+			try {
+				// One file at a time: each is read and written as a stream, but encoders are few.
+				const [sound, subtitles, source] = await Promise.all([
+					soundTracks(item.file),
+					subtitleTracks(item.file, settings),
+					readVideoSource(item.file, item.format),
+				]);
+				if (!sound.upright || !source) throw new Error('No video');
+				// A platform's settings depend on each video: its height, its frame rate.
+				const encoders = await videoEncoders(sound.upright);
+				// A platform with a frame of its own (9:16 for TikTok) crops each video to it, from the middle.
+				const blank = createVideoDoc(sound.duration);
+				const doc = settings.preset
+					? { ...blank, picture: presetPicture(blank.picture, sound.upright, settings.preset) }
+					: blank;
+				const own = settings.preset
+					? {
+							...settings,
+							...presetSettings(
+								settings.preset,
+								source,
+								encoders,
+								shortSide(outputSize(doc.picture, sound.upright, null)),
+								settings.encoder,
+							),
+						}
+					: settings;
+				const name = uniqueName(outputName(item.file.name, container.extension), taken);
+				const type = { mime: container.mime, extension: container.extension, description: container.label };
+				save = await (job.folder ? job.folder.open(name) : downloadTarget(name, type));
+				const tracks = [...sound.tracks, ...subtitles.tracks];
+				await exportConverted(
+					{
+						file: item.file,
+						format: item.format,
+						tracks,
+						originals: tracks,
+						shown: () => {
+							throw new Error('No subtitle editor in a batch');
+						},
+						title: item.file.name.replace(/\.[^.]+$/, ''),
+						docs: subtitles.docs,
+						fonts: subtitles.fonts,
+						doc,
+						settings: { ...own, mode: 'encode', burn: null, audio: resolveAudio(own, source) },
+						upright: sound.upright,
+						source,
+						bitDepth: bitDepthOf(encoders, own.codec, own.encoder),
+					},
+					save,
+					report,
+					signal,
+				);
+				await save.commit();
+				return undefined;
+			} catch (error) {
+				await save?.discard().catch(() => undefined);
+				throw error;
+			}
+		},
+	});
 }

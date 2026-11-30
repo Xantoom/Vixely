@@ -3,6 +3,7 @@
  * and moved to another frame rate the same way, then written in one format.
  */
 import { create } from 'zustand';
+import { type ItemStatus, runBatch } from '@/media/batch';
 import type { FileDestination } from '@/media/file-destination';
 import { outputName, uniqueName } from '@/media/save';
 import { FRAME_RATES, retime, shownCues, type SubtitleDoc, type SubtitleFormat } from './document';
@@ -87,33 +88,25 @@ export interface BatchJob {
 	settings: BatchSettings;
 	destination: FileDestination;
 	signal: AbortSignal;
-	onStatus: (id: number, status: 'working' | 'done' | 'failed') => void;
+	onStatus: (id: number, status: ItemStatus) => void;
 }
 
 /** Writes every readable file; resolves with how many were written. */
 export async function exportSubtitleBatch({ items, settings, destination, signal, onStatus }: BatchJob) {
-	const taken = new Set<string>();
-	let written = 0;
-	for (const item of items) {
-		if (signal.aborted) break;
-		const { doc } = item.read;
-		if (!doc) {
-			onStatus(item.id, 'failed');
-			continue;
-		}
-		onStatus(item.id, 'working');
-		try {
+	const written = await runBatch({
+		items,
+		signal,
+		onStatus,
+		async process(item, { taken }) {
+			const { doc } = item.read;
+			if (!doc) throw new Error('Unreadable subtitle file');
 			const format = outputFormat(doc, settings);
 			const name = uniqueName(outputName(item.file.name, FORMAT_FILES[format].extension, ['ssa']), taken);
-			// one file at a time, in the list's order
 			const blob = await writeFile(applyTiming(doc, settings), format, name.replace(/\.[^.]+$/, ''));
 			await destination.write(name, blob);
-			onStatus(item.id, 'done');
-			written += 1;
-		} catch {
-			onStatus(item.id, 'failed');
-		}
-	}
-	await destination.finish();
+			return undefined;
+		},
+	});
+	if (written > 0) await destination.finish();
 	return written;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assFontEntry, attachmentsElement, withAssFonts, woffToSfnt } from './font-attach';
+import { assFontEntry, fontMediaType, withAssFonts, woffToSfnt } from './font-attach';
 import { fontFamilies } from './font-names';
 
 /** Reads back what `assFontEntry` wrote, as libass does. */
@@ -50,16 +50,11 @@ describe('withAssFonts', () => {
 	});
 });
 
-describe('attachmentsElement', () => {
-	it('keeps the files there and adds the fonts', () => {
-		const existing = attachmentsElement(null, [{ name: 'old.ttf', bytes: Uint8Array.of(9) }]);
-		const element = attachmentsElement(existing, [{ name: 'new.otf', bytes: Uint8Array.of(7, 7) }]);
-		expect([...element.subarray(0, 4)]).toEqual([0x19, 0x41, 0xa4, 0x69]);
-		const text = new TextDecoder('latin1').decode(element);
-		expect(text.indexOf('old.ttf')).toBeLessThan(text.indexOf('new.otf'));
-		expect(text).toContain('font/otf');
-		const size = new DataView(element.buffer, 4, 8).getBigUint64(0) & 0x00ff_ffff_ffff_ffffn;
-		expect(Number(size)).toBe(element.length - 12);
+describe('fontMediaType', () => {
+	it('picks the MIME type from the font extension', () => {
+		expect(fontMediaType('old.ttf')).toBe('font/ttf');
+		expect(fontMediaType('new.OTF')).toBe('font/otf');
+		expect(fontMediaType('family.ttc')).toBe('font/collection');
 	});
 });
 

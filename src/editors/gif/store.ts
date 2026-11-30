@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { peekTaskIntent } from '@/app/tasks';
-import { canRedo, canUndo, commit, createHistory, type History, redo, replace, undo } from '@/document/history';
+import { canRedo, canUndo, createHistory, type HistorySlice, historySlice } from '@/document/history';
 import type { ImageDoc, Size } from '@/editors/image/document';
 import type { PictureEditing } from '@/editors/image/editing';
 import type { AspectId } from '@/editors/image/store';
@@ -41,10 +41,8 @@ export interface GifExportSettings {
 /** Seconds past which a GIF weighs a lot and plays with difficulty. */
 export const LONG_GIF = 60;
 
-interface GifEditorState {
+interface GifEditorState extends HistorySlice<GifDoc> {
 	owner: object | null;
-	history: History<GifDoc>;
-	gestureStart: GifDoc | null;
 	/** Output time of the frame shown, in seconds. */
 	playhead: number;
 	playing: boolean;
@@ -54,11 +52,6 @@ interface GifEditorState {
 	load: (owner: object, doc: GifDoc, copyable: boolean) => void;
 	/** Shows another file of a batch: a fresh document, the same export settings. */
 	retarget: (doc: GifDoc) => void;
-	apply: (change: (doc: GifDoc) => GifDoc) => void;
-	preview: (change: (doc: GifDoc) => GifDoc) => void;
-	settle: () => void;
-	undo: () => void;
-	redo: () => void;
 	setPlayhead: (time: number) => void;
 	setPlaying: (playing: boolean) => void;
 	setCropAspect: (aspect: AspectId) => void;
@@ -87,9 +80,8 @@ function defaultExport(copyable: boolean): GifExportSettings {
 }
 
 export const useGifEditor = create<GifEditorState>((set, get) => ({
+	...historySlice(createGifDoc(0, null), set, get),
 	owner: null,
-	history: createHistory(createGifDoc(0, null)),
-	gestureStart: null,
 	playhead: 0,
 	playing: false,
 	cropAspect: 'original',
@@ -112,32 +104,6 @@ export const useGifEditor = create<GifEditorState>((set, get) => ({
 
 	retarget(doc) {
 		set({ history: createHistory(doc), gestureStart: null, playhead: 0, playing: doc.duration <= LONG_GIF });
-	},
-
-	apply(change) {
-		const { history } = get();
-		set({ history: commit(history, change(history.present)), gestureStart: null });
-	},
-
-	preview(change) {
-		const { history, gestureStart } = get();
-		set({ history: replace(history, change(history.present)), gestureStart: gestureStart ?? history.present });
-	},
-
-	settle() {
-		const { history, gestureStart } = get();
-		if (!gestureStart) return;
-		set({ history: commit(replace(history, gestureStart), history.present), gestureStart: null });
-	},
-
-	undo() {
-		get().settle();
-		set({ history: undo(get().history) });
-	},
-
-	redo() {
-		get().settle();
-		set({ history: redo(get().history) });
 	},
 
 	setPlayhead(playhead) {

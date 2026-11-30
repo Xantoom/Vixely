@@ -1,4 +1,4 @@
-import type { ItemStatus } from '@/editor/BatchList';
+import { type ItemStatus, runBatch } from '@/media/batch';
 import type { FileDestination } from '@/media/file-destination';
 import { outputName, uniqueName } from '@/media/save';
 import type { BatchFile } from '@/media/session';
@@ -24,12 +24,15 @@ export interface GifBatchJob {
  */
 export async function exportGifBatch(job: GifBatchJob): Promise<number> {
 	const { items, settings, signal } = job;
-	const taken = new Set<string>();
-	let exported = 0;
-	for (const [index, item] of items.entries()) {
-		if (signal.aborted) break;
-		job.onStatus(item.id, 'working');
-		try {
+	const exported = await runBatch({
+		items,
+		signal,
+		onStatus: job.onStatus,
+		onProgress: job.onProgress,
+		onError: (error) => {
+			console.error(error);
+		},
+		async process(item, { taken, report }) {
 			// One file at a time: each holds all its frames in memory while it exports.
 			const source = await openAnimation(item.file, item.format, () => {}, signal);
 			try {
@@ -42,7 +45,7 @@ export async function exportGifBatch(job: GifBatchJob): Promise<number> {
 						settings,
 						signal,
 						onProgress: (fraction) => {
-							job.onProgress((index + (fraction ?? 1)) / items.length);
+							report(fraction ?? 1);
 						},
 					},
 					() => {},
@@ -57,14 +60,9 @@ export async function exportGifBatch(job: GifBatchJob): Promise<number> {
 			} finally {
 				source.dispose();
 			}
-			exported += 1;
-			job.onStatus(item.id, 'done');
-		} catch (error) {
-			if (signal.aborted) break;
-			console.error(error);
-			job.onStatus(item.id, 'failed');
-		}
-	}
+			return undefined;
+		},
+	});
 	if (exported > 0) await job.destination.finish();
 	return exported;
 }

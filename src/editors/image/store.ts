@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { canRedo, canUndo, commit, createHistory, type History, redo, replace, undo } from '@/document/history';
+import { canRedo, canUndo, createHistory, type HistorySlice, historySlice } from '@/document/history';
 import { adaptDoc, createImageDoc, type ImageDoc, orientedSize, type Size } from './document';
 import type { Sampling } from './renderer';
 
@@ -74,12 +74,9 @@ export interface ExportSettings {
 	metadata: 'none' | 'private' | 'all';
 }
 
-interface ImageEditorState {
+interface ImageEditorState extends HistorySlice<ImageDoc> {
 	/** What the history belongs to: a file, or a whole batch. Anything else starts a fresh history. */
 	owner: object | null;
-	history: History<ImageDoc>;
-	/** Document before the gesture in progress, so a whole drag becomes one undo step. */
-	gestureStart: ImageDoc | null;
 	/** Crop aspect constraint. A tool setting, not part of the document. */
 	cropAspect: AspectId;
 	exportSettings: ExportSettings;
@@ -87,14 +84,6 @@ interface ImageEditorState {
 	load: (owner: object) => void;
 	/** Carries the edits over to another image of a batch, of a different size. */
 	retarget: (from: Size, to: Size) => void;
-	/** Applies a change as one undo step. */
-	apply: (change: (doc: ImageDoc) => ImageDoc) => void;
-	/** Updates the document during a gesture without creating undo steps. */
-	preview: (change: (doc: ImageDoc) => ImageDoc) => void;
-	/** Ends the gesture: everything since it started becomes one undo step. */
-	settle: () => void;
-	undo: () => void;
-	redo: () => void;
 	setCropAspect: (aspect: AspectId) => void;
 	setExport: (settings: Partial<ExportSettings>) => void;
 	/** Export settings a new file starts with, from its own format. Once per file or batch. */
@@ -117,9 +106,8 @@ const DEFAULT_EXPORT: ExportSettings = {
 };
 
 export const useImageEditor = create<ImageEditorState>((set, get) => ({
+	...historySlice(createImageDoc(), set, get),
 	owner: null,
-	history: createHistory(createImageDoc()),
-	gestureStart: null,
 	cropAspect: 'original',
 	exportSettings: DEFAULT_EXPORT,
 	adopted: null,
@@ -141,32 +129,6 @@ export const useImageEditor = create<ImageEditorState>((set, get) => ({
 		const ratio = cropRatio(cropAspect, orientedSize(from, history.present.rotation));
 		// Past states hold coordinates of the previous image: the history starts again from here.
 		set({ history: createHistory(adaptDoc(history.present, from, to, ratio)), gestureStart: null });
-	},
-
-	apply(change) {
-		const { history } = get();
-		set({ history: commit(history, change(history.present)), gestureStart: null });
-	},
-
-	preview(change) {
-		const { history, gestureStart } = get();
-		set({ history: replace(history, change(history.present)), gestureStart: gestureStart ?? history.present });
-	},
-
-	settle() {
-		const { history, gestureStart } = get();
-		if (!gestureStart) return;
-		set({ history: commit(replace(history, gestureStart), history.present), gestureStart: null });
-	},
-
-	undo() {
-		get().settle();
-		set({ history: undo(get().history) });
-	},
-
-	redo() {
-		get().settle();
-		set({ history: redo(get().history) });
 	},
 
 	setCropAspect(cropAspect) {

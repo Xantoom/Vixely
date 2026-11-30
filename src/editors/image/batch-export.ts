@@ -1,3 +1,4 @@
+import { type ItemStatus, runBatch } from '@/media/batch';
 import { openFileDestination } from '@/media/file-destination';
 import { uniqueName } from '@/media/save';
 import type { BatchFile } from '@/media/session';
@@ -5,7 +6,7 @@ import { adaptDoc, type ImageDoc, type Size } from './document';
 import { exportImage, exportName } from './export';
 import type { ExportSettings } from './store';
 
-export type ItemStatus = 'working' | 'done' | 'failed';
+export type { ItemStatus };
 
 export interface BatchJob {
 	items: BatchFile[];
@@ -38,34 +39,25 @@ export async function exportBatch({
 }: BatchJob): Promise<number> {
 	const destination = await openFileDestination('pictures', 'vixely-images.zip');
 	const { decodeStill, readPhotoMetadata } = await import('@/media/probe');
-	const taken = new Set<string>();
-	let exported = 0;
-
-	const queue = [...items];
-	const worker = async () => {
-		for (let item = queue.shift(); item && !signal.aborted; item = queue.shift()) {
-			onStatus(item.id, 'working');
-			try {
-				// a few images at a time keeps memory flat
-				const [bitmap, photo] = await Promise.all([
-					decodeStill(item.file, item.format),
-					readPhotoMetadata(item.file),
-				]);
-				if (!bitmap) throw new Error('Unreadable image');
-				const itemDoc = adaptDoc(doc, editedSize, bitmap, ratio);
-				const blob = await exportImage(bitmap, itemDoc, settings, photo).finally(() => {
-					bitmap.close();
-				});
-				await destination.write(uniqueName(exportName(item.file.name, settings.format), taken), blob);
-				exported += 1;
-				onStatus(item.id, 'done', { before: item.file.size, after: blob.size });
-			} catch {
-				onStatus(item.id, 'failed');
-			}
-		}
-	};
-	await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
-
+	const exported = await runBatch({
+		items,
+		concurrency: CONCURRENCY,
+		signal,
+		onStatus,
+		async process(item, { taken }) {
+			const [bitmap, photo] = await Promise.all([
+				decodeStill(item.file, item.format),
+				readPhotoMetadata(item.file),
+			]);
+			if (!bitmap) throw new Error('Unreadable image');
+			const itemDoc = adaptDoc(doc, editedSize, bitmap, ratio);
+			const blob = await exportImage(bitmap, itemDoc, settings, photo).finally(() => {
+				bitmap.close();
+			});
+			await destination.write(uniqueName(exportName(item.file.name, settings.format), taken), blob);
+			return { before: item.file.size, after: blob.size };
+		},
+	});
 	if (exported > 0) await destination.finish();
 	return exported;
 }

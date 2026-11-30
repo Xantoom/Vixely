@@ -1,10 +1,12 @@
 import { Check, Plus, X } from 'lucide-react';
 import { useRef } from 'react';
+/** Where a file of a batch is while it exports. */
+import { type ItemStatus } from '@/media/batch';
 import { useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { useDragScroll } from '@/ui/drag-scroll';
-/** Where a file of a batch is while it exports. */
-export type ItemStatus = 'working' | 'done' | 'failed';
+
+export type { ItemStatus };
 
 function StatusMark({ status }: { status: ItemStatus | undefined }) {
 	if (status === 'working')

@@ -726,6 +726,18 @@ impl RemuxPlan {
 		self.plan.attachments = Some(element);
 	}
 
+	/// Appends a file (such as a font) to the Matroska Attachments element.
+	pub fn add_attachment(&mut self, name: String, mime: String, data: &[u8], uid: f64) {
+		let mut content = self
+			.plan
+			.attachments
+			.as_deref()
+			.map(|existing| mux::attachments_content(existing).to_vec())
+			.unwrap_or_default();
+		content.extend(mux::attached_file(&name, &mime, data, uid as u64));
+		self.plan.attachments = Some(mux::attachments(&content));
+	}
+
 	/// Gives the file this title, as players show it; empty removes the source's.
 	pub fn set_title(&mut self, title: String) {
 		self.plan.title = Some(title);

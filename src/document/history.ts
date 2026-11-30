@@ -53,3 +53,51 @@ export function canUndo(history: History<unknown>): boolean {
 export function canRedo(history: History<unknown>): boolean {
 	return history.future.length > 0;
 }
+
+/** Shared Zustand slice fields and actions for gesture-aware document undo/redo. */
+export interface HistorySlice<T> {
+	history: History<T>;
+	/** Document before the gesture in progress, so a whole drag becomes one undo step. */
+	gestureStart: T | null;
+	/** Applies a change as one undo step. */
+	apply: (change: (doc: T) => T) => void;
+	/** Updates the document during a gesture without creating undo steps. */
+	preview: (change: (doc: T) => T) => void;
+	/** Ends the gesture: everything since it started becomes one undo step. */
+	settle: () => void;
+	undo: () => void;
+	redo: () => void;
+}
+
+/** Builds the shared history slice for a Zustand editor store. */
+export function historySlice<T>(
+	initial: T,
+	set: (partial: Partial<HistorySlice<T>>) => void,
+	get: () => HistorySlice<T>,
+): HistorySlice<T> {
+	return {
+		history: createHistory(initial),
+		gestureStart: null,
+		apply(change) {
+			const { history } = get();
+			set({ history: commit(history, change(history.present)), gestureStart: null });
+		},
+		preview(change) {
+			const { history, gestureStart } = get();
+			set({ history: replace(history, change(history.present)), gestureStart: gestureStart ?? history.present });
+		},
+		settle() {
+			const { history, gestureStart } = get();
+			if (!gestureStart) return;
+			set({ history: commit(replace(history, gestureStart), history.present), gestureStart: null });
+		},
+		undo() {
+			get().settle();
+			set({ history: undo(get().history) });
+		},
+		redo() {
+			get().settle();
+			set({ history: redo(get().history) });
+		},
+	};
+}

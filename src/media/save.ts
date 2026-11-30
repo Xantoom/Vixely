@@ -35,3 +35,27 @@ export function uniqueName(name: string, taken: Set<string>): string {
 	taken.add(candidate.toLowerCase());
 	return candidate;
 }
+
+/**
+ * Saves a file. Where the browser allows it, the user picks the destination; otherwise the file
+ * goes to the downloads folder. Resolves with false if the user cancelled.
+ */
+export async function saveFile(blob: Blob, name: string): Promise<boolean> {
+	if (window.showSaveFilePicker) {
+		try {
+			const handle = await window.showSaveFilePicker({
+				suggestedName: name,
+				types: [{ description: blob.type, accept: { [blob.type]: [`.${name.split('.').pop() ?? ''}`] } }],
+			});
+			const writable = await handle.createWritable();
+			await writable.write(blob);
+			await writable.close();
+			return true;
+		} catch (error) {
+			if (isPickerCancel(error)) return false;
+			// Other failures (permissions, policy) fall back to a regular download.
+		}
+	}
+	download(blob, name);
+	return true;
+}

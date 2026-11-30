@@ -7,6 +7,9 @@
 import { loadAudio } from '@/wasm/audio';
 import type { NoiseReducer } from '@/wasm/vixely-audio/vixely_audio.js';
 import { Compressor, type CompressorSettings } from './dynamics';
+import type { Planar } from './planar';
+
+export type { Planar };
 
 type BandKind = 'lowshelf' | 'peaking' | 'highshelf';
 
@@ -157,12 +160,6 @@ export interface SoundChanges {
 export interface HeardSound {
 	gain: number;
 	sound: SoundChanges | null;
-}
-
-/** Planar audio and how many frames it holds. */
-export interface Planar {
-	data: Float32Array;
-	frames: number;
 }
 
 /**

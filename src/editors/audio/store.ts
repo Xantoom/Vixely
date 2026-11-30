@@ -1,17 +1,14 @@
 import { create } from 'zustand';
-import { canRedo, canUndo, commit, createHistory, type History, redo, replace, undo } from '@/document/history';
+import { canRedo, canUndo, createHistory, type HistorySlice, historySlice } from '@/document/history';
 import { clampView, type Range } from '@/document/timemap';
 import { type AudioDoc, createAudioDoc } from './document';
 import { AUDIO_FORMATS, type AudioExportSettings, settingsFromSource, type SourceFormat } from './export';
 
 export type AudioTags = NonNullable<AudioExportSettings['tags']>;
 
-interface AudioEditorState {
+interface AudioEditorState extends HistorySlice<AudioDoc> {
 	/** The file the history belongs to. Another file starts a fresh history. */
 	owner: object | null;
-	history: History<AudioDoc>;
-	/** Document before the gesture in progress, so a whole drag becomes one undo step. */
-	gestureStart: AudioDoc | null;
 
 	/** Where playback starts and where the playhead is drawn, in source seconds. */
 	playhead: number;
@@ -29,11 +26,6 @@ interface AudioEditorState {
 	load: (owner: object, duration: number, tags: AudioTags) => void;
 	/** Moves the edits of a batch to another file: its own length, everything kept. */
 	retarget: (duration: number) => void;
-	apply: (change: (doc: AudioDoc) => AudioDoc) => void;
-	preview: (change: (doc: AudioDoc) => AudioDoc) => void;
-	settle: () => void;
-	undo: () => void;
-	redo: () => void;
 	setPlayhead: (time: number) => void;
 	setPlaying: (playing: boolean) => void;
 	setSelection: (selection: Range | null) => void;
@@ -59,9 +51,8 @@ function defaultExport(tags: AudioTags): AudioExportSettings {
 }
 
 export const useAudioEditor = create<AudioEditorState>((set, get) => ({
+	...historySlice(createAudioDoc(0), set, get),
 	owner: null,
-	history: createHistory(createAudioDoc(0)),
-	gestureStart: null,
 	playhead: 0,
 	playing: false,
 	selection: null,
@@ -98,32 +89,6 @@ export const useAudioEditor = create<AudioEditorState>((set, get) => ({
 			playhead: 0,
 			view: { start: 0, end: duration },
 		});
-	},
-
-	apply(change) {
-		const { history } = get();
-		set({ history: commit(history, change(history.present)), gestureStart: null });
-	},
-
-	preview(change) {
-		const { history, gestureStart } = get();
-		set({ history: replace(history, change(history.present)), gestureStart: gestureStart ?? history.present });
-	},
-
-	settle() {
-		const { history, gestureStart } = get();
-		if (!gestureStart) return;
-		set({ history: commit(replace(history, gestureStart), history.present), gestureStart: null });
-	},
-
-	undo() {
-		get().settle();
-		set({ history: undo(get().history) });
-	},
-
-	redo() {
-		get().settle();
-		set({ history: redo(get().history) });
 	},
 
 	setPlayhead(playhead) {
