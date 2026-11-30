@@ -99,6 +99,9 @@ export async function detectCapabilities(): Promise<Capabilities> {
 			video: merge(VIDEO_CODECS, videoDecode, videoEncode),
 			audio: merge(audioCodecs, audioDecode, audioEncode),
 		};
-	})();
+	})().catch((error: unknown) => {
+		detecting = null;
+		throw error;
+	});
 	return detecting;
 }

@@ -7,9 +7,14 @@ import type * as TrueHd from './vixely-truehd/vixely_truehd.js';
 let loading: Promise<typeof TrueHd> | null = null;
 
 export async function loadTrueHd(): Promise<typeof TrueHd> {
-	loading ??= import('./vixely-truehd/vixely_truehd.js').then(async (truehd) => {
-		await truehd.default();
-		return truehd;
-	});
+	loading ??= import('./vixely-truehd/vixely_truehd.js')
+		.then(async (truehd) => {
+			await truehd.default();
+			return truehd;
+		})
+		.catch((error: unknown) => {
+			loading = null;
+			throw error;
+		});
 	return loading;
 }

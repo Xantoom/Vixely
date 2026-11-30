@@ -45,7 +45,10 @@ async function ensureDecoder(codec: string | null): Promise<void> {
 					() => ({ supported: false }),
 				));
 			if (!native || !native.supported) await load();
-		})();
+		})().catch((error: unknown) => {
+			loaded.delete(key);
+			throw error;
+		});
 		loaded.set(key, pending);
 	}
 	await pending.catch(() => undefined);

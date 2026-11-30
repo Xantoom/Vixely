@@ -40,12 +40,20 @@ async function loadCodecBuild(): Promise<ImageCodec> {
 }
 
 async function loadImageCodec(): Promise<ImageCodec> {
-	imageCodec ??= loadCodecBuild();
+	imageCodec ??= loadCodecBuild().catch((error: unknown) => {
+		imageCodec = null;
+		throw error;
+	});
 	return imageCodec;
 }
 
 async function loadLibHeif(): Promise<LibHeif> {
-	libheif ??= import('libheif-js/libheif-wasm/libheif-bundle.mjs').then(async (module) => module.default());
+	libheif ??= import('libheif-js/libheif-wasm/libheif-bundle.mjs')
+		.then(async (module) => module.default())
+		.catch((error: unknown) => {
+			libheif = null;
+			throw error;
+		});
 	return libheif;
 }
 

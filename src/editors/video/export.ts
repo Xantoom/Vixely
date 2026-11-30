@@ -499,7 +499,7 @@ export function settingsFromSource(
 }
 
 /** Size limits offered, in MB: those of the places videos are sent to, and round figures. */
-export const SIZE_LIMITS = [8, 10, 16, 25, 50, 100, 250, 500, 1000];
+const SIZE_LIMITS = [8, 10, 16, 25, 50, 100, 250, 500, 1000];
 
 /** Share of a size limit given to the pictures and sound, the rest left to the container and to encoders overshooting. */
 const SIZE_MARGIN = 0.94;

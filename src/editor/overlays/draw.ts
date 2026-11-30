@@ -44,7 +44,8 @@ async function loadSticker(emoji: string): Promise<void> {
 			stickers.set(emoji, image);
 		})
 		.catch(() => {
-			// A missing sticker draws nothing rather than failing the whole picture.
+			// A missing sticker draws nothing rather than failing the whole picture; allow retry later.
+			pending.delete(emoji);
 		});
 	pending.set(emoji, loading);
 	return loading;

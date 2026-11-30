@@ -10,11 +10,12 @@ export class FetchFileError extends Error {
 	}
 }
 
-/** The address of a file when `text` is one (http or https), else null. */
+/** The address of a file when `text` is one (https; http only in local development), else null. */
 export function fileAddress(text: string): URL | null {
 	try {
 		const url = new URL(text.trim());
-		return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
+		if (url.protocol === 'https:') return url;
+		return !import.meta.env.PROD && url.protocol === 'http:' ? url : null;
 	} catch {
 		return null;
 	}

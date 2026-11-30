@@ -134,6 +134,10 @@ class LoudnessWriter {
 		this.momentary = [];
 		this.peak = [];
 	}
+
+	dispose() {
+		this.meter.free();
+	}
 }
 
 /**
@@ -144,6 +148,7 @@ class LoudnessWriter {
 async function read(request: PeaksRequest) {
 	const input = new Input({ source: new BlobSource(request.file), formats: ALL_FORMATS });
 	limit = request.toFrame ?? Number.POSITIVE_INFINITY;
+	let loudness: LoudnessWriter | null = null;
 	try {
 		const track = await findAudioTrack(input, request.track);
 		if (!track || !(await canDecode(track))) {
@@ -157,7 +162,6 @@ async function read(request: PeaksRequest) {
 		const writer = new ChunkWriter();
 		// Loudness is measured when the analysis module loads; the waveform doesn't depend on it.
 		const audio = await loadAudio().catch(() => null);
-		let loudness: LoudnessWriter | null = null;
 		let peak = -1;
 		let min = Number.POSITIVE_INFINITY;
 		let max = Number.NEGATIVE_INFINITY;
@@ -220,6 +224,7 @@ async function read(request: PeaksRequest) {
 	} catch {
 		post({ type: 'error' });
 	} finally {
+		loudness?.dispose();
 		input.dispose();
 	}
 }

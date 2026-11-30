@@ -68,6 +68,6 @@ export async function exportGifBatch(job: GifBatchJob): Promise<number> {
 			job.onStatus(item.id, 'failed');
 		}
 	}
-	await job.destination.finish();
+	if (exported > 0) await job.destination.finish();
 	return exported;
 }

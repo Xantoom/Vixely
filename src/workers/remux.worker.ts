@@ -17,46 +17,53 @@ function post(message: RemuxResponse, transfer: Transferable[] = []) {
 
 async function start(job: RemuxJob) {
 	const subs = await loadSubs();
+	if (remuxer) {
+		remuxer.free();
+		remuxer = null;
+	}
 	const plan = new subs.RemuxPlan();
-	for (const stream of job.streams) {
-		plan.add_stream(stream.codec, stream.private, stream.starts, stream.durations, stream.offsets, stream.data);
+	try {
+		for (const stream of job.streams) {
+			plan.add_stream(stream.codec, stream.private, stream.starts, stream.durations, stream.offsets, stream.data);
+		}
+		for (const choice of job.choices) {
+			const flag = (value: boolean | undefined) => (value === undefined ? -1 : value ? 1 : 0);
+			plan.choose(
+				choice.number,
+				choice.keep,
+				choice.language,
+				choice.name,
+				flag(choice.default),
+				flag(choice.forced),
+				choice.stream ?? -1,
+			);
+		}
+		for (const track of job.added) {
+			// Any random number identifies a track; 53 bits are plenty.
+			const uid = Math.floor(Math.random() * 2 ** 52) + 1;
+			plan.add_track(track.stream, track.language, track.name, track.default, track.forced, uid);
+		}
+		const reader = new FileReaderSync();
+		const reading = (file: File) => (offset: number, length: number) =>
+			new Uint8Array(reader.readAsArrayBuffer(file.slice(offset, offset + length)));
+		const fonts = job.fonts ?? [];
+		// The fonts given join the attachments the new file would have, from the source or elsewhere.
+		const from = job.attachmentsFrom ?? (fonts.length > 0 ? job.file : undefined);
+		let attachments = from ? subs.attachments_element(reading(from), from.size) : undefined;
+		if (fonts.length > 0) attachments = attachmentsElement(attachments ?? null, fonts);
+		if (attachments) plan.set_attachments(attachments);
+		if (job.title !== undefined) plan.set_title(job.title);
+		const { file } = job;
+		const read = reading(file);
+		let last = 0;
+		remuxer = new subs.Remuxer(read, file.size, plan, (share: number) => {
+			if (share - last < 0.01 && share < 1) return;
+			last = share;
+			post({ type: 'planning', share });
+		});
+	} finally {
+		plan.free();
 	}
-	for (const choice of job.choices) {
-		const flag = (value: boolean | undefined) => (value === undefined ? -1 : value ? 1 : 0);
-		plan.choose(
-			choice.number,
-			choice.keep,
-			choice.language,
-			choice.name,
-			flag(choice.default),
-			flag(choice.forced),
-			choice.stream ?? -1,
-		);
-	}
-	for (const track of job.added) {
-		// Any random number identifies a track; 53 bits are plenty.
-		const uid = Math.floor(Math.random() * 2 ** 52) + 1;
-		plan.add_track(track.stream, track.language, track.name, track.default, track.forced, uid);
-	}
-	const reader = new FileReaderSync();
-	const reading = (file: File) => (offset: number, length: number) =>
-		new Uint8Array(reader.readAsArrayBuffer(file.slice(offset, offset + length)));
-	const fonts = job.fonts ?? [];
-	// The fonts given join the attachments the new file would have, from the source or elsewhere.
-	const from = job.attachmentsFrom ?? (fonts.length > 0 ? job.file : undefined);
-	let attachments = from ? subs.attachments_element(reading(from), from.size) : undefined;
-	if (fonts.length > 0) attachments = attachmentsElement(attachments ?? null, fonts);
-	if (attachments) plan.set_attachments(attachments);
-	if (job.title !== undefined) plan.set_title(job.title);
-	const { file } = job;
-	const read = reading(file);
-	let last = 0;
-	remuxer = new subs.Remuxer(read, file.size, plan, (share: number) => {
-		if (share - last < 0.01 && share < 1) return;
-		last = share;
-		post({ type: 'planning', share });
-	});
-	plan.free();
 	post({ type: 'size', total: remuxer.total() });
 }
 

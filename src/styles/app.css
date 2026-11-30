@@ -151,7 +151,6 @@
 	--color-ed-ink: var(--ed-ink);
 	--color-ed-text: var(--ed-text);
 	--color-ed-soft: color-mix(in srgb, var(--ed) 13%, transparent);
-	--color-video: var(--video-1);
 	--color-white: #fff;
 	--color-black: #000;
 }
@@ -258,13 +257,6 @@
 	from {
 		opacity: 0;
 		transform: translateX(-1.25rem);
-	}
-}
-
-@keyframes pop {
-	from {
-		opacity: 0;
-		transform: translateY(0.6rem) scale(0.98);
 	}
 }
 

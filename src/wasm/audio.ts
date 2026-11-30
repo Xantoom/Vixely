@@ -7,9 +7,14 @@ import type * as Audio from './vixely-audio/vixely_audio.js';
 let loading: Promise<typeof Audio> | null = null;
 
 export async function loadAudio(): Promise<typeof Audio> {
-	loading ??= import('./vixely-audio/vixely_audio.js').then(async (audio) => {
-		await audio.default();
-		return audio;
-	});
+	loading ??= import('./vixely-audio/vixely_audio.js')
+		.then(async (audio) => {
+			await audio.default();
+			return audio;
+		})
+		.catch((error: unknown) => {
+			loading = null;
+			throw error;
+		});
 	return loading;
 }

@@ -205,7 +205,7 @@ fn is_srt_timing(line: &str) -> bool {
 	let Some((start, end)) = line.split_once("-->") else {
 		return false;
 	};
-	is_srt_time(start.trim()) && is_srt_time(end.trim().split_whitespace().next().unwrap_or(""))
+	is_srt_time(start.trim()) && is_srt_time(end.split_whitespace().next().unwrap_or(""))
 }
 
 fn is_srt_time(t: &str) -> bool {

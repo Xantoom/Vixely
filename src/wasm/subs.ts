@@ -8,9 +8,14 @@ import type * as Subs from './vixely-subs/vixely_subs.js';
 let loading: Promise<typeof Subs> | null = null;
 
 export async function loadSubs(): Promise<typeof Subs> {
-	loading ??= import('./vixely-subs/vixely_subs.js').then(async (subs) => {
-		await subs.default();
-		return subs;
-	});
+	loading ??= import('./vixely-subs/vixely_subs.js')
+		.then(async (subs) => {
+			await subs.default();
+			return subs;
+		})
+		.catch((error: unknown) => {
+			loading = null;
+			throw error;
+		});
 	return loading;
 }

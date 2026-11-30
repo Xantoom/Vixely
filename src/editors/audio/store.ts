@@ -81,6 +81,7 @@ export const useAudioEditor = create<AudioEditorState>((set, get) => ({
 			selection: null,
 			view: { start: 0, end: duration },
 			exportSettings: defaultExport(tags),
+			adopted: null,
 			audioTrack: null,
 		});
 	},

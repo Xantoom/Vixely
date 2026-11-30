@@ -9,9 +9,14 @@ import type * as Core from './vixely-core/vixely_core.js';
 let loading: Promise<typeof Core> | null = null;
 
 export async function loadCore(): Promise<typeof Core> {
-	loading ??= import('./vixely-core/vixely_core.js').then(async (core) => {
-		await core.default();
-		return core;
-	});
+	loading ??= import('./vixely-core/vixely_core.js')
+		.then(async (core) => {
+			await core.default();
+			return core;
+		})
+		.catch((error: unknown) => {
+			loading = null;
+			throw error;
+		});
 	return loading;
 }

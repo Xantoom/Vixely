@@ -9,10 +9,15 @@ type GifModule = typeof import('@/wasm/vixely-gif/vixely_gif.js');
 let loading: Promise<GifModule> | null = null;
 
 async function load(): Promise<GifModule> {
-	loading ??= import('@/wasm/vixely-gif/vixely_gif.js').then(async (module) => {
-		await module.default();
-		return module;
-	});
+	loading ??= import('@/wasm/vixely-gif/vixely_gif.js')
+		.then(async (module) => {
+			await module.default();
+			return module;
+		})
+		.catch((error: unknown) => {
+			loading = null;
+			throw error;
+		});
 	return loading;
 }
 
@@ -27,17 +32,23 @@ function describe(error: unknown): string {
 async function decode(bytes: ArrayBuffer, format: string) {
 	const gif = await load();
 	const reader = new gif.AnimationReader(new Uint8Array(bytes), format);
-	post({ type: 'size', width: reader.width(), height: reader.height() });
-	for (let frame = reader.next_frame(); frame; frame = reader.next_frame()) {
-		const pixels = new ImageData(new Uint8ClampedArray(frame.rgba), frame.width, frame.height);
-		// Frames are handed over one at a time, so a long GIF shows while it decodes.
-		// oxlint-disable-next-line no-await-in-loop
-		const bitmap = await createImageBitmap(pixels);
-		post({ type: 'frame', bitmap, delay: frame.delay }, [bitmap]);
-		frame.free();
+	try {
+		post({ type: 'size', width: reader.width(), height: reader.height() });
+		for (let frame = reader.next_frame(); frame; frame = reader.next_frame()) {
+			try {
+				const pixels = new ImageData(new Uint8ClampedArray(frame.rgba), frame.width, frame.height);
+				// Frames are handed over one at a time, so a long GIF shows while it decodes.
+				// oxlint-disable-next-line no-await-in-loop
+				const bitmap = await createImageBitmap(pixels);
+				post({ type: 'frame', bitmap, delay: frame.delay }, [bitmap]);
+			} finally {
+				frame.free();
+			}
+		}
+		post({ type: 'done' });
+	} finally {
+		reader.free();
 	}
-	reader.free();
-	post({ type: 'done' });
 }
 
 type Writer =
@@ -53,6 +64,10 @@ async function handle(request: GifRequest) {
 		await decode(request.bytes, request.format);
 	} else if (request.type === 'begin') {
 		const gif = await load();
+		if (writer) {
+			writer.writer.free();
+			writer = null;
+		}
 		writer =
 			request.format === 'gif'
 				? {
