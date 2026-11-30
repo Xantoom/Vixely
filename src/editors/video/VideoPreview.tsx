@@ -386,7 +386,7 @@ export function VideoPreview({
 
 	return (
 		<div className="relative size-full min-h-0">
-			<ZoomStage width={region.width} height={region.height} compare={!cropping} margin={8}>
+			<ZoomStage width={region.width} height={region.height} compare={!cropping} margin={8} inset={cropping}>
 				{(scale) => (
 					<EditedPicture
 						region={region}
@@ -484,7 +484,7 @@ export function VideoPlayerBar({
 			time={
 				<>
 					<VideoTime />
-					<span className="bg-line ml-1.5 h-5 w-px flex-none max-md:hidden" aria-hidden="true" />
+					<span className="bg-line ml-1.5 h-5 w-px flex-none @max-[560px]/player:hidden" aria-hidden="true" />
 					<CaptureMenu
 						file={opened.file}
 						doc={picture}
@@ -497,8 +497,8 @@ export function VideoPlayerBar({
 			<VolumeControl />
 			<AudioTrackMenu />
 			{projectReady && <SubtitleMenu file={opened.file} shown={shown} onShown={onSubtitles} />}
-			<span className="bg-line mx-1.5 h-5 w-px max-md:hidden" aria-hidden="true" />
-			{!cropping && <CompareButtons className="max-md:hidden" />}
+			<span className="bg-line mx-1.5 h-5 w-px @max-[560px]/player:hidden" aria-hidden="true" />
+			{!cropping && <CompareButtons className="@max-[560px]/player:hidden" />}
 		</PlayerControls>
 	);
 }

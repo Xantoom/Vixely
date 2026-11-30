@@ -120,8 +120,8 @@ export function Workspace({
 				// The picture's column is as wide as the picture is at the full height: no bands beside it.
 				style={{
 					gridTemplateColumns: fit
-						? `minmax(18rem, min(${fit}px, 46%)) minmax(24rem, 1fr)`
-						: 'minmax(18rem, 34%) minmax(24rem, 1fr)',
+						? `minmax(15rem, min(${fit}px, 46%)) minmax(18rem, 1fr)`
+						: 'minmax(15rem, 34%) minmax(18rem, 1fr)',
 				}}
 			>
 				<div className="min-w-0 max-lg:order-1 lg:row-span-3 lg:min-h-0">
@@ -148,8 +148,8 @@ export function Workspace({
 			// The picture column is as wide as the picture is at the height it has: no bands beside it.
 			style={{
 				gridTemplateColumns: fit
-					? `minmax(20rem, min(${fit}px, 62%)) minmax(22rem, 1fr)`
-					: 'minmax(0, 1.3fr) minmax(22rem, 1fr)',
+					? `minmax(18rem, min(${fit}px, 58%)) minmax(18rem, 1fr)`
+					: 'minmax(18rem, 1.2fr) minmax(18rem, 1fr)',
 			}}
 		>
 			{/* On an upright phone or tablet the picture stays at the top while the lines scroll under it. */}

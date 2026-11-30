@@ -63,6 +63,7 @@ export function AudioHeading({ opened }: { opened: OpenedFile }) {
 export function AudioStage({ opened }: { opened: OpenedFile }) {
 	const tags = opened.info?.tags;
 	const poster = opened.poster;
+	const hasTags = Boolean(tags?.title || tags?.artist || tags?.album);
 	return (
 		<div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-4 py-4 max-md:flex-none md:px-10 md:py-8">
 			{poster && (
@@ -71,12 +72,14 @@ export function AudioStage({ opened }: { opened: OpenedFile }) {
 				</div>
 			)}
 			<div
-				className={`relative flex h-full max-h-[28rem] min-h-0 w-full max-w-4xl items-center gap-4 md:gap-10 ${
-					tags?.title || tags?.artist || tags?.album ? '' : 'justify-center'
+				className={`relative flex h-full max-h-[28rem] min-h-0 w-full max-w-4xl items-center gap-4 md:gap-10 md:[container-type:size] ${
+					hasTags ? '' : 'justify-center'
 				}`}
 			>
 				<div
-					className="bg-ed-soft text-ed-text grid aspect-square h-full max-h-full min-h-0 flex-none place-items-center overflow-hidden rounded-lg shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45),0_0_0_1px_rgb(0_0_0/0.06)] max-md:size-24 max-md:rounded-lg"
+					className={`bg-ed-soft text-ed-text grid aspect-square min-h-0 flex-none place-items-center overflow-hidden rounded-lg shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45),0_0_0_1px_rgb(0_0_0/0.06)] max-md:size-24 max-md:rounded-lg ${
+						hasTags ? 'md:size-[min(45cqi,100cqb)]' : 'md:size-[min(100cqi,100cqb)]'
+					}`}
 					aria-hidden="true"
 				>
 					{poster ? (

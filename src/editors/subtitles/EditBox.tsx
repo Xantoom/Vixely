@@ -80,7 +80,7 @@ function TimeBox({
 		else if (Math.abs(parsed - value) > 0.0005) onCommit(parsed);
 	};
 	return (
-		<label className="grid gap-0.5 max-sm:min-w-0 max-sm:flex-1">
+		<label className="grid gap-0.5 @max-[480px]/edit:min-w-0 @max-[480px]/edit:flex-1">
 			<span className="text-caption text-fg-faint">{label}</span>
 			<input
 				ref={ref}
@@ -96,7 +96,7 @@ function TimeBox({
 					}
 					if (event.key === 'Escape') event.currentTarget.value = shown;
 				}}
-				className="border-control-border bg-raised text-fg hover:border-fg-faint x-tabular text-small h-8 pointer-coarse:h-10 w-[104px] rounded-sm max-sm:w-full max-sm:px-1.5 border px-2 transition-colors disabled:opacity-45"
+				className="border-control-border bg-raised text-fg hover:border-fg-faint x-tabular text-small h-8 pointer-coarse:h-10 w-[104px] rounded-sm @max-[480px]/edit:w-full @max-[480px]/edit:px-1.5 border px-2 transition-colors disabled:opacity-45"
 			/>
 		</label>
 	);
@@ -214,15 +214,15 @@ export function EditBox() {
 	return (
 		<section
 			aria-label={m.subs_line_editor()}
-			className="bg-raised flex h-full min-h-0 flex-col gap-2.5 rounded-lg p-3 shadow-[inset_0_0_0_1px_var(--x-line)] max-lg:rounded-none max-lg:shadow-none"
+			className="@container/edit bg-raised flex h-full min-h-0 flex-col gap-2.5 rounded-lg p-3 shadow-[inset_0_0_0_1px_var(--x-line)] max-lg:rounded-none max-lg:shadow-none"
 		>
 			<div className="flex flex-wrap items-end gap-x-2 gap-y-2">
-				<p className="text-ui mr-1 grid h-8 items-center font-semibold whitespace-nowrap max-sm:mr-auto">
+				<p className="text-ui mr-1 grid h-8 items-center font-semibold whitespace-nowrap @max-[480px]/edit:mr-auto">
 					{index >= 0 ? m.subs_line_title({ number: index + 1 }) : m.subs_line_none()}
 				</p>
-				{/* On a phone the times take a row of their own under the title and the buttons. */}
-				<div className="flex min-w-0 flex-1 flex-wrap items-end justify-end gap-1.5 max-sm:contents">
-					<div className="flex items-end gap-1.5 max-sm:order-last max-sm:w-full">
+				{/* In a narrow box the times take a row of their own under the title and the buttons. */}
+				<div className="flex min-w-0 flex-1 flex-wrap items-end justify-end gap-1.5 @max-[480px]/edit:contents">
+					<div className="flex min-w-0 items-end gap-1.5 @max-[480px]/edit:order-last @max-[480px]/edit:w-full">
 						<TimeBox
 							label={m.trim_start()}
 							value={(cue?.start ?? 0) / 1000}
@@ -304,7 +304,7 @@ export function EditBox() {
 				<PicturePreview picture={cue.picture} />
 			) : (
 				<div className="border-control-border focus-within:border-ed hover:border-fg-faint flex min-h-20 flex-1 flex-col rounded-md border transition-colors">
-					<div className="border-line flex items-center gap-0.5 border-b px-1 py-0.5">
+					<div className="border-line flex flex-wrap items-center gap-0.5 border-b px-1 py-0.5">
 						{(['b', 'i', 'u', 's'] as const).map((style) => {
 							const Icon = STYLE_ICONS[style];
 							return (

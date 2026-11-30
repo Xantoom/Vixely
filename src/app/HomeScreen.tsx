@@ -3,7 +3,6 @@ import { ChevronDown, Plus } from 'lucide-react';
 import { type KeyboardEvent, useId, useState } from 'react';
 import { EDITOR_ORDER, EDITORS, type MediaKind } from '@/editors/registry';
 import { Tile } from '@/ui/Tile';
-import { fadeMask, useOverflowEdges } from '@/ui/use-overflow-edges';
 import { DropZone } from './DropZone';
 import { usePageHead } from './head';
 import { homeCopy } from './home/copy';
@@ -17,10 +16,7 @@ const WRAP = 'mx-auto w-full max-w-[76rem] px-[clamp(1rem,4vw,2.5rem)]';
 const SECTION = 'grid scroll-mt-20 gap-8 pt-[clamp(4rem,8vw,6.5rem)] max-md:gap-5 max-md:pt-14';
 const H2 = 'text-[clamp(1.5rem,3vw,2.25rem)] leading-[1.1] font-semibold tracking-[-0.015em] text-balance';
 
-/**
- * The pictures of an editor, as one row that scrolls sideways on a phone rather than a second row
- * of tabs under the first; its edges fade where more tabs lie beyond.
- */
+/** The pictures of an editor, wrapping cleanly so every caption stays readable on phones too. */
 function ShotTabs({
 	shots,
 	shot,
@@ -30,13 +26,8 @@ function ShotTabs({
 	shot: number;
 	onShot: (index: number) => void;
 }) {
-	const { ref, edges } = useOverflowEdges<HTMLElement>();
 	return (
-		<figcaption
-			ref={ref}
-			className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]"
-			style={{ maskImage: fadeMask(edges, 'x') }}
-		>
+		<figcaption className="flex flex-wrap gap-1.5">
 			{shots.map((item, index) => (
 				<button
 					key={item.name}
@@ -45,7 +36,7 @@ function ShotTabs({
 					onClick={() => {
 						onShot(index);
 					}}
-					className="text-ui text-fg-faint hover:text-fg aria-pressed:bg-sunken aria-pressed:text-fg flex-none rounded-full px-3.5 py-1.5 font-medium whitespace-nowrap transition-colors"
+					className="text-ui text-fg-faint hover:text-fg aria-pressed:bg-sunken aria-pressed:text-fg rounded-full px-3.5 py-1.5 font-medium transition-colors"
 				>
 					{item.caption}
 				</button>

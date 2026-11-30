@@ -198,6 +198,11 @@
 	}
 }
 
+/* Disabled primary buttons stay legible in light mode over bright grounds. */
+.x-button[data-variant='primary']:disabled {
+	opacity: 0.62;
+}
+
 /* The picture on the stage: lifted off it on larger screens, edge to edge on a phone. */
 @media (width >= 48rem) {
 	.stage-picture {

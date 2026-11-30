@@ -1,15 +1,20 @@
 import { Link } from '@tanstack/react-router';
-import { MonitorDown, Redo2, Search, Undo2 } from 'lucide-react';
+import { EllipsisVertical, MonitorDown, Moon, Redo2, Search, Sun, Undo2 } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
+import { Menu as DsMenu, MenuItem as DsMenuItem, MenuLabel, MenuSeparator, SystemIcon } from 'xantoom-design/react';
 import { EDITOR_ORDER, EDITORS, type MediaKind } from '@/editors/registry';
 import { m } from '@/paraglide/messages.js';
+import { locales } from '@/paraglide/runtime.js';
 import { IconButton } from '@/ui/Button';
+import { Flag } from '@/ui/Flag';
 import { MEDIA_ICONS } from '@/ui/icons';
 import { LogoMark } from '@/ui/Logo';
 import { EditorSwitcher } from './EditorSwitcher';
 import { FileMenu } from './FileMenu';
+import { changeLocale, LOCALE_NAMES, useLocale } from './locale';
 import { install, usePwa } from './pwa';
 import { LanguageMenu, ThemeMenu } from './SettingsMenus';
+import { setThemeMode, useTheme } from './theme';
 import { UpdateButton } from './UpdateButton';
 
 export interface EditorActions {
@@ -94,6 +99,72 @@ function EditorTabs({ current, from }: { current: MediaKind; from: MediaKind | n
 	);
 }
 
+/** Search, language and theme folded behind one button on phones, where the editor's bar is tight. */
+function MobileEditorMenu({ onSearch }: { onSearch?: () => void }) {
+	const locale = useLocale();
+	const { mode } = useTheme();
+	const themes = [
+		['light', m.theme_light(), <Sun key="light" className="size-4" aria-hidden="true" />],
+		['dark', m.theme_dark(), <Moon key="dark" className="size-4" aria-hidden="true" />],
+		['system', m.theme_system(), <SystemIcon key="system" className="size-4" aria-hidden="true" />],
+	] as const;
+	return (
+		<span className="inline-flex sm:hidden">
+			<DsMenu
+				label={m.rail_more()}
+				className="min-w-48"
+				trigger={(props) => (
+					<button
+						{...props}
+						type="button"
+						aria-label={m.rail_more()}
+						data-tip={props['aria-expanded'] ? undefined : m.rail_more()}
+						className="text-fg-muted hover:bg-sunken hover:text-fg aria-expanded:bg-sunken aria-expanded:text-fg x-touch-target relative grid h-10 min-w-10 place-items-center rounded-lg transition-colors duration-150"
+					>
+						<EllipsisVertical className="size-[1.15rem]" aria-hidden="true" />
+					</button>
+				)}
+			>
+				{onSearch && (
+					<>
+						<DsMenuItem icon={<Search className="size-4" aria-hidden="true" />} onSelect={onSearch}>
+							{m.search_list()}
+						</DsMenuItem>
+						<MenuSeparator />
+					</>
+				)}
+				<MenuLabel>{m.language_menu()}</MenuLabel>
+				{locales.map((code) => (
+					<DsMenuItem
+						key={code}
+						icon={<Flag locale={code} />}
+						checked={code === locale}
+						onSelect={() => {
+							if (code !== locale) changeLocale(code);
+						}}
+					>
+						{LOCALE_NAMES[code]}
+					</DsMenuItem>
+				))}
+				<MenuSeparator />
+				<MenuLabel>{m.theme_menu()}</MenuLabel>
+				{themes.map(([id, label, icon]) => (
+					<DsMenuItem
+						key={id}
+						icon={icon}
+						checked={id === mode}
+						onSelect={() => {
+							setThemeMode(id);
+						}}
+					>
+						{label}
+					</DsMenuItem>
+				))}
+			</DsMenu>
+		</span>
+	);
+}
+
 export function AppBar({ editor, fileName, actions, onSearch, heading, from = null }: AppBarProps) {
 	const installable = usePwa((state) => state.installable);
 
@@ -148,6 +219,7 @@ export function AppBar({ editor, fileName, actions, onSearch, heading, from = nu
 					</IconButton>
 				)}
 				<UpdateButton />
+				{editor && <MobileEditorMenu onSearch={onSearch} />}
 				<div className={`flex gap-0.5 ${editor ? 'max-sm:hidden' : ''}`}>
 					{installable && !editor && (
 						<IconButton

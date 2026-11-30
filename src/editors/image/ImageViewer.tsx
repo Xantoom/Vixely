@@ -132,7 +132,7 @@ export function ImageViewer({
 	const crop = effectiveCrop(doc, source);
 	const region: Rect = cropping ? { x: 0, y: 0, ...bounds } : crop;
 	return (
-		<ZoomStage width={region.width} height={region.height} compare={!cropping}>
+		<ZoomStage width={region.width} height={region.height} compare={!cropping} inset={cropping}>
 			{(scale) => (
 				<Picture
 					source={source}

@@ -166,8 +166,13 @@ export function PlayTime({
 			className="text-small x-tabular whitespace-nowrap [text-box:trim-both_cap_alphabetic]"
 		>
 			<span className="text-fg font-medium">{formatPreciseTime(Math.min(time, length), length)}</span>
-			{/* On a phone the bar has room for the time alone. */}
-			{!short && <span className="text-fg-faint max-sm:hidden"> / {formatPreciseTime(length)}</span>}
+			{/* In a narrow bar the time alone fits without crowding the centre controls. */}
+			{!short && (
+				<span className="text-fg-faint max-sm:hidden @max-[540px]/player:hidden">
+					{' '}
+					/ {formatPreciseTime(length)}
+				</span>
+			)}
 		</span>
 	);
 }
@@ -302,7 +307,7 @@ function StepButton({
 			data-tip={label}
 			disabled={disabled}
 			onClick={onStep}
-			className={`text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg x-touch-target relative grid size-9 place-items-center rounded-full transition-colors disabled:opacity-45 max-sm:size-8 ${className}`}
+			className={`text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg x-touch-target relative grid size-9 place-items-center rounded-full transition-colors disabled:opacity-45 max-sm:size-8 @max-[540px]/player:size-8 ${className}`}
 		>
 			{direction < 0 ? (
 				<ChevronFirst className="size-[1.15rem]" aria-hidden="true" />
@@ -341,16 +346,16 @@ export function PlayerBar({
 	disabled?: boolean;
 	children?: ReactNode;
 }) {
-	const stepClass = around ? 'max-sm:hidden' : '';
+	const stepClass = around ? '@max-[560px]/player:hidden' : '';
 	return (
-		<div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 max-sm:gap-1.5">
+		<div className="@container/player grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 @max-[540px]/player:gap-1.5">
 			{/* All on one line above the timeline, the time lined up with its start. */}
 			<div className="flex min-w-0 items-center gap-1.5">
 				{time && <div className="flex min-w-0 items-center gap-2 overflow-hidden">{time}</div>}
 				{fit}
 			</div>
-			<div className="flex items-center gap-1.5 max-sm:gap-0.5">
-				{around && <div className="flex sm:hidden">{around[0]}</div>}
+			<div className="flex items-center gap-1.5 @max-[540px]/player:gap-0.5">
+				{around && <div className="hidden @max-[560px]/player:flex">{around[0]}</div>}
 				{onStep && (
 					<StepButton
 						direction={-1}
@@ -372,7 +377,7 @@ export function PlayerBar({
 						}}
 					/>
 				)}
-				{around && <div className="flex sm:hidden">{around[1]}</div>}
+				{around && <div className="hidden @max-[560px]/player:flex">{around[1]}</div>}
 			</div>
 			<div className="-mr-2 flex min-w-0 items-center justify-end gap-0.5">{children}</div>
 		</div>

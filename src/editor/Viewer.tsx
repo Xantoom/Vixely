@@ -57,7 +57,7 @@ function FromVideo({ kind }: { kind: MediaKind }) {
 export function EmptyViewer({ kind }: { kind: MediaKind }) {
 	const task = useTask();
 	return (
-		<div className="grid w-full max-w-[680px] gap-6 max-md:gap-4 max-md:px-4">
+		<div className="grid w-full max-w-[680px] gap-6 px-6 max-md:gap-4 max-md:px-4">
 			{task && (
 				<div className="grid gap-2">
 					{/* The page's heading is the editor's own (EditorLayout), read once. */}

@@ -146,7 +146,7 @@ export function FindPanel() {
 					</div>
 					<p
 						role="status"
-						className={`text-small x-tabular min-h-5 font-mono ${invalid ? 'text-danger' : 'text-fg-faint'}`}
+						className={`text-small x-tabular font-mono ${status ? 'min-h-5' : 'sr-only'} ${invalid ? 'text-danger' : 'text-fg-faint'}`}
 					>
 						{status}
 					</p>
@@ -189,8 +189,9 @@ export function FindPanel() {
 						className="border-control-border bg-raised text-ui text-fg hover:border-fg-faint h-8 pointer-coarse:h-10 w-full rounded-sm border px-2.5 font-mono transition-colors"
 					/>
 				</div>
-				<div className="grid grid-cols-2 gap-2">
+				<div className="flex flex-wrap gap-2">
 					<Button
+						className="flex-auto whitespace-nowrap"
 						disabled={shown === null}
 						onClick={() => {
 							const match = shown === null ? undefined : matches[shown];
@@ -202,6 +203,7 @@ export function FindPanel() {
 						{m.find_replace_one()}
 					</Button>
 					<Button
+						className="flex-auto whitespace-nowrap"
 						disabled={matches.length === 0}
 						onClick={() => {
 							applyWhole((before) => replaceAll(before, searched, by).doc);

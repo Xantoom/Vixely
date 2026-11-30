@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 /** A fact of a list: the name quiet and smaller, the value in full ink, told apart at a glance. */
 export function Row({ label, value }: { label: string; value: string }) {
 	return (
-		<div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-3">
+		<div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-2">
 			<dt className="text-small text-fg-faint whitespace-nowrap">{label}</dt>
-			<dd className="text-ui text-fg x-tabular text-right font-medium text-balance">{value}</dd>
+			<dd className="text-ui text-fg x-tabular text-right font-medium">{value}</dd>
 		</div>
 	);
 }

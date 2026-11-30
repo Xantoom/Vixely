@@ -167,7 +167,7 @@ export function GifViewer({
 	const size = { width: source?.width ?? 1, height: source?.height ?? 1 };
 	const layout = frameLayout(cropping ? croppingDoc(doc, size) : doc, size, null);
 	return (
-		<ZoomStage width={layout.width} height={layout.height} compare={!cropping} margin={8}>
+		<ZoomStage width={layout.width} height={layout.height} compare={!cropping} margin={8} inset={cropping}>
 			{(scale) => (
 				<GifPicture
 					engine={engine}

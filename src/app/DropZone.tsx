@@ -82,7 +82,11 @@ export function DropZone({
 					}
 				}}
 				className={`group grid w-full place-content-center justify-items-center gap-3 rounded-lg border-[1.5px] border-dashed px-5 text-center transition-colors duration-150 ${
-					large ? 'min-h-[clamp(20rem,52vh,34rem)] py-12' : compact ? 'min-h-56 py-8' : 'min-h-60 py-8'
+					large
+						? 'min-h-[clamp(20rem,52vh,34rem)] py-12'
+						: compact
+							? 'min-h-[clamp(14rem,34vh,22rem)] py-8'
+							: 'min-h-60 py-8'
 				} border-line-strong bg-raised hover:border-fg-muted`}
 			>
 				{/* In an editor, its own kind of file; on the home page, every kind. Others still open. */}
@@ -148,7 +152,12 @@ export function DropZone({
 							className="text-ui placeholder:text-fg-faint min-w-0 flex-1 bg-transparent outline-none"
 						/>
 					</label>
-					<Button type="submit" busy={downloading} disabled={!address.trim()}>
+					<Button
+						type="submit"
+						busy={downloading}
+						disabled={!address.trim()}
+						className="disabled:border-line-strong disabled:opacity-65"
+					>
 						{downloading ? m.url_reading() : m.url_open()}
 					</Button>
 				</form>

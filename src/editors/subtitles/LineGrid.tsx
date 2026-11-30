@@ -52,16 +52,21 @@ export function LineGrid() {
 	const { width, height } = useBoxSize(scrollRef);
 	const [scrollTop, setScrollTop] = useState(0);
 	const anchorRef = useRef<number | null>(null);
-	// Narrow lists keep the number, the times, the style and the text.
-	const narrow = width > 0 && width < 560;
+	// Narrow lists drop secondary columns so the text always keeps room to be read.
+	const compact = width > 0 && width < 440;
+	const narrow = width > 0 && width < 580;
 	const ass = doc.format === 'ass';
 	const pictures = doc.format === 'pgs';
+	const endShown = !compact;
 	const speedShown = !pictures && !narrow;
+	const styleShown = ass && !compact;
 	const originShown = origin !== null;
 	const text = originShown ? 'minmax(0,1fr) minmax(0,1fr)' : 'minmax(0,1fr)';
-	const columns = narrow
-		? `40px 84px 84px ${ass ? 'minmax(48px,80px) ' : ''}${text}`
-		: `52px 96px 96px ${speedShown ? '64px ' : ''}${ass ? 'minmax(64px,120px) ' : ''}${text}`;
+	const columns = compact
+		? `34px 76px ${text}`
+		: narrow
+			? `40px 84px 84px ${styleShown ? 'minmax(48px,76px) ' : ''}${text}`
+			: `52px 96px 96px ${speedShown ? '64px ' : ''}${styleShown ? 'minmax(64px,120px) ' : ''}${text}`;
 
 	const activeIndex = lines.findIndex((line) => line.id === active);
 
@@ -126,9 +131,9 @@ export function LineGrid() {
 	const header = [
 		'#',
 		m.trim_start(),
-		m.trim_end(),
+		...(endShown ? [m.trim_end()] : []),
 		...(speedShown ? [m.subs_cps_short()] : []),
-		...(ass ? [m.subs_style()] : []),
+		...(styleShown ? [m.subs_style()] : []),
 		...(originShown ? [m.subs_original()] : []),
 		pictures ? m.subs_picture() : originShown ? m.subs_translation() : m.subs_text(),
 	];
@@ -205,12 +210,17 @@ export function LineGrid() {
 									<span className="sr-only">{flagged.map((issue) => label(issue)).join(', ')}</span>
 								)}
 							</span>
-							<span role="gridcell" className="x-tabular flex items-center px-2">
+							<span
+								role="gridcell"
+								className={`x-tabular flex items-center px-2 ${compact ? 'text-small px-1.5' : ''}`}
+							>
 								{formatPreciseTime(line.start / 1000)}
 							</span>
-							<span role="gridcell" className="x-tabular flex items-center px-2">
-								{formatPreciseTime(line.end / 1000)}
-							</span>
+							{endShown && (
+								<span role="gridcell" className="x-tabular flex items-center px-2">
+									{formatPreciseTime(line.end / 1000)}
+								</span>
+							)}
 							{speedShown && (
 								<span
 									role="gridcell"
@@ -221,7 +231,7 @@ export function LineGrid() {
 									{Math.round(speed)}
 								</span>
 							)}
-							{ass && (
+							{styleShown && (
 								<span role="gridcell" className={`${quiet} flex items-center truncate px-2`}>
 									{line.fields?.style ?? ''}
 								</span>

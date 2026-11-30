@@ -16,7 +16,7 @@ import { getLocale } from '@/paraglide/runtime.js';
 /** A label and its control on one row: the label reads left, the value sits right. */
 export function FieldRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
 	return (
-		<div className="grid grid-cols-[minmax(min-content,1fr)_minmax(116px,144px)] items-center gap-3">
+		<div className="grid grid-cols-[minmax(min-content,1fr)_minmax(120px,168px)] items-center gap-3">
 			{/* The id lets a design-system Select read "label, choice". */}
 			<label htmlFor={htmlFor} id={htmlFor ? `${htmlFor}-label` : undefined} className="text-ui text-fg-muted">
 				{label}

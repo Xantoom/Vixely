@@ -131,7 +131,7 @@ export function GifTimeline({ engine }: { engine: GifEngine }) {
 				time={
 					<span className="flex items-center gap-3 whitespace-nowrap">
 						<GifTime length={engine.length} />
-						<span className="text-small text-fg-faint x-tabular max-lg:hidden">
+						<span className="text-small text-fg-faint x-tabular @max-[680px]/player:hidden">
 							{output.width} × {output.height} px
 						</span>
 					</span>
@@ -154,7 +154,7 @@ export function GifTimeline({ engine }: { engine: GifEngine }) {
 					if (frame) engine.seek(frame.start);
 				}}
 			>
-				{comparable && <CompareButtons className="max-md:hidden" />}
+				{comparable && <CompareButtons className="@max-[420px]/player:hidden" />}
 			</PlayerBar>
 			<div className="mt-1 grid gap-1">
 				<TimeRuler view={view} onSeek={seekSource} />

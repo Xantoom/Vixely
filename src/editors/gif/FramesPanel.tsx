@@ -391,7 +391,7 @@ export function FramesPanel({ engine, fileName }: { engine: GifEngine; fileName:
 							setPicking(!picking);
 							if (picking) setSelected([]);
 						}}
-						className="aria-pressed:bg-ed-soft aria-pressed:text-ed-text h-8 flex-1 px-3 whitespace-nowrap aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)]"
+						className="aria-pressed:bg-ed-soft aria-pressed:text-ed-text h-8 flex-auto px-3 whitespace-nowrap aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)]"
 					>
 						<ListChecks className="size-4" aria-hidden="true" />
 						{m.frames_select()}
@@ -425,7 +425,7 @@ export function FramesPanel({ engine, fileName }: { engine: GifEngine; fileName:
 							onClick={() => {
 								pickerRef.current?.click();
 							}}
-							className="order-first h-8 flex-1 px-3 whitespace-nowrap"
+							className="order-first h-8 flex-auto px-3 whitespace-nowrap"
 						>
 							<ImagePlus className="size-4" aria-hidden="true" />
 							{m.frames_add()}

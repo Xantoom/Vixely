@@ -164,7 +164,7 @@ function Rail({
 										behavior: 'smooth',
 									});
 								}}
-								className={`group text-caption enabled:hover:bg-sunken enabled:hover:text-fg disabled:opacity-40 aria-pressed:text-ed-text relative grid min-w-[4.5rem] aria-pressed:hover:bg-transparent flex-1 justify-items-center gap-1.5 rounded-lg px-1 pt-3 pb-2.5 font-medium text-fg-faint transition-colors duration-200 md:flex-none ${hidden ? 'max-md:hidden' : ''}`}
+								className={`group text-caption enabled:hover:bg-sunken enabled:hover:text-fg disabled:opacity-55 aria-pressed:text-ed-text relative grid min-w-[4.5rem] aria-pressed:hover:bg-transparent flex-1 justify-items-center gap-1.5 rounded-lg px-1 pt-3 pb-2.5 font-medium text-fg-faint transition-colors duration-200 md:flex-none ${hidden ? 'max-md:hidden' : ''}`}
 							>
 								<Icon
 									strokeWidth={1.75}
@@ -216,7 +216,7 @@ function Rail({
 				onClick={() => {
 					onSelect('export');
 				}}
-				className="group text-caption text-ed-text enabled:hover:bg-ed-soft aria-pressed:bg-ed-soft relative m-1.5 grid min-w-15 flex-none md:mx-1.5 md:mt-0 md:mb-3 justify-items-center gap-1.5 rounded-lg px-1 pt-2.5 pb-2.5 font-semibold transition-colors duration-200 disabled:opacity-40"
+				className="group text-caption text-ed-text enabled:hover:bg-ed-soft aria-pressed:bg-ed-soft relative m-1.5 grid min-w-15 flex-none md:mx-1.5 md:mt-0 md:mb-3 justify-items-center gap-1.5 rounded-lg px-1 pt-2.5 pb-2.5 font-semibold transition-colors duration-200 disabled:opacity-55"
 			>
 				<span className="bg-ed text-ed-ink ease-spring grid size-8 place-items-center rounded-md transition-transform duration-300 group-enabled:group-hover:-translate-y-px motion-reduce:transition-none">
 					<Download strokeWidth={2} aria-hidden="true" className="size-[1.1rem]" />
@@ -266,13 +266,13 @@ function Panel({
 					onScroll={(event) => {
 						scrolls.current.set(tool, event.currentTarget.scrollTop);
 					}}
-					className="panel-in grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] auto-rows-max content-start gap-5 overflow-auto overscroll-contain [scrollbar-gutter:stable] px-5 pb-6 md:w-(--panel-w) [&>section]:-mx-5 [&>section]:px-5 [&>[data-panel-title]+section]:border-t-0 [&>[data-panel-title]+section]:pt-0 [&>[data-page]]:contents [&>[data-page]>section]:-mx-5 [&>[data-page]>section]:px-5 [&>[data-page]>[data-panel-title]+section]:border-t-0 [&>[data-page]>[data-panel-title]+section]:pt-0"
+					className="panel-in grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] auto-rows-max content-start gap-5 overflow-auto overscroll-contain [scrollbar-gutter:stable] px-5 pb-6 max-md:gap-4 max-md:pb-4 md:w-(--panel-w) [&>section]:-mx-5 [&>section]:px-5 [&>[data-panel-title]+section]:border-t-0 [&>[data-panel-title]+section]:pt-0 [&>[data-page]]:contents [&>[data-page]>section]:-mx-5 [&>[data-page]>section]:px-5 [&>[data-page]>[data-panel-title]+section]:border-t-0 [&>[data-page]>[data-panel-title]+section]:pt-0"
 				>
 					{children}
 				</aside>
 			</PanelContext>
 			{footer && (
-				<div className="border-line grid gap-3.5 border-t px-5 pt-4 pb-5 max-md:pt-3 max-md:pb-3 md:w-(--panel-w)">
+				<div className="border-line bg-bg grid flex-none gap-3.5 border-t px-5 pt-4 pb-5 max-md:pt-3 max-md:pb-3 md:w-(--panel-w)">
 					{footer}
 				</div>
 			)}
@@ -369,19 +369,15 @@ export function EditorLayout({
 	const navigate = useNavigate();
 	const { mode: themeMode } = useTheme();
 	const zoomable = status !== undefined;
-	// On a phone the picture spans the width at the height its shape needs, as in a video app's
-	// player, rather than filling the screen between black bars.
-	const sized = aspect !== undefined && Number.isFinite(aspect) && aspect > 0;
 	// On a phone, from the top: the preview (or workspace), the timeline, the open panel, the tools.
+	// With the panel shut, the stage takes what the timeline leaves so there is no gap above the rail.
 	const phoneRows = workspace
 		? open
 			? 'max-md:grid-rows-[auto_minmax(0,1fr)_auto]'
 			: 'max-md:grid-rows-[minmax(0,1fr)_auto]'
 		: open
 			? 'max-md:grid-rows-[auto_auto_minmax(0,1fr)_auto]'
-			: sized
-				? 'max-md:grid-rows-[auto_minmax(0,1fr)_auto]'
-				: 'max-md:grid-rows-[minmax(0,1fr)_auto_auto]';
+			: 'max-md:grid-rows-[minmax(0,1fr)_auto_auto]';
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -617,7 +613,7 @@ export function EditorLayout({
 					{workspace ? (
 						<section
 							aria-label={m.preview()}
-							className={`bg-canvas min-h-0 min-w-0 overflow-hidden max-md:order-1 md:row-span-2 ${open ? 'max-md:h-[45svh]' : ''}`}
+							className={`bg-canvas min-h-0 min-w-0 overflow-hidden max-md:order-1 md:row-span-2 ${open ? 'max-md:h-[40svh]' : ''}`}
 						>
 							{workspace}
 						</section>
@@ -625,7 +621,7 @@ export function EditorLayout({
 						<>
 							<section
 								aria-label={m.preview()}
-								className={`bg-canvas relative flex min-h-0 min-w-0 flex-col overflow-hidden max-md:order-1 ${open || sized ? 'max-md:h-(--stage-h)' : ''}`}
+								className={`bg-canvas relative flex min-h-0 min-w-0 flex-col overflow-hidden max-md:order-1 ${open ? 'max-md:h-(--stage-h)' : ''}`}
 							>
 								{ambient && <Ambient bitmap={ambient} className={from ? 'glow-in' : ''} />}
 								{/* A box with a definite size, so the media can be contained in it whatever its resolution. */}

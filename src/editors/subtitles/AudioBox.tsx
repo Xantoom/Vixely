@@ -304,11 +304,11 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 			<ArrowLeftFromLine size={17} />
 		</IconButton>
 	);
-	const playLine = (phone = false) => (
+	const playLine = (small = false) => (
 		<IconButton
 			label={m.subs_play_line()}
-			size={phone ? 'sm' : 'md'}
-			className={phone ? 'enabled:hover:bg-sunken-2! sm:hidden' : 'enabled:hover:bg-sunken-2!'}
+			size={small ? 'sm' : 'md'}
+			className="enabled:hover:bg-sunken-2!"
 			disabled={!cue}
 			onClick={() => {
 				if (cue) playRange(cue.start / 1000, cue.end / 1000);
@@ -360,12 +360,12 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 					seek={false}
 					time={<SubtitleTime />}
 					fit={<FitButton zoomed={zoomed} onFit={fit} />}
-					// On a phone the bar has no room for a group of its own: what plays before and
+					// In a narrow bar there is no room for a group of its own: what plays before and
 					// after the line takes the place of the frame buttons, the line itself goes right.
 					around={[playBefore(true), playAfter(true)]}
 				>
-					<div className="mr-1.5 flex max-sm:hidden">{lineButtons}</div>
-					{playLine(true)}
+					<div className="mr-1.5 flex @max-[560px]/player:hidden">{lineButtons}</div>
+					<span className="hidden @max-[560px]/player:flex">{playLine(true)}</span>
 					<VolumeControl />
 					<AudioTrackMenu />
 				</PlayerControls>

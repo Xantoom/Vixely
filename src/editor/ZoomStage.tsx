@@ -118,10 +118,16 @@ export function backingSize(display: number, source: number): number {
 	return Math.max(1, Math.round(Math.min(display * ratio, source, 8192)));
 }
 
-/** The scale fitting a picture in `area`, leaving `margin` around it on larger screens. */
-function fitIn(area: { width: number; height: number }, width: number, height: number, margin: number): number {
-	// A phone's picture spans the screen's width: no room is left around it there.
-	const room = matchMedia('(min-width: 48rem)').matches ? margin * 2 : 0;
+/** The scale fitting a picture in `area`, leaving `margin` around it on larger screens (or whenever `keepMargin` is set). */
+function fitIn(
+	area: { width: number; height: number },
+	width: number,
+	height: number,
+	margin: number,
+	keepMargin: boolean,
+): number {
+	// A phone's picture spans the screen's width, unless handles lie on its edges (cropping).
+	const room = keepMargin || matchMedia('(min-width: 48rem)').matches ? margin * 2 : 0;
 	return area.width > room && area.height > room && width && height
 		? Math.min((area.width - room) / width, (area.height - room) / height)
 		: 0;
@@ -137,6 +143,7 @@ export function ZoomStage({
 	height,
 	compare = false,
 	margin = 16,
+	inset = false,
 	children,
 }: {
 	/** Size of the picture shown, in its own pixels. */
@@ -147,6 +154,8 @@ export function ZoomStage({
 	 * crop frame on its edges. Zoomed in, the picture uses the whole stage whatever this is.
 	 */
 	margin?: number;
+	/** Keeps room for edge handles (cropping) on every screen, phones included. */
+	inset?: boolean;
 	/** Offers the button showing the original while held. */
 	compare?: boolean;
 	/** Draws the picture at the given scale; it fills a box of the scaled size. */
@@ -161,7 +170,8 @@ export function ZoomStage({
 	const [panning, setPanning] = useState(false);
 	const drag = useRef<{ x: number; y: number; pan: { x: number; y: number } } | null>(null);
 
-	const fit = fitIn(area, width, height, margin);
+	const effectiveMargin = inset ? Math.max(margin, 16) : margin;
+	const fit = fitIn(area, width, height, effectiveMargin, inset);
 	const scale = zoom ?? fit;
 	const display = { width: Math.round(width * scale), height: Math.round(height * scale) };
 
@@ -179,14 +189,14 @@ export function ZoomStage({
 				return;
 			box.style.setProperty(
 				'--live-scale',
-				String(fitIn(entry.contentRect, width, height, margin) / fitRef.current),
+				String(fitIn(entry.contentRect, width, height, effectiveMargin, inset) / fitRef.current),
 			);
 		});
 		observer.observe(element);
 		return () => {
 			observer.disconnect();
 		};
-	}, [width, height, margin]);
+	}, [width, height, effectiveMargin, inset]);
 	const shown = scale > 0;
 	// The comparison line moves by a variable on the box, without drawing the pictures again.
 	useLayoutEffect(() => {
