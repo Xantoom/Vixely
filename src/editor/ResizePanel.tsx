@@ -69,11 +69,17 @@ export function SharedResizePanel({
 
 			<Section title={m.resize_dimensions()}>
 				<ScaleChoices scale={scale} untouched={untouched} onScale={scaleTo} onOriginal={onOriginal} />
-				<div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
-					<label className="grid gap-1.5">
-						<span className="text-ui text-fg-muted">{m.field_width()}</span>
-						<NumberField value={current.width} unit="px" min={1} max={maxSide} onCommit={setWidth} />
-					</label>
+				<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+					<div className="grid gap-2">
+						<label className="grid grid-cols-[minmax(min-content,1fr)_minmax(112px,136px)] items-center gap-2">
+							<span className="text-ui text-fg-muted">{m.field_width()}</span>
+							<NumberField value={current.width} unit="px" min={1} max={maxSide} onCommit={setWidth} />
+						</label>
+						<label className="grid grid-cols-[minmax(min-content,1fr)_minmax(112px,136px)] items-center gap-2">
+							<span className="text-ui text-fg-muted">{m.field_height()}</span>
+							<NumberField value={current.height} unit="px" min={1} max={maxSide} onCommit={setHeight} />
+						</label>
+					</div>
 					<IconButton
 						label={m.size_link()}
 						aria-pressed={linked}
@@ -83,10 +89,6 @@ export function SharedResizePanel({
 					>
 						{linked ? <Link2 className="size-5" /> : <Unlink2 className="size-5" />}
 					</IconButton>
-					<label className="grid gap-1.5">
-						<span className="text-ui text-fg-muted">{m.field_height()}</span>
-						<NumberField value={current.height} unit="px" min={1} max={maxSide} onCommit={setHeight} />
-					</label>
 				</div>
 			</Section>
 

@@ -95,8 +95,9 @@ function Transport({ engine }: { engine: AudioEngine }) {
 	const playing = useAudioEditor((state) => state.playing);
 	const view = useAudioEditor((state) => state.view);
 	const setView = useAudioEditor((state) => state.setView);
-	const { peaks, failed } = engine.waveform;
-	const progress = peaks ? peaks.progress() : 0;
+	const { peaks, version, failed } = engine.waveform;
+	// Reading `version` tells React Compiler to recompute progress as chunks arrive on mutated `peaks`.
+	const progress = peaks && version >= 0 ? peaks.progress() : 0;
 	const span = view.end - view.start;
 
 	return (
