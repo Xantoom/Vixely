@@ -21,6 +21,7 @@ src/wasm/vixely-image/
 src/wasm/vixely-image-mt/
 src/wasm/vixely-audio/
 src/wasm/vixely-gif/
+src/wasm/vixely-gif-mt/
 src/wasm/vixely-subs/
 src/wasm/vixely-truehd/
 project.inlang/cache/

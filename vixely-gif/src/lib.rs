@@ -9,18 +9,30 @@ use imgref::ImgVec;
 use rgb::FromSlice;
 use wasm_bindgen::prelude::*;
 
+/// Starts the encoder's thread pool, one Web Worker per thread. Multithreaded build only.
+#[cfg(feature = "threads")]
+pub use wasm_bindgen_rayon::init_thread_pool;
+
 fn js_error(error: impl std::fmt::Display) -> JsError {
 	JsError::new(&error.to_string())
 }
 
 /// One frame of an animation, composited on the full canvas.
-#[wasm_bindgen(getter_with_clone)]
+#[wasm_bindgen]
 pub struct AnimationFrame {
-	pub rgba: Vec<u8>,
+	rgba: Vec<u8>,
 	pub width: u32,
 	pub height: u32,
 	/// How long the frame shows, in milliseconds.
 	pub delay: f64,
+}
+
+#[wasm_bindgen]
+impl AnimationFrame {
+	/// Moves the RGBA pixels out without cloning inside WebAssembly.
+	pub fn take_rgba(&mut self) -> Vec<u8> {
+		std::mem::take(&mut self.rgba)
+	}
 }
 
 /// Reads an animation one frame at a time, so a long GIF never has to be decoded all at once.

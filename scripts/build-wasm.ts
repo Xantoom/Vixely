@@ -30,6 +30,13 @@ const CRATES: Crate[] = [
 	{ dir: 'vixely-image', out: 'src/wasm/vixely-image-mt', name: 'vixely_image', threads: ['threads'] },
 	{ dir: 'vixely-audio', out: 'src/wasm/vixely-audio', name: 'vixely_audio' },
 	{ dir: 'vixely-gif', out: 'src/wasm/vixely-gif', name: 'vixely_gif', watch: ['vendor/gifski'] },
+	{
+		dir: 'vixely-gif',
+		out: 'src/wasm/vixely-gif-mt',
+		name: 'vixely_gif',
+		watch: ['vendor/gifski'],
+		threads: ['threads'],
+	},
 	{ dir: 'vixely-subs', out: 'src/wasm/vixely-subs', name: 'vixely_subs' },
 	{ dir: 'vixely-truehd', out: 'src/wasm/vixely-truehd', name: 'vixely_truehd', watch: ['vendor/truehd'] },
 ];

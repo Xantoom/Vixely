@@ -56,11 +56,19 @@ pub fn encode_webp(rgba: &[u8], width: u32, height: u32, quality: f32, exif: &[u
 	encode::webp(rgba, width, height, quality, exif).map_err(js_error)
 }
 
-#[wasm_bindgen(getter_with_clone)]
+#[wasm_bindgen]
 pub struct DecodedImage {
 	pub width: u32,
 	pub height: u32,
-	pub rgba: Vec<u8>,
+	rgba: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl DecodedImage {
+	/// Moves the RGBA pixels out without cloning inside WebAssembly.
+	pub fn take_rgba(&mut self) -> Vec<u8> {
+		std::mem::take(&mut self.rgba)
+	}
 }
 
 /// Decodes BMP, TIFF, ICO or JPEG XL, named by `format` as returned by `sniff`.

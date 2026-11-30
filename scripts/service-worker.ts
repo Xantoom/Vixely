@@ -51,7 +51,7 @@ const lazy = files.filter(
 		/\/mediabunny-(dts|ac3|prores)-|\/libheif-bundle-|\/vixely_truehd_bg-|\/jassub-worker-[^m/][^/]*\.wasm$/.test(
 			path,
 		) ||
-		(/\/vixely_image_bg-[^/]+\.wasm$/.test(path) && !importsMemory(path)),
+		(/\/vixely_(image|gif)_bg-[^/]+\.wasm$/.test(path) && !importsMemory(path)),
 );
 // The pages, what the first page loads, and the app's icons.
 const index = readFileSync(join(DIST, 'index.html'), 'utf8');

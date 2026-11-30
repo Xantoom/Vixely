@@ -85,9 +85,11 @@ async function run(request: CodecRequest): Promise<Result> {
 	const codec = await loadImageCodec();
 	if (request.op === 'decode') {
 		const decoded = codec.decode_image(request.bytes, request.format);
-		const result = { bytes: decoded.rgba, width: decoded.width, height: decoded.height };
-		decoded.free();
-		return result;
+		try {
+			return { bytes: decoded.take_rgba(), width: decoded.width, height: decoded.height };
+		} finally {
+			decoded.free();
+		}
 	}
 	const { rgba, width, height, quality, exif } = request;
 	switch (request.format) {

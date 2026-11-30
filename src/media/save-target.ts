@@ -127,9 +127,11 @@ export async function downloadTarget(name: string, type: SaveType): Promise<Save
 	};
 }
 
-/** A file written in steps: first by Mediabunny, then read back to be completed by another pass. */
+/** A file written in steps: first by Mediabunny or a stream, then read back to be completed or saved. */
 export interface ScratchFile {
 	target: Target;
+	/** Appends bytes directly to the scratch file. */
+	append: (data: Uint8Array) => Promise<void>;
 	/** The file once the output is finalized. */
 	file: () => Promise<File>;
 	remove: () => Promise<void>;
@@ -139,7 +141,7 @@ export interface ScratchFile {
  * A file in the browser's private storage for an intermediate result, such as a converted video
  * that the remuxer then completes with subtitles; in memory when there is no private storage.
  */
-export async function openScratchFile(name: string): Promise<ScratchFile> {
+export async function openScratchFile(name: string, type = ''): Promise<ScratchFile> {
 	try {
 		const root = await navigator.storage.getDirectory();
 		const entry = `${TEMPORARY_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -148,11 +150,12 @@ export async function openScratchFile(name: string): Promise<ScratchFile> {
 		let closed = false;
 		return {
 			target: new StreamTarget(forwardWrites(writable), { chunked: true, chunkSize: CHUNK_SIZE }),
+			append: async (data) => writing(writable.write(data.slice())),
 			file: async () => {
 				if (!closed) await writable.close();
 				closed = true;
 				const file = await handle.getFile();
-				return new File([file], name, { type: file.type });
+				return new File([file], name, { type: type || file.type });
 			},
 			remove: async () => {
 				if (!closed) await writable.abort().catch(() => undefined);
@@ -164,9 +167,14 @@ export async function openScratchFile(name: string): Promise<ScratchFile> {
 		// No private storage: built in memory.
 	}
 	const target = new BufferTarget();
+	const parts: Uint8Array<ArrayBuffer>[] = [];
 	return {
 		target,
-		file: async () => Promise.resolve(new File(target.buffer ? [target.buffer] : [], name)),
+		append: async (data) => {
+			parts.push(data.slice());
+			return Promise.resolve();
+		},
+		file: async () => Promise.resolve(new File(target.buffer ? [target.buffer] : parts, name, { type })),
 		remove: async () => Promise.resolve(),
 	};
 }

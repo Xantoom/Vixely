@@ -1,6 +1,7 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, Input, type InputVideoTrack } from 'mediabunny';
 import { canDecode } from '@/media/decoders';
 import { decodeAnimation } from '@/media/gif-codec';
+import { readGifInfo } from '@/media/gif-info';
 import { decodeStill } from '@/media/probe';
 import type { SourceTiming } from './document';
 
@@ -64,9 +65,274 @@ function effectiveDelay(milliseconds: number, format: 'gif' | 'webp' | 'apng'): 
 	return (milliseconds < fastest ? 100 : milliseconds) / 1000;
 }
 
+const ANIMATION_MIME: Record<'gif' | 'webp' | 'apng', string> = {
+	gif: 'image/gif',
+	webp: 'image/webp',
+	apng: 'image/png',
+};
+
 /**
- * Decodes a GIF, APNG or animated WebP. `onProgress` receives the source so far, so the first
- * frames show while the rest decode.
+ * Decodes an animation through the browser's native `ImageDecoder` with a bounded LRU bitmap
+ * cache, so a large HD GIF/WebP/APNG never blows up RAM or VRAM. Returns null when the browser
+ * has no native decoder for this format (or the file fails), letting the caller fall back to WASM.
+ */
+async function openNativeAnimation(
+	file: File,
+	kind: 'gif' | 'webp' | 'apng',
+	onProgress: (frames: number) => void,
+	signal: AbortSignal,
+): Promise<FrameSource | null> {
+	if (typeof ImageDecoder !== 'function') return null;
+	const mime = ANIMATION_MIME[kind];
+	if (!(await ImageDecoder.isTypeSupported(mime).catch(() => false))) return null;
+	if (signal.aborted) throw new DOMException('Decoding was stopped.', 'AbortError');
+	const buffer = await file.arrayBuffer();
+	if (signal.aborted) throw new DOMException('Decoding was stopped.', 'AbortError');
+
+	let decoder: ImageDecoder;
+	try {
+		decoder = new ImageDecoder({ data: buffer, type: mime });
+		await decoder.tracks.ready;
+	} catch {
+		return null;
+	}
+
+	const frameCount = decoder.tracks.selectedTrack?.frameCount ?? 0;
+	if (frameCount <= 0) {
+		decoder.close();
+		return null;
+	}
+
+	const cache = new Map<number, ImageBitmap>();
+	let width = 0;
+	let height = 0;
+	let limit = 64;
+	const timing: SourceTiming[] = [];
+
+	const remember = (index: number, bitmap: ImageBitmap) => {
+		cache.get(index)?.close();
+		cache.delete(index);
+		cache.set(index, bitmap);
+		while (cache.size > limit) {
+			const [oldest, picture] = cache.entries().next().value ?? [];
+			if (oldest === undefined) break;
+			picture?.close();
+			cache.delete(oldest);
+		}
+		return bitmap;
+	};
+
+	try {
+		const first = await decoder.decode({ frameIndex: 0 });
+		try {
+			width = first.image.displayWidth || first.image.codedWidth;
+			height = first.image.displayHeight || first.image.codedHeight;
+			const frameBytes = Math.max(1, width * height * 4);
+			limit = Math.max(16, Math.min(CACHE_LIMIT, Math.floor(cacheBudget() / frameBytes)));
+			const firstBitmap = await createImageBitmap(first.image);
+			remember(0, firstBitmap);
+			const gifInfo = kind === 'gif' ? readGifInfo(new Uint8Array(buffer)) : null;
+			if (gifInfo && gifInfo.delays.length === frameCount) {
+				let clock = 0;
+				for (const ms of gifInfo.delays) {
+					const duration = effectiveDelay(ms, kind);
+					timing.push({ start: clock, duration });
+					clock += duration;
+				}
+				onProgress(frameCount);
+			} else {
+				const firstMs = first.image.duration !== null ? first.image.duration / 1000 : 100;
+				let clock = effectiveDelay(firstMs, kind);
+				timing.push({ start: 0, duration: clock });
+				onProgress(1);
+				for (let index = 1; index < frameCount; index++) {
+					if (signal.aborted) throw new DOMException('Decoding was stopped.', 'AbortError');
+					const result = await decoder.decode({ frameIndex: index });
+					try {
+						const ms = result.image.duration !== null ? result.image.duration / 1000 : 100;
+						const duration = effectiveDelay(ms, kind);
+						timing.push({ start: clock, duration });
+						clock += duration;
+						// Keep bitmaps eagerly only while the whole animation fits in the cache budget.
+						if (cache.size < limit) remember(index, await createImageBitmap(result.image));
+					} finally {
+						result.image.close();
+					}
+					onProgress(index + 1);
+				}
+			}
+		} finally {
+			first.image.close();
+		}
+	} catch (error) {
+		for (const bitmap of cache.values()) bitmap.close();
+		cache.clear();
+		decoder.close();
+		if (error instanceof DOMException && error.name === 'AbortError') throw error;
+		return null;
+	}
+
+	return nativeAnimationSource(decoder, cache, timing, [], width, height, limit);
+}
+
+/**
+ * Animation backed by a live `ImageDecoder` and a bounded LRU bitmap cache, with optional still
+ * images appended after the decoded frames.
+ */
+function nativeAnimationSource(
+	decoder: ImageDecoder,
+	cache: Map<number, ImageBitmap>,
+	baseTiming: SourceTiming[],
+	extra: Frame[],
+	width: number,
+	height: number,
+	limit: number,
+): FrameSource {
+	const timing: SourceTiming[] = [...baseTiming, ...extra.map(({ start, duration }) => ({ start, duration }))];
+	const baseCount = baseTiming.length;
+	const last = timing.at(-1);
+	const duration = last ? last.start + last.duration : 0;
+	let disposed = false;
+	let prefetchRun = 0;
+	let decodeChain: Promise<void> = Promise.resolve();
+	const inflight = new Map<number, Promise<ImageBitmap | null>>();
+
+	const remember = (index: number, bitmap: ImageBitmap) => {
+		cache.get(index)?.close();
+		cache.delete(index);
+		cache.set(index, bitmap);
+		while (cache.size > limit) {
+			const [oldest, picture] = cache.entries().next().value ?? [];
+			if (oldest === undefined) break;
+			picture?.close();
+			cache.delete(oldest);
+		}
+		return bitmap;
+	};
+
+	const decodeIndex = async (index: number): Promise<ImageBitmap | null> => {
+		if (index >= baseCount) return extra[index - baseCount]?.bitmap ?? null;
+		const hit = cache.get(index);
+		if (hit) {
+			cache.delete(index);
+			cache.set(index, hit);
+			return hit;
+		}
+		const existing = inflight.get(index);
+		if (existing) return existing;
+		const job = decodeChain.then(async () => {
+			if (disposed) return null;
+			const again = cache.get(index);
+			if (again) return again;
+			const result = await decoder.decode({ frameIndex: index });
+			try {
+				if (disposed) return null;
+				const bitmap = await createImageBitmap(result.image);
+				if (disposed) {
+					bitmap.close();
+					return null;
+				}
+				return remember(index, bitmap);
+			} finally {
+				result.image.close();
+			}
+		});
+		decodeChain = job.then(
+			() => undefined,
+			() => undefined,
+		);
+		inflight.set(index, job);
+		try {
+			return await job;
+		} finally {
+			inflight.delete(index);
+		}
+	};
+
+	const peekAt = (time: number): ImageBitmap | null => {
+		const index = frameIndex(timing, time);
+		if (index >= baseCount) return extra[index - baseCount]?.bitmap ?? null;
+		const hit = cache.get(index);
+		if (!hit) return null;
+		cache.delete(index);
+		cache.set(index, hit);
+		return hit;
+	};
+
+	const source: FrameSource = {
+		width,
+		height,
+		duration,
+		timing,
+		fps: null,
+		peek: peekAt,
+		fetch: async (time) => decodeIndex(frameIndex(timing, time)),
+		prefetch(times) {
+			prefetchRun += 1;
+			const run = prefetchRun;
+			const indices = [...new Set(times.slice(0, limit).map((time) => frameIndex(timing, time)))].filter(
+				(index) => index < baseCount && !cache.has(index),
+			);
+			if (indices.length === 0) return;
+			void (async () => {
+				for (const index of indices) {
+					if (disposed || run !== prefetchRun) return;
+					await decodeIndex(index);
+				}
+			})().catch(() => undefined);
+		},
+		async *render(times) {
+			for (const time of times) {
+				const index = frameIndex(timing, time);
+				if (index >= baseCount) {
+					const bitmap = extra[index - baseCount]?.bitmap;
+					if (bitmap) yield bitmap;
+					continue;
+				}
+				const cached = cache.get(index);
+				if (cached) {
+					yield cached;
+					continue;
+				}
+				// Stream uncached frames without keeping them all in memory during export.
+				const result = await decoder.decode({ frameIndex: index });
+				try {
+					yield result.image;
+				} finally {
+					result.image.close();
+				}
+			}
+		},
+		async addImages(images) {
+			const added: Frame[] = [];
+			let clock = duration;
+			for (const image of images) {
+				const bitmap = await fitImage(image, width, height);
+				if (!bitmap) continue;
+				added.push({ bitmap, start: clock, duration: IMAGE_DELAY });
+				clock += IMAGE_DELAY;
+			}
+			// Ownership of decoder, cache and existing extra frames moves to the new source.
+			source.dispose = () => {
+				prefetchRun += 1;
+			};
+			return nativeAnimationSource(decoder, cache, baseTiming, [...extra, ...added], width, height, limit);
+		},
+		dispose() {
+			disposed = true;
+			prefetchRun += 1;
+			for (const bitmap of cache.values()) bitmap.close();
+			cache.clear();
+			for (const frame of extra) frame.bitmap.close();
+			decoder.close();
+		},
+	};
+	return source;
+}
+
+/**
+ * Decodes a GIF, APNG or animated WebP. Prefers the browser's native `ImageDecoder` with a
+ * bounded LRU cache, falling back to `vixely-gif` in WebAssembly where unavailable.
  */
 export async function openAnimation(
 	file: File,
@@ -74,9 +340,11 @@ export async function openAnimation(
 	onProgress: (frames: number) => void,
 	signal: AbortSignal,
 ): Promise<FrameSource> {
+	const kind = format === 'gif' ? 'gif' : format === 'webp' ? 'webp' : 'apng';
+	const native = await openNativeAnimation(file, kind, onProgress, signal);
+	if (native) return native;
 	const frames: Frame[] = [];
 	let clock = 0;
-	const kind = format === 'gif' ? 'gif' : format === 'webp' ? 'webp' : 'apng';
 	const { width, height } = await decodeAnimation(
 		file,
 		kind,

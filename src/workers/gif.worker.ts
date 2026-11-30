@@ -4,21 +4,52 @@
  */
 import type { GifRequest, GifResponse } from '@/media/gif-codec';
 
-type GifModule = typeof import('@/wasm/vixely-gif/vixely_gif.js');
+type GifModule = Pick<
+	typeof import('@/wasm/vixely-gif/vixely_gif.js'),
+	'AnimationReader' | 'GifWriter' | 'ApngWriter' | 'encode_webp_lossless' | 'trim_gif'
+>;
+
+/** Threads for gifski: enough to speed up quantization, few enough to leave the page responsive. */
+const THREADS = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 1) - 1));
 
 let loading: Promise<GifModule> | null = null;
+let poolReady: Promise<void> | null = null;
+let initPool: ((threads: number) => Promise<void>) | null = null;
 
-async function load(): Promise<GifModule> {
-	loading ??= import('@/wasm/vixely-gif/vixely_gif.js')
-		.then(async (module) => {
+async function loadBuild(): Promise<GifModule> {
+	if (self.crossOriginIsolated) {
+		try {
+			const module = await import('@/wasm/vixely-gif-mt/vixely_gif.js');
 			await module.default();
+			initPool = async (threads) => {
+				await module.initThreadPool(threads);
+			};
 			return module;
-		})
-		.catch((error: unknown) => {
-			loading = null;
-			throw error;
+		} catch (error) {
+			console.warn('[gif] threads unavailable, using one', error);
+		}
+	}
+	const module = await import('@/wasm/vixely-gif/vixely_gif.js');
+	await module.default();
+	return module;
+}
+
+async function load(threaded = false): Promise<GifModule> {
+	loading ??= loadBuild().catch((error: unknown) => {
+		loading = null;
+		initPool = null;
+		throw error;
+	});
+	const module = await loading;
+	if (threaded && initPool && THREADS > 1) {
+		const start = initPool;
+		poolReady ??= start(THREADS).catch((error: unknown) => {
+			poolReady = null;
+			console.warn('[gif] thread pool failed, continuing single-threaded', error);
 		});
-	return loading;
+		await poolReady;
+	}
+	return module;
 }
 
 function post(message: GifResponse, transfer: Transferable[] = []) {
@@ -36,7 +67,12 @@ async function decode(bytes: ArrayBuffer, format: string) {
 		post({ type: 'size', width: reader.width(), height: reader.height() });
 		for (let frame = reader.next_frame(); frame; frame = reader.next_frame()) {
 			try {
-				const pixels = new ImageData(new Uint8ClampedArray(frame.rgba), frame.width, frame.height);
+				const rgba = frame.take_rgba();
+				const clamped =
+					rgba.buffer instanceof ArrayBuffer
+						? new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength)
+						: new Uint8ClampedArray(rgba);
+				const pixels = new ImageData(clamped, frame.width, frame.height);
 				// Frames are handed over one at a time, so a long GIF shows while it decodes.
 				const bitmap = await createImageBitmap(pixels);
 				post({ type: 'frame', bitmap, delay: frame.delay }, [bitmap]);
@@ -62,7 +98,7 @@ async function handle(request: GifRequest) {
 	if (request.type === 'decode') {
 		await decode(request.bytes, request.format);
 	} else if (request.type === 'begin') {
-		const gif = await load();
+		const gif = await load(request.format === 'gif');
 		if (writer) {
 			writer.writer.free();
 			writer = null;

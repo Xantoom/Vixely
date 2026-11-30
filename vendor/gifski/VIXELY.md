@@ -8,7 +8,9 @@ unbounded channels. Every change is behind `#[cfg(target_arch = "wasm32")]` and 
 
 Changed files: `src/lib.rs` (`new`, `write_frames`, `write_inner`) and `src/minipool.rs`.
 
-Also added, on every target: `Writer::set_dithering(false)` turns dithering off (flat colours for
+Also added:
+- A `threads` feature on `wasm32` (`src/minipool.rs`, `Cargo.toml`) that runs `new_channel` and `new_scope` workers on the `rayon` thread pool (`wasm-bindgen-rayon`) instead of sequentially.
+- On every target: `Writer::set_dithering(false)` turns dithering off (flat colours for
 pixel art and emotes), through a `no_dithering` field of `SettingsExt`.
 Removed, as Vixely only uses the library: the command line program (`src/bin`), the C API
 (`src/c_api.rs`, `src/c_api/`) and upstream's README.

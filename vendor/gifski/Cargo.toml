@@ -70,6 +70,7 @@ default = [
 ]
 gifsicle = []
 png = ["dep:lodepng"]
+threads = ["dep:rayon", "imagequant/threads"]
 video = ["dep:ffmpeg"]
 video-prebuilt-static = [
     "video",
@@ -162,6 +163,10 @@ optional = true
 
 [dependencies.quick-error]
 version = "2.0.1"
+
+[dependencies.rayon]
+version = "1.10"
+optional = true
 
 [dependencies.resize]
 version = "0.8.8"

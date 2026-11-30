@@ -82,6 +82,9 @@ export async function decodeImage(bytes: Uint8Array, format: string): Promise<Im
 		format === 'heic' ? ({ op: 'decode-heic', bytes } as const) : ({ op: 'decode', bytes, format } as const);
 	const response = await call(request, [bytes.buffer]);
 	const { width = 0, height = 0 } = response;
-	// Copied into a fresh buffer: ImageData refuses views that could be shared memory.
-	return new ImageData(new Uint8ClampedArray(response.bytes), width, height);
+	const pixels =
+		response.bytes.buffer instanceof ArrayBuffer
+			? new Uint8ClampedArray(response.bytes.buffer, response.bytes.byteOffset, response.bytes.byteLength)
+			: new Uint8ClampedArray(response.bytes);
+	return new ImageData(pixels, width, height);
 }

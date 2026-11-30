@@ -541,6 +541,7 @@ dependencies = [
  "num-traits",
  "ordered-channel",
  "quick-error",
+ "rayon",
  "resize",
  "rgb",
 ]
@@ -1798,6 +1799,7 @@ dependencies = [
  "png",
  "rgb",
  "wasm-bindgen",
+ "wasm-bindgen-rayon",
 ]
 
 [[package]]

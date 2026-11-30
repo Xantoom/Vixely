@@ -1,6 +1,4 @@
-import { zipSync } from 'fflate';
 import {
-	BufferTarget,
 	CanvasSource,
 	canEncodeVideo,
 	Mp4OutputFormat,
@@ -10,8 +8,10 @@ import {
 	WebMOutputFormat,
 } from 'mediabunny';
 import { effectiveCrop, type Size } from '@/editors/image/document';
+import { createStreamingZip } from '@/media/file-destination';
 import { GifEncoder, trimGif, WebpStillEncoder } from '@/media/gif-codec';
 import { readGifInfo, setLastDelay } from '@/media/gif-info';
+import { openScratchFile } from '@/media/save-target';
 import { assembleWebp, type WebpFrame } from '@/media/webp-animation';
 import { FrameComposer } from './compose';
 import {
@@ -223,6 +223,9 @@ async function exportWebp(options: ExportGifOptions, frames: readonly OutputFram
 	return new Blob([bytes.slice()], { type: 'image/webp' });
 }
 
+/** How long a scratch file backing an exported Blob stays on disk before being cleaned up. */
+const SCRATCH_TTL = 5 * 60_000;
+
 /**
  * A short video: H.264 in MP4 where the browser encodes it, VP9 in WebM otherwise. Frames keep
  * their own durations, so a GIF's rhythm survives. With `alpha`, a WebM that keeps transparency.
@@ -235,10 +238,11 @@ async function exportVideo(options: ExportGifOptions, frames: readonly OutputFra
 	if (!codec) throw new Error('This browser has no video encoder.');
 	const canvas = new OffscreenCanvas(size.width, size.height);
 	const context = canvas.getContext('2d');
-	const target = new BufferTarget();
+	const mime = codec === 'avc' ? 'video/mp4' : 'video/webm';
+	const scratch = await openScratchFile(codec === 'avc' ? 'animation.mp4' : 'animation.webm', mime);
 	const output = new Output({
 		format: codec === 'avc' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(),
-		target,
+		target: scratch.target,
 	});
 	const video = new CanvasSource(canvas, {
 		codec,
@@ -272,39 +276,55 @@ async function exportVideo(options: ExportGifOptions, frames: readonly OutputFra
 		await output.finalize();
 	} catch (error) {
 		await output.cancel();
+		await scratch.remove();
 		throw error;
 	}
-	const buffer = target.buffer;
-	if (!buffer) throw new Error('The video is empty.');
-	return new Blob([buffer], { type: codec === 'avc' ? 'video/mp4' : 'video/webm' });
+	const file = await scratch.file();
+	if (file.size === 0) {
+		await scratch.remove();
+		throw new Error('The video is empty.');
+	}
+	setTimeout(() => {
+		void scratch.remove();
+	}, SCRATCH_TTL);
+	return file;
 }
 
-/** Every frame as a PNG, numbered in order, in one ZIP; the delays go in a text file beside them. */
+/** Every frame as a PNG, numbered in order, streamed into one ZIP; delays go in a text file beside them. */
 async function exportFrames(options: ExportGifOptions, frames: readonly OutputFrame[]) {
 	const { source, doc, settings } = options;
 	const layout = exportLayout(doc, source, settings);
-	const files: Record<string, Uint8Array> = {};
+	const scratch = await openScratchFile('frames.zip', 'application/zip');
+	const zip = createStreamingZip(scratch.append);
 	const digits = String(frames.length).length;
 	const delays: string[] = [];
 	let index = 0;
-	await drawFrames(
-		options,
-		frames,
-		layout,
-		async (frame, drawn) => {
-			const blob = await drawn.convertToBlob({ type: 'image/png' });
-			index += 1;
-			const name = `frame-${String(index).padStart(digits, '0')}.png`;
-			files[name] = new Uint8Array(await blob.arrayBuffer());
-			delays.push(`${name}\t${Math.round(frame.duration * 1000)} ms`);
-		},
-		false,
-	);
-	options.onProgress(null);
-	files['delays.txt'] = new TextEncoder().encode(`${delays.join('\n')}\n`);
-	// PNGs are already compressed: stored as they are.
-	const bytes = zipSync(files, { level: 0 });
-	return new Blob([bytes.slice()], { type: 'application/zip' });
+	try {
+		await drawFrames(
+			options,
+			frames,
+			layout,
+			async (frame, drawn) => {
+				const blob = await drawn.convertToBlob({ type: 'image/png' });
+				index += 1;
+				const name = `frame-${String(index).padStart(digits, '0')}.png`;
+				await zip.add(name, new Uint8Array(await blob.arrayBuffer()));
+				delays.push(`${name}\t${Math.round(frame.duration * 1000)} ms`);
+			},
+			false,
+		);
+		options.onProgress(null);
+		await zip.add('delays.txt', new TextEncoder().encode(`${delays.join('\n')}\n`));
+		await zip.finish();
+		const file = await scratch.file();
+		setTimeout(() => {
+			void scratch.remove();
+		}, SCRATCH_TTL);
+		return file;
+	} catch (error) {
+		await scratch.remove();
+		throw error;
+	}
 }
 
 /**
