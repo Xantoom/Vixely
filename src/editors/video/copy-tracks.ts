@@ -25,6 +25,7 @@ import type { Range } from '@/document/timemap';
  */
 import { containerHdr } from '@/media/report/container';
 import { changesSound, type SoundChanges } from '@/media/sound';
+import { loadAudio } from '@/wasm/audio';
 import { ensureEncoder } from '../audio/export';
 import { gainOf, PieceSound, type Placed, placeAudio, placeRanges } from './audio-pieces';
 import { AudioShaper } from './audio-shaping';
@@ -329,6 +330,7 @@ export async function copyTracks(
 					? new AudioShaper(plan.shape.speed, plan.shape.fade, plan.shape.length)
 					: null;
 				const sound = plan.sound && changesSound(plan.sound) ? new PieceSound(plan.sound) : null;
+				if (shaper || sound) await loadAudio();
 				pumps.push(async () =>
 					encodeAudio(track, source, where, { gain, sound, shaper }, pace, 1 + index, signal),
 				);
@@ -454,8 +456,11 @@ async function encodeAudio(
 			// parts are encoded in order
 			for await (const sample of samples) {
 				const placedPieces = placeAudio(sample, [part], 0, gain);
-				const changed = sound ? sound.apply(placedPieces, sample) : placedPieces;
-				const pieces = shaper ? shaper.shape(changed, sample) : changed;
+				const pieces = shaper
+					? shaper.shape(placedPieces, sample, sound)
+					: sound
+						? sound.apply(placedPieces, sample)
+						: placedPieces;
 				sample.close();
 				for (const piece of pieces) {
 					if (!signal.aborted) {
@@ -471,6 +476,8 @@ async function encodeAudio(
 		}
 		source.close();
 	} finally {
+		sound?.dispose();
+		shaper?.dispose();
 		pace.done(index);
 	}
 }

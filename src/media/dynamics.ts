@@ -1,7 +1,10 @@
 /**
  * A compressor, as a stream: loud passages are turned down, then the whole is turned up again, so
  * a voice that comes and goes sounds even. Channels share one gain, so the stereo image holds.
+ * Processing runs in `vixely-audio` WebAssembly (`SoundChain`).
  */
+import { audioModule } from '@/wasm/audio';
+import type { SoundChain } from '@/wasm/vixely-audio/vixely_audio.js';
 import type { Planar } from './planar';
 
 export interface CompressorSettings {
@@ -12,12 +15,6 @@ export interface CompressorSettings {
 	/** Gain added afterwards, in dB. */
 	makeup: number;
 }
-
-/** How fast the compressor reacts to a louder sound, and lets go after it, in seconds. */
-const ATTACK = 0.008;
-const RELEASE = 0.18;
-/** Width of the soft bend around the threshold, in dB. */
-const KNEE = 6;
 
 /**
  * The settings for an amount from 0 (none) to 1 (strong), around the sound's own loudness
@@ -35,45 +32,33 @@ export function sameCompressor(a: CompressorSettings | null, b: CompressorSettin
 	return a === b || (a !== null && b !== null && a.threshold === b.threshold && a.ratio === b.ratio);
 }
 
+/** Standalone linked-channel compressor backed by `vixely-audio` WebAssembly. */
 export class Compressor {
-	private readonly attack: number;
-	private readonly release: number;
-	/** Level followed so far, in linear amplitude. */
-	private level = 0;
+	private readonly chain: SoundChain;
 
-	constructor(
-		private readonly channels: number,
-		rate: number,
-		private readonly settings: CompressorSettings,
-	) {
-		this.attack = Math.exp(-1 / (ATTACK * rate));
-		this.release = Math.exp(-1 / (RELEASE * rate));
-	}
-
-	/** Gain reduction for a level in dB, with a soft knee. */
-	private reduction(db: number): number {
-		const { threshold, ratio } = this.settings;
-		const over = db - threshold;
-		if (over <= -KNEE / 2) return 0;
-		if (over >= KNEE / 2) return over * (1 - 1 / ratio);
-		const x = over + KNEE / 2;
-		return ((1 - 1 / ratio) * x * x) / (2 * KNEE);
+	constructor(channels: number, rate: number, settings: CompressorSettings) {
+		const wasm = audioModule();
+		if (!wasm) throw new Error('vixely-audio must be loaded before constructing Compressor.');
+		this.chain = new wasm.SoundChain(
+			channels,
+			rate,
+			0,
+			true,
+			settings.threshold,
+			settings.ratio,
+			settings.makeup,
+			new Float64Array(0),
+		);
 	}
 
 	/** Compresses planar audio in place. */
 	process({ data, frames }: Planar): void {
-		const makeup = this.settings.makeup;
-		for (let i = 0; i < frames; i++) {
-			let peak = 0;
-			for (let c = 0; c < this.channels; c++) peak = Math.max(peak, Math.abs(data[c * frames + i] ?? 0));
-			const coefficient = peak > this.level ? this.attack : this.release;
-			this.level = coefficient * this.level + (1 - coefficient) * peak;
-			const db = this.level > 1e-6 ? 20 * Math.log10(this.level) : -120;
-			const gain = 10 ** ((makeup - this.reduction(db)) / 20);
-			for (let c = 0; c < this.channels; c++) {
-				const at = c * frames + i;
-				data[at] = (data[at] ?? 0) * gain;
-			}
-		}
+		if (frames <= 0) return;
+		const out = this.chain.process(data, frames);
+		data.set(out);
+	}
+
+	dispose(): void {
+		this.chain.free();
 	}
 }

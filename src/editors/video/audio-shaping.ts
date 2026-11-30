@@ -4,6 +4,7 @@
  */
 import { AudioSample } from 'mediabunny';
 import { TimeStretcher } from '@/media/stretch';
+import type { PieceSound } from './audio-pieces';
 import { fadeLevel, type VideoFade } from './document';
 
 function planarOf(sample: AudioSample): Float32Array {
@@ -29,9 +30,10 @@ export class AudioShaper {
 
 	/**
 	 * The pieces of sound, timed on the output before the speed change, as they will be heard.
-	 * Pieces other than `input` itself were made for this and are closed.
+	 * When `sound` is passed, runs compressor/EQ and time-stretching in one planar pass without
+	 * creating an intermediate AudioSample. Pieces other than `input` itself are closed.
 	 */
-	shape(pieces: AudioSample[], input: AudioSample): AudioSample[] {
+	shape(pieces: AudioSample[], input: AudioSample, sound: PieceSound | null = null): AudioSample[] {
 		const shaped: AudioSample[] = [];
 		for (const piece of pieces) {
 			const channels = piece.numberOfChannels;
@@ -40,6 +42,7 @@ export class AudioShaper {
 			let frames = piece.numberOfFrames;
 			let start = piece.timestamp;
 			if (piece !== input) piece.close();
+			if (sound) data = sound.processPlanar(data, frames, channels, rate);
 			if (this.speed !== 1) {
 				this.stretcher ??= new TimeStretcher(channels, rate, this.speed);
 				({ data, frames } = this.stretcher.push({ data, frames }));
@@ -59,6 +62,11 @@ export class AudioShaper {
 			);
 		}
 		return shaped;
+	}
+
+	dispose(): void {
+		this.stretcher?.dispose();
+		this.stretcher = null;
 	}
 
 	private applyFade(data: Float32Array, frames: number, channels: number, rate: number, start: number) {

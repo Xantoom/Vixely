@@ -53,6 +53,9 @@ uniform bool uDither;
 uniform bool uOpaque;
 /** 1 shows the picture, 0 is black: a video's fade in and out. */
 uniform float uFade;
+/** Cached text, stickers and burned subtitles composited on the GPU over the picture. */
+uniform bool uHasOverlay;
+uniform sampler2D uOverlay;
 
 float noise(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -98,7 +101,14 @@ vec4 finish(vec3 c, float alpha, vec2 uv) {
 	}
 	// Half a step of noise breaks the banding that edits create in smooth gradients.
 	if (uDither) c += (noise(gl_FragCoord.xy + 3.7) - 0.5) / 255.0;
-	c = clamp(c, 0.0, 1.0) * uFade;
+	c = clamp(c, 0.0, 1.0);
+	if (uHasOverlay) {
+		vec4 ov = texture(uOverlay, uv);
+		// Premultiplied Porter-Duff source-over; fade darkens picture and overlay together.
+		c = ov.rgb + c * (1.0 - ov.a);
+		alpha = ov.a + alpha * (1.0 - ov.a);
+	}
+	c *= uFade;
 	if (uOpaque) return vec4(mix(vec3(1.0), c, alpha), 1.0);
 	return vec4(c, alpha);
 }`;
@@ -292,9 +302,28 @@ type ColorUniform =
 
 type BlurUniform = 'uInput' | 'uStep' | 'uRadius' | 'uFinish' | 'uFlipY' | FinishUniform;
 
-type FinishUniform = 'uVignette' | 'uGrain' | 'uGrainSize' | 'uSeed' | 'uDither' | 'uOpaque' | 'uFade';
+type FinishUniform =
+	| 'uVignette'
+	| 'uGrain'
+	| 'uGrainSize'
+	| 'uSeed'
+	| 'uDither'
+	| 'uOpaque'
+	| 'uFade'
+	| 'uHasOverlay'
+	| 'uOverlay';
 
-const FINISH_UNIFORMS: FinishUniform[] = ['uVignette', 'uGrain', 'uGrainSize', 'uSeed', 'uDither', 'uOpaque', 'uFade'];
+const FINISH_UNIFORMS: FinishUniform[] = [
+	'uVignette',
+	'uGrain',
+	'uGrainSize',
+	'uSeed',
+	'uDither',
+	'uOpaque',
+	'uFade',
+	'uHasOverlay',
+	'uOverlay',
+];
 
 export interface RenderOptions {
 	/** Area of the oriented image to draw, in pixels. */
@@ -409,6 +438,10 @@ export class ImageRenderer {
 	private texture: WebGLTexture | null = null;
 	/** Size the texture was made at: a picture the same size is written into it, not made anew. */
 	private textureSize: Size | null = null;
+	/** Cached GPU overlay layer (text, stickers, burned subtitles), bound to TEXTURE1 when active. */
+	private overlayTexture: WebGLTexture | null = null;
+	private overlaySize: Size | null = null;
+	private hasOverlay = false;
 	/** The quad every pass draws. */
 	private readonly quad: WebGLBuffer;
 	/** The blur's intermediate pictures, at the size of the canvas. */
@@ -489,6 +522,36 @@ export class ImageRenderer {
 				: sourceTransform({ ...createImageDoc(), rotation }, size, { x: 0, y: 0, ...upright });
 	}
 
+	/**
+	 * Uploads a cached overlay layer (text, stickers, burned subtitles) to composite on the GPU,
+	 * or clears it when `null`. Reuses the GPU texture when dimensions are unchanged.
+	 */
+	setOverlay(source: TexImageSource | null): void {
+		if (!source) {
+			this.hasOverlay = false;
+			return;
+		}
+		const gl = this.gl;
+		this.overlayTexture ??= gl.createTexture();
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, this.overlayTexture);
+		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+		const size = pictureSize(source);
+		if (size && this.overlaySize?.width === size.width && this.overlaySize.height === size.height)
+			gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source);
+		else {
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+			this.overlaySize = size;
+		}
+		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.activeTexture(gl.TEXTURE0);
+		this.hasOverlay = true;
+	}
+
 	/** Whether a picture was given: until then, nothing is drawn. */
 	get ready(): boolean {
 		return this.texture !== null;
@@ -566,6 +629,14 @@ export class ImageRenderer {
 		gl.uniform1i(program.at('uDither'), options.original ? 0 : 1);
 		gl.uniform1i(program.at('uOpaque'), options.opaque ? 1 : 0);
 		gl.uniform1f(program.at('uFade'), options.fade);
+		const overlayActive = this.hasOverlay && this.overlayTexture !== null;
+		gl.uniform1i(program.at('uHasOverlay'), overlayActive ? 1 : 0);
+		gl.uniform1i(program.at('uOverlay'), 1);
+		if (overlayActive) {
+			gl.activeTexture(gl.TEXTURE1);
+			gl.bindTexture(gl.TEXTURE_2D, this.overlayTexture);
+			gl.activeTexture(gl.TEXTURE0);
+		}
 	}
 
 	render(
@@ -710,11 +781,15 @@ export class ImageRenderer {
 
 	dispose(): void {
 		if (this.texture) this.gl.deleteTexture(this.texture);
+		if (this.overlayTexture) this.gl.deleteTexture(this.overlayTexture);
 		this.releaseTargets();
 		this.color.dispose();
 		this.blur.dispose();
 		this.gl.deleteBuffer(this.quad);
 		this.texture = null;
 		this.textureSize = null;
+		this.overlayTexture = null;
+		this.overlaySize = null;
+		this.hasOverlay = false;
 	}
 }

@@ -7,6 +7,8 @@ export interface SaveTarget {
 	target: Target;
 	/** For files written in order by other means, such as a remux: appends bytes. */
 	append: (data: Uint8Array) => Promise<void>;
+	/** For worker-bridged StreamTarget writes at an arbitrary byte offset. */
+	writeChunk?: (chunk: StreamTargetChunk) => Promise<void>;
 	/** Completes the file once the output is finalized. */
 	commit: () => Promise<void>;
 	/** Throws away what was written, after a failure or when the user stops the export. */
@@ -72,6 +74,7 @@ async function fileTarget(handle: FileSystemFileHandle, remove?: () => Promise<v
 	return {
 		target: new StreamTarget(forwardWrites(writable), { chunked: true, chunkSize: CHUNK_SIZE }),
 		append: async (data) => writing(writable.write(data.slice())),
+		writeChunk: async (chunk) => writing(writable.write(chunk)),
 		commit: async () => writable.close(),
 		discard: async () => {
 			await writable.abort();
@@ -95,6 +98,7 @@ export async function downloadTarget(name: string, type: SaveType): Promise<Save
 		return {
 			target: new StreamTarget(forwardWrites(writable), { chunked: true, chunkSize: CHUNK_SIZE }),
 			append: async (data) => writing(writable.write(data.slice())),
+			writeChunk: async (chunk) => writing(writable.write(chunk)),
 			commit: async () => {
 				await writable.close();
 				download(await handle.getFile(), name);
@@ -112,13 +116,25 @@ export async function downloadTarget(name: string, type: SaveType): Promise<Save
 	}
 	const target = new BufferTarget();
 	const parts: Uint8Array<ArrayBuffer>[] = [];
+	const chunks: StreamTargetChunk[] = [];
 	return {
 		target,
 		append: async (data) => {
 			parts.push(data.slice());
 			return Promise.resolve();
 		},
+		writeChunk: async (chunk) => {
+			chunks.push({ type: 'write', position: chunk.position, data: chunk.data.slice() });
+			return Promise.resolve();
+		},
 		commit: async () => {
+			if (chunks.length > 0) {
+				const size = chunks.reduce((max, chunk) => Math.max(max, chunk.position + chunk.data.byteLength), 0);
+				const merged = new Uint8Array(size);
+				for (const chunk of chunks) merged.set(chunk.data, chunk.position);
+				download(new Blob([merged], { type: type.mime }), name);
+				return Promise.resolve();
+			}
 			const content: BlobPart[] = target.buffer ? [target.buffer] : parts;
 			if (content.length > 0) download(new Blob(content, { type: type.mime }), name);
 			return Promise.resolve();

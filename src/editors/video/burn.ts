@@ -23,6 +23,13 @@ export interface Box {
 }
 
 export interface SubtitleBurner {
+	/**
+	 * Renders the subtitles at `time` (source seconds) if they changed since the previous frame.
+	 * `changed` is true when the cached bitmap changed; `empty` is true when no subtitle is shown.
+	 */
+	prepare: (time: number) => Promise<{ changed: boolean; empty: boolean }>;
+	/** Draws the last prepared subtitle frame onto `context`. */
+	drawPrepared: (context: OffscreenCanvasRenderingContext2D) => void;
 	/** Draws the subtitles shown at `time`, in source seconds. */
 	draw: (context: OffscreenCanvasRenderingContext2D, time: number) => Promise<void>;
 	dispose: () => void;
@@ -47,23 +54,46 @@ function pgsBurner(doc: SubtitleDoc, box: Box): SubtitleBurner {
 	const size = doc.pgsSize ?? { width: 1920, height: 1080 };
 	const sx = box.width / size.width;
 	const sy = box.height / size.height;
+	let lastPicture: NonNullable<ReturnType<typeof cuesAt>[number]['picture']> | null | undefined;
+	let current: { bitmap: ImageBitmap; x: number; y: number; width: number; height: number } | null = null;
+	const prepare = async (time: number) => {
+		// The last line starting wins: PGS shows one composition at a time.
+		const picture = cuesAt(doc, time * 1000).findLast((line) => line.picture)?.picture ?? null;
+		if (picture === lastPicture) return { changed: false, empty: current === null };
+		lastPicture = picture;
+		if (!picture) {
+			current = null;
+			return { changed: true, empty: true };
+		}
+		const bitmap = await pictureBitmap(picture);
+		current =
+			bitmap && bitmap.width > 0
+				? {
+						bitmap,
+						x: box.x + picture.x * sx,
+						y: box.y + picture.y * sy,
+						width: picture.width * sx,
+						height: picture.height * sy,
+					}
+				: null;
+		return { changed: true, empty: current === null };
+	};
+	const drawPrepared = (context: OffscreenCanvasRenderingContext2D) => {
+		if (!current) return;
+		context.imageSmoothingQuality = 'high';
+		context.drawImage(current.bitmap, current.x, current.y, current.width, current.height);
+	};
 	return {
+		prepare,
+		drawPrepared,
 		async draw(context, time) {
-			// The last line starting wins: PGS shows one composition at a time.
-			const picture = cuesAt(doc, time * 1000).findLast((line) => line.picture)?.picture;
-			if (!picture) return;
-			const bitmap = await pictureBitmap(picture);
-			if (!bitmap || bitmap.width === 0) return;
-			context.imageSmoothingQuality = 'high';
-			context.drawImage(
-				bitmap,
-				box.x + picture.x * sx,
-				box.y + picture.y * sy,
-				picture.width * sx,
-				picture.height * sy,
-			);
+			await prepare(time);
+			drawPrepared(context);
 		},
-		dispose() {},
+		dispose() {
+			current = null;
+			lastPicture = undefined;
+		},
 	};
 }
 
@@ -123,19 +153,31 @@ async function textBurner(script: string, fonts: readonly (Uint8Array | string)[
 	}
 
 	let shown: ImageBitmap | null = null;
+	let initialized = false;
+	const prepare = async (time: number) => {
+		const id = next++;
+		if (broken) throw broken;
+		const response = await new Promise<Rendered>((resolve, reject) => {
+			pending.set(id, { resolve, reject });
+			worker.postMessage({ type: 'render', id, time } satisfies BurnRequest);
+		});
+		const changed = !initialized || !response.same;
+		initialized = true;
+		if (!response.same) {
+			shown?.close();
+			shown = response.bitmap;
+		}
+		return { changed, empty: shown === null };
+	};
+	const drawPrepared = (context: OffscreenCanvasRenderingContext2D) => {
+		if (shown) context.drawImage(shown, box.x, box.y, box.width, box.height);
+	};
 	return {
+		prepare,
+		drawPrepared,
 		async draw(context, time) {
-			const id = next++;
-			if (broken) throw broken;
-			const response = await new Promise<Rendered>((resolve, reject) => {
-				pending.set(id, { resolve, reject });
-				worker.postMessage({ type: 'render', id, time } satisfies BurnRequest);
-			});
-			if (!response.same) {
-				shown?.close();
-				shown = response.bitmap;
-			}
-			if (shown) context.drawImage(shown, box.x, box.y, box.width, box.height);
+			await prepare(time);
+			drawPrepared(context);
 		},
 		dispose() {
 			shown?.close();

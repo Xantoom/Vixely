@@ -6,6 +6,7 @@
 //! the file (the audio left after cuts, with its gain and fades) without decoding it again.
 
 mod denoise;
+mod dsp;
 mod import;
 
 use ebur128::{EbuR128, Mode};
@@ -53,6 +54,96 @@ impl NoiseReducer {
 	pub fn ready_frames(&self) -> usize {
 		self.frames
 	}
+}
+
+/// Optional noise reduction, compressor and 5-band equalizer in one WebAssembly pass.
+#[wasm_bindgen]
+pub struct SoundChain {
+	inner: dsp::SoundChain,
+	frames: usize,
+}
+
+#[wasm_bindgen]
+impl SoundChain {
+	/// `has_compressor` enables the compressor with `(threshold, ratio, makeup)`. `eq_gains` holds
+	/// up to 5 band gains in dB.
+	#[wasm_bindgen(constructor)]
+	#[allow(clippy::too_many_arguments)]
+	pub fn new(
+		channels: u32,
+		rate: u32,
+		denoise: f32,
+		has_compressor: bool,
+		threshold: f64,
+		ratio: f64,
+		makeup: f64,
+		eq_gains: &[f64],
+	) -> SoundChain {
+		let comp = has_compressor.then_some((threshold, ratio, makeup));
+		SoundChain {
+			inner: dsp::SoundChain::new(channels as usize, rate, denoise, comp, eq_gains),
+			frames: 0,
+		}
+	}
+
+	/// Processes `frames` frames of planar audio and returns the resulting planar samples.
+	pub fn process(&mut self, planar: &[f32], frames: usize) -> Vec<f32> {
+		let (out, ready) = self.inner.process(planar, frames);
+		self.frames = ready;
+		out
+	}
+
+	/// Flushes buffered audio once all input has been pushed.
+	pub fn finish(&mut self) -> Vec<f32> {
+		let (out, ready) = self.inner.finish();
+		self.frames = ready;
+		out
+	}
+
+	/// Frames in what `process` or `finish` last returned.
+	pub fn ready_frames(&self) -> usize {
+		self.frames
+	}
+}
+
+/// Streaming WSOLA time-stretcher and Catmull-Rom pitch-shifter.
+#[wasm_bindgen]
+pub struct SpeedPitchProcessor {
+	inner: dsp::SpeedPitch,
+	frames: usize,
+}
+
+#[wasm_bindgen]
+impl SpeedPitchProcessor {
+	#[wasm_bindgen(constructor)]
+	pub fn new(channels: u32, rate: f64, speed: f64, semitones: f64) -> SpeedPitchProcessor {
+		SpeedPitchProcessor {
+			inner: dsp::SpeedPitch::new(channels as usize, rate, speed, semitones),
+			frames: 0,
+		}
+	}
+
+	pub fn push(&mut self, planar: &[f32], frames: usize) -> Vec<f32> {
+		let (out, ready) = self.inner.push(planar, frames);
+		self.frames = ready;
+		out
+	}
+
+	pub fn flush(&mut self) -> Vec<f32> {
+		let (out, ready) = self.inner.flush();
+		self.frames = ready;
+		out
+	}
+
+	pub fn ready_frames(&self) -> usize {
+		self.frames
+	}
+}
+
+/// Applies 16-bit triangular PDF dither in place and returns the next PRNG state.
+#[wasm_bindgen]
+pub fn apply_tpdf_dither(planar: &mut [f32], seed: u32) -> u32 {
+	dsp::apply_tpdf_dither(planar, seed)
 }
 
 /// Measures the momentary loudness and the true peak of audio fed in 100 ms steps.

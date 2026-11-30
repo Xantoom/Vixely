@@ -22,9 +22,11 @@ import {
 import { isShortened, keptRanges } from '@/document/kept';
 import { isKept, toOutput, totalLength } from '@/document/timemap';
 import { drawOverlays, loadOverlayAssets } from '@/editor/overlays/draw';
+import { shownAt } from '@/editor/overlays/model';
 import { canDecode } from '@/media/decoders';
 import { containerHdr } from '@/media/report/container';
 import { changesSound, type SoundChanges } from '@/media/sound';
+import { loadAudio } from '@/wasm/audio';
 import { ensureEncoder } from '../audio/export';
 import { effectiveCrop, type ImageDoc, type Size } from '../image/document';
 import { ImageRenderer } from '../image/renderer';
@@ -229,13 +231,18 @@ export function burnBox(picture: ImageDoc, upright: Size, size: Size): Box {
 
 /**
  * Draws each picture with the edits at the output size, as the preview does: the picture, the
- * text and stickers shown at its time, then the subtitles on top.
+ * text and stickers shown at its time, then the subtitles on top. Overlays and burned subtitles
+ * are rasterized into a cached 2D canvas ONLY when their content changes at `time`, then uploaded
+ * once and composited with fade in the single WebGL2 pass — zero per-frame 2D copies or redraws.
  */
 export class PictureProcessor {
 	private readonly canvas: OffscreenCanvas;
 	private readonly renderer: ImageRenderer;
-	/** Where text, stickers and subtitles are drawn over the picture, when there are some. */
-	private readonly composite: { canvas: OffscreenCanvas; context: OffscreenCanvasRenderingContext2D } | null;
+	/** Offscreen 2D canvas used to rasterize text, stickers and subtitles only when they change. */
+	private readonly overlay: { canvas: OffscreenCanvas; context: OffscreenCanvasRenderingContext2D } | null;
+	/** Visibility signature of non-zone overlays on the last uploaded overlay texture. */
+	private lastOverlayKey: string | null = null;
+	private readonly hasPaintedOverlays: boolean;
 
 	constructor(
 		private readonly picture: ImageDoc,
@@ -245,10 +252,21 @@ export class PictureProcessor {
 	) {
 		this.canvas = new OffscreenCanvas(size.width, size.height);
 		this.renderer = new ImageRenderer(this.canvas);
-		const layered = burner !== null || picture.overlays.length > 0;
+		this.hasPaintedOverlays = picture.overlays.some((overlay) => overlay.kind !== 'zone');
+		const layered = burner !== null || this.hasPaintedOverlays;
 		const canvas = layered ? new OffscreenCanvas(size.width, size.height) : null;
 		const context = canvas?.getContext('2d');
-		this.composite = canvas && context ? { canvas, context } : null;
+		this.overlay = canvas && context ? { canvas, context } : null;
+	}
+
+	private overlayKey(time: number): string {
+		if (!this.hasPaintedOverlays) return '';
+		let key = '';
+		for (let index = 0; index < this.picture.overlays.length; index++) {
+			const item = this.picture.overlays[index];
+			if (item && item.kind !== 'zone' && shownAt(item, time)) key += `${index},`;
+		}
+		return key;
 	}
 
 	/**
@@ -262,6 +280,22 @@ export class PictureProcessor {
 		duration: number,
 		level = 1,
 	): Promise<VideoSample> {
+		if (this.overlay) {
+			const key = this.overlayKey(time);
+			const sub = this.burner ? await this.burner.prepare(time) : { changed: false, empty: true };
+			if (key !== this.lastOverlayKey || sub.changed) {
+				this.lastOverlayKey = key;
+				if (key === '' && sub.empty) {
+					this.renderer.setOverlay(null);
+				} else {
+					const { canvas, context } = this.overlay;
+					context.clearRect(0, 0, canvas.width, canvas.height);
+					if (key !== '') drawOverlays(context, this.picture.overlays, canvas, time);
+					if (!sub.empty) this.burner?.drawPrepared(context);
+					this.renderer.setOverlay(canvas);
+				}
+			}
+		}
 		this.renderer.setFrame(
 			sample.toCanvasImageSource(),
 			{ width: sample.squarePixelWidth, height: sample.squarePixelHeight },
@@ -271,20 +305,9 @@ export class PictureProcessor {
 			region: effectiveCrop(this.picture, this.upright),
 			seed: time * 97,
 			time,
-			// Over text and subtitles, the fade darkens the whole picture once drawn.
-			fade: this.composite ? 1 : level,
+			fade: level,
 		});
-		if (!this.composite) return new VideoSample(this.canvas, { timestamp, duration });
-		const { canvas, context } = this.composite;
-		context.clearRect(0, 0, canvas.width, canvas.height);
-		context.drawImage(this.canvas, 0, 0);
-		drawOverlays(context, this.picture.overlays, canvas, time);
-		if (this.burner) await this.burner.draw(context, time);
-		if (level < 1) {
-			context.fillStyle = `rgb(0 0 0 / ${1 - level})`;
-			context.fillRect(0, 0, canvas.width, canvas.height);
-		}
-		return new VideoSample(canvas, { timestamp, duration });
+		return new VideoSample(this.canvas, { timestamp, duration });
 	}
 
 	dispose() {
@@ -461,6 +484,7 @@ export async function convertVideo(
 	};
 
 	const placed = placeRanges(ranges);
+	const audioResources: { dispose: () => void }[] = [];
 	const audio = (track: InputAudioTrack): ConversionAudioOptions => {
 		const edit = job.audioTracks.get(track.containerId);
 		if (edit === undefined) return { discard: true };
@@ -483,11 +507,12 @@ export async function convertVideo(
 		const placing = cuts || gain !== 1;
 		const shaper = shaped ? new AudioShaper(speed, fade, length) : null;
 		const sound = edit.sound && changesSound(edit.sound) ? new PieceSound(edit.sound) : null;
+		if (shaper) audioResources.push(shaper);
+		if (sound) audioResources.push(sound);
 		if (placing || shaper || sound) {
 			options.process = (sample) => {
 				const pieces = placing ? placeAudio(sample, placed, offset, gain) : [sample];
-				const changed = sound ? sound.apply(pieces, sample) : pieces;
-				return shaper ? shaper.shape(changed, sample) : changed;
+				return shaper ? shaper.shape(pieces, sample, sound) : sound ? sound.apply(pieces, sample) : pieces;
 			};
 		}
 		return options;
@@ -525,6 +550,9 @@ export async function convertVideo(
 	try {
 		// Browsers without their own AAC encoder (Chromium) get the WebAssembly one.
 		const tracks = [...job.audioTracks.values()];
+		if (shaped || tracks.some((track) => track.sound !== null && changesSound(track.sound))) {
+			await loadAudio();
+		}
 		if (
 			encodesAac(settings, cuts || shaped || tracks.some(soundChanges)) ||
 			tracks.some((track) => track.encode?.codec === 'aac')
@@ -547,6 +575,7 @@ export async function convertVideo(
 		}
 		await run(conversion, onProgress, signal);
 	} finally {
+		for (const resource of audioResources) resource.dispose();
 		(processor as PictureProcessor | null)?.dispose();
 		burner?.dispose();
 		input.dispose();

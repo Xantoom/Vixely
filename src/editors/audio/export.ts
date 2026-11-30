@@ -22,11 +22,14 @@ import {
 } from 'mediabunny';
 import type { GainPoint } from '@/document/gain-curve';
 import { totalLength } from '@/document/timemap';
+import { canDecodeAudio } from '@/media/audio-decoders';
 import { findAudioTrack } from '@/media/audio-tracks';
 import { DECODER_PREROLL } from '@/media/decoder';
 import type { SaveTarget } from '@/media/save-target';
 import { changesSound, type Planar, SoundProcessor } from '@/media/sound';
 import { SpeedPitch } from '@/media/stretch';
+import { loadAudio } from '@/wasm/audio';
+import type { AudioExportRequest, AudioExportResponse } from '@/workers/audio-export.worker';
 import {
 	audioLength,
 	envelope,
@@ -473,12 +476,125 @@ async function copyAudio({
 }
 
 /**
- * Exports the audio as edited. The source is decoded in order, range by range, and every sample
- * is multiplied by the same volume curve playback uses; the result goes straight to the encoder
- * and to the destination, so memory stays flat whatever the length. Samples are laid end to end
- * by frame count, so the output has no gap and no overlap at cuts.
+ * Encodes audio off the main thread in a dedicated Web Worker when available, keeping the UI
+ * responsive at 120 fps while streaming encoded chunks straight to `save.writeChunk`.
  */
-async function encodeAudio({
+async function encodeAudio(options: ExportAudioOptions): Promise<void> {
+	const { save, signal, onProgress } = options;
+	if (typeof Worker === 'undefined' || !save.writeChunk) {
+		await encodeAudioInline(options);
+		return;
+	}
+	const writeChunk = save.writeChunk;
+	const worker = new Worker(new URL('../../workers/audio-export.worker.ts', import.meta.url), {
+		type: 'module',
+		name: 'vixely-audio-export',
+	});
+	const post = (message: AudioExportRequest) => {
+		worker.postMessage(message);
+	};
+	return new Promise<void>((resolve, reject) => {
+		let settled = false;
+		const finish = (fn: () => void) => {
+			if (settled) return;
+			settled = true;
+			signal.removeEventListener('abort', onAbort);
+			worker.terminate();
+			fn();
+		};
+		const onAbort = () => {
+			post({ type: 'abort' });
+			void save
+				.discard()
+				.catch(() => undefined)
+				.finally(() => {
+					finish(() => {
+						reject(new DOMException('The export was stopped.', 'AbortError'));
+					});
+				});
+		};
+		if (signal.aborted) {
+			onAbort();
+			return;
+		}
+		signal.addEventListener('abort', onAbort, { once: true });
+		worker.onmessage = (event: MessageEvent<AudioExportResponse>) => {
+			const message = event.data;
+			if (message.type === 'progress') {
+				onProgress(message.fraction);
+			} else if (message.type === 'chunk') {
+				void writeChunk(message.chunk).then(
+					() => {
+						if (!settled) post({ type: 'ack', id: message.id });
+					},
+					(error: unknown) => {
+						if (!settled)
+							post({
+								type: 'ack',
+								id: message.id,
+								error: error instanceof Error ? error.message : String(error),
+							});
+					},
+				);
+			} else if (message.type === 'done') {
+				void save.commit().then(
+					() => {
+						finish(resolve);
+					},
+					(error: unknown) => {
+						void save
+							.discard()
+							.catch(() => undefined)
+							.finally(() => {
+								finish(() => {
+									reject(error instanceof Error ? error : new Error(String(error)));
+								});
+							});
+					},
+				);
+			} else {
+				void save
+					.discard()
+					.catch(() => undefined)
+					.finally(() => {
+						finish(() => {
+							reject(
+								message.aborted
+									? new DOMException('The export was stopped.', 'AbortError')
+									: new Error(message.message),
+							);
+						});
+					});
+			}
+		};
+		worker.onerror = (event) => {
+			void save
+				.discard()
+				.catch(() => undefined)
+				.finally(() => {
+					finish(() => {
+						reject(new Error(event.message || 'Audio export worker failed.'));
+					});
+				});
+		};
+		post({
+			type: 'start',
+			file: options.file,
+			track: options.track,
+			doc: options.doc,
+			settings: options.settings,
+			source: options.source,
+		});
+	});
+}
+
+/**
+ * Exports the audio as edited. The source is decoded in order, range by range, and every sample
+ * goes through `vixely-audio` WebAssembly DSP (denoise, compressor, EQ, WSOLA speed/pitch, TPDF
+ * dither) and the volume curve; the result streams straight to the encoder and destination, so
+ * memory stays flat whatever the length.
+ */
+export async function encodeAudioInline({
 	file,
 	track: trackId,
 	doc,
@@ -497,6 +613,15 @@ async function encodeAudio({
 	const depth = info.bitDepth ? settings.bitDepth : 16;
 	const codec: AudioCodec = settings.format === 'wav' ? (depth === 24 ? 'pcm-s24' : 'pcm-s16') : info.codec;
 	const bitrate = info.bitrates.length > 0 ? settings.bitrate * 1000 : undefined;
+	const changes = soundChanges(doc);
+	const shaped = timeShaped(doc);
+	// Rounding to 16 bits after a volume change leaves a faint distortion on quiet passages;
+	// a little triangular noise (dither) turns it into an inaudible hiss, as mastering tools do.
+	const dither =
+		depth === 16 &&
+		info.bitDepth &&
+		(doc.gain !== 0 || doc.fadeIn > 0 || doc.fadeOut > 0 || changesSound(changes) || shaped);
+	const wasm = changesSound(changes) || shaped || dither ? await loadAudio() : null;
 	await ensureEncoder(codec, { numberOfChannels: channels, sampleRate: rate, bitrate });
 
 	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
@@ -504,9 +629,12 @@ async function encodeAudio({
 		format: outputFormat(settings, pcmBytes(length, rate, channels, depth)),
 		target: save.target,
 	});
+	let processor: SoundProcessor | null = null;
+	let shaper: SpeedPitch | null = null;
 	try {
 		const track = await findAudioTrack(input, trackId);
 		if (!track) throw new Error('The file has no audio track.');
+		await canDecodeAudio(track);
 		const encoder = new AudioSampleSource({
 			codec,
 			quality: bitrate ? new Quality({ bitrate }) : undefined,
@@ -521,29 +649,18 @@ async function encodeAudio({
 		await output.start();
 
 		const curve = new CurveReader(envelope(doc));
-		// Rounding to 16 bits after a volume change leaves a faint distortion on quiet passages;
-		// a little triangular noise (dither) turns it into an inaudible hiss, as mastering tools do.
-		const changes = soundChanges(doc);
-		const dither =
-			depth === 16 &&
-			info.bitDepth &&
-			(doc.gain !== 0 || doc.fadeIn > 0 || doc.fadeOut > 0 || changesSound(changes) || timeShaped(doc));
-		const lsb = 1 / 32_768;
+		let ditherSeed = (Date.now() ^ 0x9e37_79b9) >>> 0;
 		const sink = new AudioSampleSink(track);
-		let processor: SoundProcessor | null = null;
-		let shaper: SpeedPitch | null = null;
 		let sampleRate = 0;
 		let planes = 0;
 		/** Frames through the volume curve, before the speed change; and frames encoded. */
 		let curved = 0;
 		let written = 0;
 
-		/** Hands audio to the encoder, dithered. */
+		/** Hands audio to the encoder, dithered in WebAssembly when needed. */
 		const send = async ({ data, frames }: Planar) => {
 			if (frames === 0) return;
-			if (dither)
-				for (let at = 0; at < data.length; at++)
-					data[at] = (data[at] ?? 0) + (Math.random() - Math.random()) * lsb;
+			if (dither && wasm) ditherSeed = wasm.apply_tpdf_dither(data, ditherSeed);
 			const edited = new AudioSample({
 				data,
 				format: 'f32-planar',
@@ -570,7 +687,7 @@ async function encodeAudio({
 				}
 			}
 			curved += frames;
-			if (timeShaped(doc)) {
+			if (shaped) {
 				shaper ??= new SpeedPitch(planes, sampleRate, speedOf(doc), pitchOf(doc));
 				await send(shaper.push({ data, frames }));
 			} else await send({ data, frames });
@@ -604,18 +721,15 @@ async function encodeAudio({
 					});
 				}
 				sample.close();
-				// The noise reduction and the equalizer run on the kept audio, end to end.
+				// The noise reduction, compressor and equalizer run on the kept audio in one WASM pass.
 				processor ??= await SoundProcessor.create(changes, planes, sampleRate);
 				await emit(processor.push({ data, frames: count }));
 			}
 		}
-		if (processor) {
-			await emit(processor.finish());
-			processor.dispose();
-		}
+		if (processor) await emit(processor.finish());
 		// Set inside `emit`, which TypeScript does not follow.
-		const shaped = shaper as SpeedPitch | null;
-		if (shaped) await send(shaped.flush());
+		const activeShaper = shaper as SpeedPitch | null;
+		if (activeShaper) await send(activeShaper.flush());
 		await output.finalize();
 		await save.commit();
 	} catch (error) {
@@ -623,6 +737,8 @@ async function encodeAudio({
 		await save.discard().catch(() => undefined);
 		throw error;
 	} finally {
+		processor?.dispose();
+		(shaper as SpeedPitch | null)?.dispose();
 		input.dispose();
 	}
 }

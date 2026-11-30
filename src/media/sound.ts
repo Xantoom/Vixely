@@ -1,12 +1,12 @@
 /**
- * What changes the sound itself, rather than its volume: the equalizer and the noise reduction.
- * Playback runs the equalizer on Web Audio filters and the export on the same formulas here (the
- * Web Audio specification's, after Robert Bristow-Johnson's cookbook), so both sound alike. The
- * noise reduction runs the same WebAssembly code in both.
+ * What changes the sound itself, rather than its volume: the equalizer, the compressor and the
+ * noise reduction. Playback runs the equalizer on Web Audio filters and exports run the full
+ * chain in a single `vixely-audio` WebAssembly pass (`SoundChain`), using the same RBJ formulas
+ * so both sound alike.
  */
-import { loadAudio } from '@/wasm/audio';
-import type { NoiseReducer } from '@/wasm/vixely-audio/vixely_audio.js';
-import { Compressor, type CompressorSettings } from './dynamics';
+import { audioModule, loadAudio } from '@/wasm/audio';
+import type { SoundChain } from '@/wasm/vixely-audio/vixely_audio.js';
+import type { CompressorSettings } from './dynamics';
 import type { Planar } from './planar';
 
 export type { Planar };
@@ -108,43 +108,29 @@ export function responseAt(eq: readonly number[], frequency: number, rate: numbe
 	return total;
 }
 
-/** The equalizer over planar audio, as a stream: its filters keep their state from call to call. */
+/** The equalizer over planar audio, backed by `vixely-audio` WebAssembly. */
 export class Equalizer {
-	private readonly bands: { c: [number, number, number, number, number]; state: Float64Array }[];
+	private readonly chain: SoundChain | null;
 
 	constructor(eq: readonly number[], channels: number, rate: number) {
-		this.bands = EQ_BANDS.flatMap((band, index) => {
-			const gain = eq[index] ?? 0;
-			return gain === 0 ? [] : [{ c: coefficients(band, gain, rate), state: new Float64Array(channels * 4) }];
-		});
+		if (isFlat(eq)) {
+			this.chain = null;
+			return;
+		}
+		const wasm = audioModule();
+		if (!wasm) throw new Error('vixely-audio must be loaded before constructing Equalizer.');
+		this.chain = new wasm.SoundChain(channels, rate, 0, false, 0, 1, 0, Float64Array.from(eq));
 	}
 
 	/** Filters `frames` frames of planar audio in place. */
-	process(planar: Float32Array, frames: number, channels: number): void {
-		for (const { c, state } of this.bands) {
-			const [b0, b1, b2, a1, a2] = c;
-			for (let channel = 0; channel < channels; channel++) {
-				const offset = channel * frames;
-				const s = channel * 4;
-				let x1 = state[s] ?? 0;
-				let x2 = state[s + 1] ?? 0;
-				let y1 = state[s + 2] ?? 0;
-				let y2 = state[s + 3] ?? 0;
-				for (let i = 0; i < frames; i++) {
-					const x = planar[offset + i] ?? 0;
-					const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-					x2 = x1;
-					x1 = x;
-					y2 = y1;
-					y1 = y;
-					planar[offset + i] = y;
-				}
-				state[s] = x1;
-				state[s + 1] = x2;
-				state[s + 2] = y1;
-				state[s + 3] = y2;
-			}
-		}
+	process(planar: Float32Array, frames: number): void {
+		if (!this.chain || frames <= 0) return;
+		const out = this.chain.process(planar, frames);
+		planar.set(out);
+	}
+
+	dispose(): void {
+		this.chain?.free();
 	}
 }
 
@@ -162,59 +148,70 @@ export interface HeardSound {
 	sound: SoundChanges | null;
 }
 
+function makeChain(
+	wasm: NonNullable<ReturnType<typeof audioModule>>,
+	changes: SoundChanges,
+	channels: number,
+	rate: number,
+	allowDenoise: boolean,
+): SoundChain | null {
+	const denoise = allowDenoise ? changes.denoise : 0;
+	const comp = changes.compressor ?? null;
+	const eq = isFlat(changes.eq) ? [] : changes.eq;
+	if (denoise <= 0 && !comp && eq.length === 0) return null;
+	return new wasm.SoundChain(
+		channels,
+		rate,
+		denoise,
+		comp !== null,
+		comp?.threshold ?? 0,
+		comp?.ratio ?? 1,
+		comp?.makeup ?? 0,
+		Float64Array.from(eq),
+	);
+}
+
 /**
- * The noise reduction, the compressor then the equalizer, over a stream of planar audio. The output lines up with
- * the input and has the same length once `finish` is called, but may come a little behind it.
+ * The noise reduction, the compressor then the equalizer, run in a single `vixely-audio`
+ * WebAssembly pass over a stream of planar audio. The output lines up with the input and has the
+ * same length once `finish` is called, but may come a little behind it when denoising.
  */
 export class SoundProcessor {
-	private constructor(
-		private readonly reducer: NoiseReducer | null,
-		private readonly compressor: Compressor | null,
-		private readonly equalizer: Equalizer | null,
-		private readonly channels: number,
-	) {}
+	private constructor(private readonly chain: SoundChain | null) {}
 
 	static async create(changes: SoundChanges, channels: number, rate: number): Promise<SoundProcessor> {
-		const reducer =
-			changes.denoise > 0 ? new (await loadAudio()).NoiseReducer(channels, rate, changes.denoise) : null;
-		const compressor = changes.compressor ? new Compressor(channels, rate, changes.compressor) : null;
-		const equalizer = isFlat(changes.eq) ? null : new Equalizer(changes.eq, channels, rate);
-		return new SoundProcessor(reducer, compressor, equalizer, channels);
+		if (!changesSound(changes)) return new SoundProcessor(null);
+		const wasm = await loadAudio();
+		return new SoundProcessor(makeChain(wasm, changes, channels, rate, true));
 	}
 
 	/**
-	 * The compressor and the equalizer alone, ready at once: for sound processed as it is decoded,
-	 * where the noise reduction's model can't be waited for.
+	 * The compressor and the equalizer alone, ready at once once `loadAudio()` has resolved: for
+	 * sound processed synchronously inside a Mediabunny conversion callback.
 	 */
 	static immediate(changes: SoundChanges, channels: number, rate: number): SoundProcessor {
-		const compressor = changes.compressor ? new Compressor(channels, rate, changes.compressor) : null;
-		const equalizer = isFlat(changes.eq) ? null : new Equalizer(changes.eq, channels, rate);
-		return new SoundProcessor(null, compressor, equalizer, channels);
+		const comp = changes.compressor ?? null;
+		if (!comp && isFlat(changes.eq)) return new SoundProcessor(null);
+		const wasm = audioModule();
+		if (!wasm) throw new Error('vixely-audio must be loaded before calling SoundProcessor.immediate.');
+		return new SoundProcessor(makeChain(wasm, changes, channels, rate, false));
 	}
 
 	push(input: Planar): Planar {
-		if (!this.reducer) return this.equalize({ data: input.data, frames: input.frames });
-		const data = this.reducer.process(input.data, input.frames);
-		return this.equalize({ data, frames: this.reducer.ready_frames() });
+		if (!this.chain || input.frames === 0) return input;
+		const data = this.chain.process(input.data, input.frames);
+		return { data, frames: this.chain.ready_frames() };
 	}
 
 	/** What is still held back, once all the input is in. */
 	finish(): Planar {
-		if (!this.reducer) return { data: new Float32Array(0), frames: 0 };
-		const data = this.reducer.finish();
-		return this.equalize({ data, frames: this.reducer.ready_frames() });
+		if (!this.chain) return { data: new Float32Array(0), frames: 0 };
+		const data = this.chain.finish();
+		return { data, frames: this.chain.ready_frames() };
 	}
 
 	dispose(): void {
-		this.reducer?.free();
-	}
-
-	private equalize(planar: Planar): Planar {
-		if (planar.frames > 0) {
-			this.compressor?.process(planar);
-			this.equalizer?.process(planar.data, planar.frames, this.channels);
-		}
-		return planar;
+		this.chain?.free();
 	}
 }
 

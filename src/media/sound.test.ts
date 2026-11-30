@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { initAudioSync } from '@/wasm/audio';
+import wasmUrl from '@/wasm/vixely-audio/vixely_audio_bg.wasm?url&inline';
 import { EQ_PRESETS, Equalizer, FLAT_EQ, responseAt } from './sound';
+
+beforeAll(async () => {
+	await initAudioSync(await (await fetch(wasmUrl)).arrayBuffer());
+});
 
 /** Level of a sine after the equalizer, in dB, once its filters have settled. */
 function measured(eq: readonly number[], frequency: number, rate: number): number {
@@ -15,8 +21,12 @@ function measured(eq: readonly number[], frequency: number, rate: number): numbe
 	const half = frames / 2;
 	const first = new Float32Array([...data.subarray(0, half), ...data.subarray(frames, frames + half)]);
 	const second = new Float32Array([...data.subarray(half, frames), ...data.subarray(frames + half)]);
-	equalizer.process(first, half, 2);
-	equalizer.process(second, half, 2);
+	try {
+		equalizer.process(first, half);
+		equalizer.process(second, half);
+	} finally {
+		equalizer.dispose();
+	}
 	// RMS of a whole number of periods, as a sine's amplitude: sample peaks miss high tones' tops.
 	const tail = second.subarray(half / 2, half);
 	const rms = Math.sqrt(tail.reduce((sum, value) => sum + value * value, 0) / tail.length);

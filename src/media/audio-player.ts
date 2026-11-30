@@ -1,6 +1,7 @@
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
 import { type GainPoint, gainAt } from '@/document/gain-curve';
 import { type Range, sameRanges, toOutput, toSource, totalLength } from '@/document/timemap';
+import { loadAudio } from '@/wasm/audio';
 import { canDecodeAudio } from './audio-decoders';
 import { findAudioTrack } from './audio-tracks';
 import { DECODER_PREROLL } from './decoder';
@@ -266,6 +267,10 @@ export class AudioPlayer {
 		const pitch = this.plan.pitch ?? 0;
 		const processing = denoise > 0 || compressor !== null;
 		const shaping = speed !== 1 || pitch !== 0;
+		if (processing || shaping) {
+			await loadAudio();
+			if (run !== this.run) return;
+		}
 		// With noise reduction or another speed, the kept audio goes through them end to end and
 		// plays from where the run starts, a little behind the decoding.
 		let reducer: Promise<SoundProcessor> | null = null;
@@ -316,6 +321,7 @@ export class AudioPlayer {
 			void (reducer as Promise<SoundProcessor> | null)?.then((done) => {
 				done.dispose();
 			});
+			(shaper as SpeedPitch | null)?.dispose();
 		}
 	}
 

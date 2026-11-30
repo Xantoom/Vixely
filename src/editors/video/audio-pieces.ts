@@ -91,12 +91,21 @@ export class PieceSound {
 
 	constructor(private readonly changes: SoundChanges) {}
 
+	/** Processes planar audio in place through the compressor and equalizer, clamped to [-1, 1]. */
+	processPlanar(data: Float32Array, frames: number, channels: number, rate: number): Float32Array {
+		this.processor ??= SoundProcessor.immediate(this.changes, channels, rate);
+		const out = this.processor.push({ data, frames }).data;
+		for (let index = 0; index < out.length; index++) {
+			out[index] = Math.max(-1, Math.min(1, out[index] ?? 0));
+		}
+		return out;
+	}
+
 	/** The pieces with their sound changed. Pieces other than `input` itself were made for this and are closed. */
 	apply(pieces: AudioSample[], input: AudioSample): AudioSample[] {
 		return pieces.map((piece) => {
 			const channels = piece.numberOfChannels;
 			const frames = piece.numberOfFrames;
-			this.processor ??= SoundProcessor.immediate(this.changes, channels, piece.sampleRate);
 			const data = new Float32Array(frames * channels);
 			for (let plane = 0; plane < channels; plane++) {
 				piece.copyTo(data.subarray(plane * frames, (plane + 1) * frames), {
@@ -104,12 +113,9 @@ export class PieceSound {
 					format: 'f32-planar',
 				});
 			}
-			this.processor.push({ data, frames });
-			for (let index = 0; index < data.length; index++) {
-				data[index] = Math.max(-1, Math.min(1, data[index] ?? 0));
-			}
+			const out = this.processPlanar(data, frames, channels, piece.sampleRate);
 			const changed = new AudioSample({
-				data,
+				data: out,
 				format: 'f32-planar',
 				numberOfChannels: channels,
 				sampleRate: piece.sampleRate,
@@ -118,5 +124,10 @@ export class PieceSound {
 			if (piece !== input) piece.close();
 			return changed;
 		});
+	}
+
+	dispose(): void {
+		this.processor?.dispose();
+		this.processor = null;
 	}
 }

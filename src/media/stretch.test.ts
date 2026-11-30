@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { initAudioSync } from '@/wasm/audio';
+import wasmUrl from '@/wasm/vixely-audio/vixely_audio_bg.wasm?url&inline';
 import { SpeedPitch, TimeStretcher } from './stretch';
+
+beforeAll(async () => {
+	await initAudioSync(await (await fetch(wasmUrl)).arrayBuffer());
+});
 
 const RATE = 48_000;
 
@@ -13,11 +19,15 @@ function tone(seconds: number, frequency: number): Float32Array {
 function stretch(input: Float32Array, speed: number): Float32Array {
 	const stretcher = new TimeStretcher(1, RATE, speed);
 	const parts: Float32Array[] = [];
-	for (let at = 0, step = 997; at < input.length; at += step, step = step === 997 ? 4096 : 997) {
-		const chunk = input.subarray(at, Math.min(input.length, at + step));
-		parts.push(stretcher.push({ data: chunk, frames: chunk.length }).data);
+	try {
+		for (let at = 0, step = 997; at < input.length; at += step, step = step === 997 ? 4096 : 997) {
+			const chunk = input.subarray(at, Math.min(input.length, at + step));
+			parts.push(stretcher.push({ data: chunk, frames: chunk.length }).data);
+		}
+		parts.push(stretcher.flush().data);
+	} finally {
+		stretcher.dispose();
 	}
-	parts.push(stretcher.flush().data);
 	const out = new Float32Array(parts.reduce((sum, part) => sum + part.length, 0));
 	let offset = 0;
 	for (const part of parts) {
@@ -66,11 +76,15 @@ describe('time stretching', () => {
 function shape(input: Float32Array, speed: number, semitones: number): Float32Array {
 	const shaper = new SpeedPitch(1, RATE, speed, semitones);
 	const parts: Float32Array[] = [];
-	for (let at = 0, step = 997; at < input.length; at += step, step = step === 997 ? 4096 : 997) {
-		const chunk = input.subarray(at, Math.min(input.length, at + step));
-		parts.push(shaper.push({ data: chunk, frames: chunk.length }).data);
+	try {
+		for (let at = 0, step = 997; at < input.length; at += step, step = step === 997 ? 4096 : 997) {
+			const chunk = input.subarray(at, Math.min(input.length, at + step));
+			parts.push(shaper.push({ data: chunk, frames: chunk.length }).data);
+		}
+		parts.push(shaper.flush().data);
+	} finally {
+		shaper.dispose();
 	}
-	parts.push(shaper.flush().data);
 	const out = new Float32Array(parts.reduce((sum, part) => sum + part.length, 0));
 	let offset = 0;
 	for (const part of parts) {
