@@ -296,37 +296,38 @@ impl AiffWav {
 	}
 }
 
-/// Interleaved little-endian PCM samples.
+/// Packet-by-packet Apple Lossless decoder, outputting planar `f32` samples.
 #[wasm_bindgen]
-pub struct Pcm {
-	inner: import::Pcm,
+pub struct AlacDecoder {
+	inner: import::AlacStream,
 }
 
 #[wasm_bindgen]
-impl Pcm {
+impl AlacDecoder {
+	#[wasm_bindgen(constructor)]
+	pub fn new(cookie: &[u8]) -> Result<AlacDecoder, JsError> {
+		import::AlacStream::new(cookie)
+			.map(|inner| AlacDecoder { inner })
+			.map_err(|error| JsError::new(&error))
+	}
+
 	pub fn channels(&self) -> u16 {
-		self.inner.channels
+		self.inner.channels()
 	}
 
 	pub fn rate(&self) -> u32 {
-		self.inner.rate
+		self.inner.rate()
 	}
 
-	/// 16, 24 or 32.
 	pub fn bits(&self) -> u16 {
-		self.inner.bits
+		self.inner.bits()
 	}
 
-	/// The samples, handed over once.
-	pub fn take_data(&mut self) -> Vec<u8> {
-		std::mem::take(&mut self.inner.data)
+	pub fn decode(&mut self, packet: &[u8]) -> Result<Vec<f32>, JsError> {
+		self.inner.decode(packet).map_err(|error| JsError::new(&error))
 	}
-}
 
-/// Decodes the Apple Lossless track of an MP4 (`.m4a`) file.
-#[wasm_bindgen]
-pub fn decode_alac(file: Vec<u8>) -> Result<Pcm, JsError> {
-	import::decode_alac(file)
-		.map(|inner| Pcm { inner })
-		.map_err(|error| JsError::new(&error))
+	pub fn reset(&mut self) {
+		self.inner.reset();
+	}
 }

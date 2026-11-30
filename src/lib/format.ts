@@ -128,6 +128,7 @@ const CODEC_NAMES: Record<string, string> = {
 	eac3: 'E-AC-3',
 	dts: 'DTS',
 	truehd: 'TrueHD',
+	alac: 'ALAC',
 };
 
 export function codecName(codec: string): string {

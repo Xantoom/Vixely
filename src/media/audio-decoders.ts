@@ -18,10 +18,13 @@ const AUDIO_EXTENSIONS: Record<string, () => Promise<void>> = {
 	truehd: async () => {
 		(await import('./truehd')).registerTrueHdDecoder();
 	},
+	alac: async () => {
+		(await import('./alac')).registerAlacDecoder();
+	},
 };
 
 /** The codecs' names in WebCodecs, to ask the browser whether it has a decoder of its own. */
-const WEB_CODECS: Record<string, string> = { ac3: 'ac-3', eac3: 'ec-3', dts: 'dtsc', truehd: 'mlpa' };
+const WEB_CODECS: Record<string, string> = { ac3: 'ac-3', eac3: 'ec-3', dts: 'dtsc', truehd: 'mlpa', alac: 'alac' };
 
 const loaded = new Map<string, Promise<void>>();
 

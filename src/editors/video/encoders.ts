@@ -105,7 +105,7 @@ export const CONTAINERS: Record<
 		extension: 'mov',
 		mime: 'video/quicktime',
 		codecs: ['avc', 'hevc'],
-		audio: ['aac', 'mp3', 'ac3', 'eac3'],
+		audio: ['aac', 'mp3', 'ac3', 'eac3', 'alac'],
 		create: (fastStart = false) => new MovOutputFormat({ fastStart: fastStart ? 'in-memory' : false }),
 	},
 	mkv: {
@@ -114,7 +114,7 @@ export const CONTAINERS: Record<
 		mime: 'video/x-matroska',
 		codecs: ['avc', 'hevc', 'vp9', 'av1'],
 		// TrueHD, lossless, is kept as it is: only Matroska takes it.
-		audio: ['aac', 'opus', 'mp3', 'flac', 'vorbis', 'ac3', 'eac3', 'truehd'],
+		audio: ['aac', 'opus', 'mp3', 'flac', 'vorbis', 'ac3', 'eac3', 'truehd', 'alac'],
 		create: () => new MkvOutputFormat(),
 	},
 	webm: {

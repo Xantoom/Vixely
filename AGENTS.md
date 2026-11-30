@@ -30,10 +30,10 @@ bun run test:rust
 - `src/editors/<kind>`: one folder per editor; `src/editor`: what they share; `src/media`: reading, decoding, saving.
 - `src/workers`: everything heavy runs off the main thread. `src/document`: rules shared by timed editors.
 - `src/app`: site shell, pages and the service worker's client; `messages/`: every string, in both languages.
-- `patches/`: bun patches of Mediabunny (TrueHD in transport streams, HDR, 10 bits) and JASSUB. Port them when upgrading: `bun patch <pkg>`,
+- `patches/`: bun patches of Mediabunny (TrueHD in transport streams, ALAC in MP4/MKV, HDR, 10 bits) and JASSUB. Port them when upgrading: `bun patch <pkg>`,
   reapply with `patch -p1`, delete any `.rej` or `.orig` left behind, then `bun patch --commit`. bun applies patches
   without fuzz: on a shifted file it can insert hunks at the wrong line and still succeed. Only `dist/modules` is
-  patched; `src/media/mediabunny-patch.test.ts` guards the M2TS path.
+  patched; `src/media/mediabunny-patch.test.ts` guards the M2TS and ALAC paths.
 - `vendor/`: gifski without threads for WebAssembly, truehd without what took 15 GB to compile; see their `VIXELY.md`.
 
 ## Rules of the product

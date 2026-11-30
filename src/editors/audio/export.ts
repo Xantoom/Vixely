@@ -161,6 +161,27 @@ function flacBitDepth(description: AllowSharedBufferSource | undefined): 16 | 24
 	return bits > 16 ? 24 : 16;
 }
 
+/** Reads the bit depth from an ALAC magic cookie (byte 5 of ALACSpecificConfig). */
+function alacBitDepth(description: AllowSharedBufferSource | undefined): 16 | 24 {
+	if (!description) return 16;
+	const bytes = ArrayBuffer.isView(description)
+		? new Uint8Array(description.buffer, description.byteOffset, description.byteLength)
+		: new Uint8Array(description);
+	let offset = 0;
+	if (bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x72 && bytes[6] === 0x6d && bytes[7] === 0x61)
+		offset += 12;
+	if (
+		bytes.length >= offset + 12 &&
+		bytes[offset + 4] === 0x61 &&
+		bytes[offset + 5] === 0x6c &&
+		bytes[offset + 6] === 0x61 &&
+		bytes[offset + 7] === 0x63
+	)
+		offset += 12;
+	const bits = bytes[offset + 5] ?? 16;
+	return bits > 16 ? 24 : 16;
+}
+
 export async function readSourceFormat(file: File, trackId: number | null = null): Promise<SourceFormat | null> {
 	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 	try {
@@ -173,7 +194,7 @@ export async function readSourceFormat(file: File, trackId: number | null = null
 		]);
 		const [stats, config] = await Promise.all([
 			track.computePacketStats(200).catch(() => null),
-			codec === 'flac' ? track.getDecoderConfig().catch(() => null) : Promise.resolve(null),
+			codec === 'flac' || codec === 'alac' ? track.getDecoderConfig().catch(() => null) : Promise.resolve(null),
 		]);
 		const wide = codec === 'pcm-s24' || codec === 'pcm-s24be' || codec === 'pcm-s32' || codec?.startsWith('pcm-f');
 		return {
@@ -181,7 +202,13 @@ export async function readSourceFormat(file: File, trackId: number | null = null
 			sampleRate,
 			channels,
 			bitrate: stats && stats.averageBitrate > 0 ? Math.round(stats.averageBitrate / 1000) : null,
-			bitDepth: wide ? 24 : codec === 'flac' ? flacBitDepth(config?.description) : 16,
+			bitDepth: wide
+				? 24
+				: codec === 'flac'
+					? flacBitDepth(config?.description)
+					: codec === 'alac'
+						? alacBitDepth(config?.description)
+						: 16,
 		};
 	} catch {
 		return null;
@@ -193,6 +220,7 @@ export async function readSourceFormat(file: File, trackId: number | null = null
 /** The format that re-encodes a source most faithfully, when the user converts. */
 function formatFor(codec: AudioCodec | null): AudioFormat {
 	if (codec === 'mp3' || codec === 'aac' || codec === 'opus' || codec === 'flac') return codec;
+	if (codec === 'alac') return 'flac';
 	if (codec?.startsWith('pcm-')) return 'wav';
 	// Vorbis has no encoder here; Opus is its successor.
 	return codec === 'vorbis' ? 'opus' : 'mp3';
@@ -223,11 +251,11 @@ function copyTarget(codec: AudioCodec): CopyTarget | null {
 	const candidates: CopyTarget[] = [];
 	if (codec === 'mp3')
 		candidates.push({ extension: 'mp3', mime: 'audio/mpeg', label: 'MP3', create: () => new Mp3OutputFormat() });
-	if (codec === 'aac')
+	if (codec === 'aac' || codec === 'alac')
 		candidates.push({
 			extension: 'm4a',
 			mime: 'audio/mp4',
-			label: 'AAC',
+			label: codec === 'alac' ? 'ALAC' : 'AAC',
 			create: () => new Mp4OutputFormat({ fastStart: false }),
 		});
 	if (codec === 'opus' || codec === 'vorbis')

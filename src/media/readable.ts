@@ -1,34 +1,23 @@
 /**
- * Audio files browsers can't read, turned into WAV as they are opened: AIFF, the Mac's WAV, and
- * Apple Lossless (ALAC) in M4A files. The WAV keeps the file's name, tags and cover, so the
- * editors, exports and batches read it like any other file.
+ * AIFF files turned into WAV as they are opened: the Mac's WAV is the same PCM stored big-endian,
+ * so its sound data is byte-swapped in chunks into OPFS private storage on disk (O(1) RAM even
+ * for multi-gigabyte files) with its ID3 tags and cover preserved. Apple Lossless (ALAC) streams
+ * directly through Mediabunny via `src/media/alac.ts` without needing conversion.
  */
-import {
-	ALL_FORMATS,
-	BlobSource,
-	BufferTarget,
-	EncodedAudioPacketSource,
-	EncodedPacket,
-	Input,
-	type MetadataTags,
-	Output,
-	WavOutputFormat,
-} from 'mediabunny';
 import { loadAudio } from '@/wasm/audio';
-
-/** Files formats that may hold Apple Lossless. */
-const MP4_FORMATS = new Set(['m4a', 'mp4', 'mov']);
-/** Apple Lossless is decoded in memory: past this, the file is left as it is. */
-const ALAC_LIMIT = 2_000_000_000;
+import { openScratchFile } from './save-target';
 
 const converted = new WeakMap<File, Promise<File>>();
 
-/** The file as the editors can read it: itself, or a WAV made from it. */
+/** The file as the editors can read it: itself, or a disk-backed WAV for AIFF. */
 export async function readableFile(file: File, format: string): Promise<File> {
-	if (format !== 'aiff' && !MP4_FORMATS.has(format)) return file;
+	if (format !== 'aiff') return file;
 	let pending = converted.get(file);
 	if (!pending) {
-		pending = format === 'aiff' ? aiffToWav(file) : alacToWav(file).then((wav) => wav ?? file);
+		pending = aiffToWav(file).catch((error: unknown) => {
+			converted.delete(file);
+			throw error;
+		});
 		converted.set(file, pending);
 	}
 	return pending;
@@ -42,17 +31,9 @@ function ascii(data: Uint8Array, at: number): string {
 	return String.fromCharCode(...data.subarray(at, at + 4));
 }
 
-/** A RIFF chunk: its id, its size, then its data padded to an even length. */
-function riffChunk(id: string, data: Blob): BlobPart[] {
-	const head = new Uint8Array(8);
-	for (let k = 0; k < 4; k++) head[k] = id.charCodeAt(k);
-	new DataView(head.buffer).setUint32(4, data.size, true);
-	return data.size % 2 ? [head, data, new Uint8Array(1)] : [head, data];
-}
-
 /**
- * AIFF: its sound data, byte-swapped a piece at a time, after a WAV header. Its ID3 tags, where
- * music software keeps the title, artist and cover, go along as the WAV's own.
+ * AIFF: its sound data, byte-swapped a piece at a time, streamed into an OPFS scratch WAV file
+ * so memory stays flat. Its ID3 tags (title, artist, cover) go along as the WAV's own.
  */
 async function aiffToWav(file: File): Promise<File> {
 	const compressed = ascii(await bytes(file, 8, 12), 0) === 'AIFC';
@@ -80,69 +61,31 @@ async function aiffToWav(file: File): Promise<File> {
 	const audio = await loadAudio();
 	const trailing = tags ? 8 + tags.size + (tags.size % 2) : 0;
 	const converter = new audio.AiffWav(comm, compressed, sound.length, trailing);
+	const scratch = await openScratchFile(file.name, 'audio/wav');
 	try {
 		const length = converter.data_length();
-		const parts: BlobPart[] = [converter.header().slice()];
+		await scratch.append(converter.header());
 		const piece = converter.sample_bytes() << 20;
 		for (let at = 0; at < length; at += piece) {
 			const data = await bytes(file, sound.start + at, sound.start + Math.min(length, at + piece));
 			converter.convert(data);
-			parts.push(data);
+			await scratch.append(data);
 		}
-		if (length % 2) parts.push(new Uint8Array(1));
-		if (tags) parts.push(...riffChunk('ID3 ', tags));
-		return new File(parts, file.name, { type: 'audio/wav', lastModified: file.lastModified });
+		if (length % 2) await scratch.append(new Uint8Array(1));
+		if (tags) {
+			const head = new Uint8Array(8);
+			for (let k = 0; k < 4; k++) head[k] = 'ID3 '.charCodeAt(k);
+			new DataView(head.buffer).setUint32(4, tags.size, true);
+			await scratch.append(head);
+			await scratch.append(new Uint8Array(await tags.arrayBuffer()));
+			if (tags.size % 2) await scratch.append(new Uint8Array(1));
+		}
+		const wav = await scratch.file();
+		return new File([wav], file.name, { type: 'audio/wav', lastModified: file.lastModified });
+	} catch (error) {
+		await scratch.remove();
+		throw error;
 	} finally {
 		converter.free();
 	}
-}
-
-/**
- * Apple Lossless, decoded into a WAV with the file's tags and cover. Null when the file holds no
- * Apple Lossless: other MP4 files are read as they are.
- */
-async function alacToWav(file: File): Promise<File | null> {
-	if (file.size > ALAC_LIMIT) return null;
-	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
-	let tags: MetadataTags;
-	try {
-		const [video, audio] = await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()]);
-		if (video || !audio || (await audio.getCodec()) !== null || audio.internalCodecId !== 'alac') return null;
-		tags = await input.getMetadataTags().catch((): MetadataTags => ({}));
-	} catch {
-		return null;
-	} finally {
-		input.dispose();
-	}
-
-	const decoder = await loadAudio();
-	const pcm = decoder.decode_alac(new Uint8Array(await file.arrayBuffer()));
-	const [channels, rate, bits, data] = [pcm.channels(), pcm.rate(), pcm.bits(), pcm.take_data()];
-	pcm.free();
-
-	const codec = bits === 16 ? 'pcm-s16' : bits === 24 ? 'pcm-s24' : 'pcm-s32';
-	const target = new BufferTarget();
-	const output = new Output({
-		format: new WavOutputFormat({ large: data.length > 4_000_000_000, metadataFormat: 'id3' }),
-		target,
-	});
-	const source = new EncodedAudioPacketSource(codec);
-	output.addAudioTrack(source);
-	output.setMetadataTags(tags);
-	await output.start();
-	// A second of sound per packet.
-	const block = (channels * bits) / 8;
-	for (let frame = 0; frame * block < data.length; frame += rate) {
-		const piece = data.subarray(frame * block, Math.min(data.length, (frame + rate) * block));
-		const packet = new EncodedPacket(piece, 'key', frame / rate, piece.length / block / rate);
-		// packets go in order
-		await source.add(
-			packet,
-			frame === 0 ? { decoderConfig: { codec, numberOfChannels: channels, sampleRate: rate } } : undefined,
-		);
-	}
-	source.close();
-	await output.finalize();
-	if (!target.buffer) return null;
-	return new File([target.buffer], file.name, { type: 'audio/wav', lastModified: file.lastModified });
 }

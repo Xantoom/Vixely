@@ -1,7 +1,16 @@
 diff --git a/dist/mediabunny.d.ts b/dist/mediabunny.d.ts
-index f16f9c025c1fce05977808a333af669b9cb6a80b..5a321d9369be8bc1abf2ede6154af899fc427b7b 100644
+index 343c207faab267cb585d4792224dbad65522f731..ef58507f09c6b92b6d73f432c4a2b4868bb0449d 100644
 --- a/dist/mediabunny.d.ts
 +++ b/dist/mediabunny.d.ts
+@@ -151,7 +151,7 @@ export declare type AttachedImage = {
+  * @group Codecs
+  * @public
+  */
+-export declare const AUDIO_CODECS: readonly ["aac", "opus", "mp3", "vorbis", "flac", "ac3", "eac3", "dts", "truehd", "pcm-s16", "pcm-s16be", "pcm-s24", "pcm-s24be", "pcm-s32", "pcm-s32be", "pcm-f32", "pcm-f32be", "pcm-f64", "pcm-f64be", "pcm-u8", "pcm-s8", "ulaw", "alaw"];
++export declare const AUDIO_CODECS: readonly ["aac", "opus", "mp3", "vorbis", "flac", "ac3", "eac3", "dts", "truehd", "alac", "pcm-s16", "pcm-s16be", "pcm-s24", "pcm-s24be", "pcm-s32", "pcm-s32be", "pcm-f32", "pcm-f32be", "pcm-f64", "pcm-f64be", "pcm-u8", "pcm-s8", "ulaw", "alaw"];
+ 
+ /**
+  * A sink that retrieves decoded audio samples from an audio track and converts them to `AudioBuffer` instances. This is
 @@ -2702,6 +2702,11 @@ export declare abstract class InputTrack {
       * {@link Input.getTracks}.
       */
@@ -14,6 +23,93 @@ index f16f9c025c1fce05977808a333af669b9cb6a80b..5a321d9369be8bc1abf2ede6154af899
      /**
       * The 1-based index of this track among all tracks of the same type in the input file. For example, the first
       * video track has number 1, the second video track has number 2, and so on. The index refers to the order in
+@@ -3707,7 +3712,7 @@ export declare type MpegTsOutputFormatOptions = {
+  * @group Codecs
+  * @public
+  */
+-export declare const NON_PCM_AUDIO_CODECS: readonly ["aac", "opus", "mp3", "vorbis", "flac", "ac3", "eac3", "dts", "truehd"];
++export declare const NON_PCM_AUDIO_CODECS: readonly ["aac", "opus", "mp3", "vorbis", "flac", "ac3", "eac3", "dts", "truehd", "alac"];
+ 
+ /**
+  * This target just discards all incoming data. It is useful for when you need an {@link Output} but extract data from
+diff --git a/dist/modules/src/codec.d.ts b/dist/modules/src/codec.d.ts
+index 80f28b15b084dd1927227ff2d2d2997966b46333..ecd67a675ca51564c09e525a21cb5e0a6cadccc3 100644
+--- a/dist/modules/src/codec.d.ts
++++ b/dist/modules/src/codec.d.ts
+@@ -24,13 +24,13 @@ export declare const PCM_AUDIO_CODECS: readonly ["pcm-s16", "pcm-s16be", "pcm-s2
+  * @group Codecs
+  * @public
+  */
+-export declare const NON_PCM_AUDIO_CODECS: readonly ["aac", "opus", "mp3", "vorbis", "flac", "ac3", "eac3", "dts", "truehd"];
++export declare const NON_PCM_AUDIO_CODECS: readonly ["aac", "opus", "mp3", "vorbis", "flac", "ac3", "eac3", "dts", "truehd", "alac"];
+ /**
+  * List of known audio codecs, ordered by encoding preference.
+  * @group Codecs
+  * @public
+  */
+-export declare const AUDIO_CODECS: readonly ["aac", "opus", "mp3", "vorbis", "flac", "ac3", "eac3", "dts", "truehd", "pcm-s16", "pcm-s16be", "pcm-s24", "pcm-s24be", "pcm-s32", "pcm-s32be", "pcm-f32", "pcm-f32be", "pcm-f64", "pcm-f64be", "pcm-u8", "pcm-s8", "ulaw", "alaw"];
++export declare const AUDIO_CODECS: readonly ["aac", "opus", "mp3", "vorbis", "flac", "ac3", "eac3", "dts", "truehd", "alac", "pcm-s16", "pcm-s16be", "pcm-s24", "pcm-s24be", "pcm-s32", "pcm-s32be", "pcm-f32", "pcm-f32be", "pcm-f64", "pcm-f64be", "pcm-u8", "pcm-s8", "ulaw", "alaw"];
+ /**
+  * List of known subtitle codecs, ordered by encoding preference.
+  * @group Codecs
+diff --git a/dist/modules/src/codec.js b/dist/modules/src/codec.js
+index 5658bdfe68d8bf0b23a573021c61547470159bd9..49249b6889703929a3044c3c2f1724c95c05f7f6 100644
+--- a/dist/modules/src/codec.js
++++ b/dist/modules/src/codec.js
+@@ -59,6 +59,7 @@ export const NON_PCM_AUDIO_CODECS = [
+     'eac3',
+     'dts',
+     'truehd',
++    'alac',
+ ];
+ /**
+  * List of known audio codecs, ordered by encoding preference.
+@@ -620,6 +621,9 @@ export const buildAudioCodecString = (codec) => {
+     else if (codec === 'truehd') {
+         return 'mlpa';
+     }
++    else if (codec === 'alac') {
++        return 'alac';
++    }
+     else if (PCM_AUDIO_CODECS.includes(codec)) {
+         return codec;
+     }
+@@ -670,6 +674,9 @@ export const extractAudioCodecString = (trackInfo) => {
+     else if (codec === 'truehd') {
+         return 'mlpa';
+     }
++    else if (codec === 'alac') {
++        return 'alac';
++    }
+     else if (codec && PCM_AUDIO_CODECS.includes(codec)) {
+         return codec;
+     }
+@@ -765,6 +772,7 @@ export const getAudioPreRollDuration = (codec, decoderConfig) => {
+         }
+         case 'flac':
+         case 'truehd':
++        case 'alac':
+         case 'pcm-s16':
+         case 'pcm-s16be':
+         case 'pcm-s24':
+@@ -799,6 +807,7 @@ export const getMinimumAudioPacketSize = (codec, sampleRate) => {
+         case 'eac3': return 256;
+         case 'dts': return 512;
+         case 'truehd': return 40;
++        case 'alac': return 1;
+         case 'pcm-s16':
+         case 'pcm-s16be':
+         case 'pcm-s24':
+@@ -903,6 +912,9 @@ export const inferCodecFromCodecString = (codecString) => {
+     else if (codecString === 'mlpa') {
+         return 'truehd';
+     }
++    else if (codecString === 'alac') {
++        return 'alac';
++    }
+     else if (codecString === 'ulaw') {
+         return 'ulaw';
+     }
 diff --git a/dist/modules/src/conversion.d.ts b/dist/modules/src/conversion.d.ts
 index e1b1d386a3949d4b9833cc4ce3a47713447af786..fbed99a950d7521022089a39ec80061e90b977c3 100644
 --- a/dist/modules/src/conversion.d.ts
@@ -78,7 +174,7 @@ index 1d8493a352a040e4badbcea78d29d46f01b3ca5d..509def3050fedac368d7901f9b44aa1d
       * The latency mode used by the encoder; controls the performance-quality tradeoff.
       *
 diff --git a/dist/modules/src/encode.js b/dist/modules/src/encode.js
-index c64161d95c0a541cfd6dc46cb370298539d640b1..c9abf3f6c3753f3383577a874f853728b6376c8b 100644
+index c64161d95c0a541cfd6dc46cb370298539d640b1..561782ac5f62f2bb6b48dd3e2cc529fdda6de7d8 100644
 --- a/dist/modules/src/encode.js
 +++ b/dist/modules/src/encode.js
 @@ -116,6 +116,9 @@ export const validateVideoEncodingAdditionalOptions = (codec, options) => {
@@ -100,6 +196,25 @@ index c64161d95c0a541cfd6dc46cb370298539d640b1..c9abf3f6c3753f3383577a874f853728
          width: options.width,
          height: options.height,
          displayWidth: options.squarePixelWidth,
+@@ -190,7 +193,8 @@ export const validateAudioEncodingConfig = (config) => {
+         && bitrate === undefined
+         && !(PCM_AUDIO_CODECS.includes(config.codec)
+             || config.codec === 'flac'
+-            || config.codec === 'truehd')) {
++            || config.codec === 'truehd'
++            || config.codec === 'alac')) {
+         throw new TypeError('config.quality must be provided for compressed audio codecs.');
+     }
+     if (config.quality !== undefined && bitrate !== undefined) {
+@@ -381,7 +385,7 @@ export class Quality {
+     }
+     /** @internal */
+     _toAudioBitrate(codec, numberOfChannels) {
+-        if (PCM_AUDIO_CODECS.includes(codec) || codec === 'flac' || codec === 'truehd') {
++        if (PCM_AUDIO_CODECS.includes(codec) || codec === 'flac' || codec === 'truehd' || codec === 'alac') {
+             return undefined;
+         }
+         if (this._bitrate !== undefined) {
 diff --git a/dist/modules/src/input-track.d.ts b/dist/modules/src/input-track.d.ts
 index 81909cf83db9c3885b5b4a52b6e940f54db31de9..cd6797b6542d4fd6f34fe384eec725765b0d831f 100644
 --- a/dist/modules/src/input-track.d.ts
@@ -148,7 +263,7 @@ index ec929d868af7e9d3e119952d883a74c9c6bee416..380f3496d69f5838713303efbeada36f
       * The 1-based index of this track among all tracks of the same type in the input file. For example, the first
       * video track has number 1, the second video track has number 2, and so on. The index refers to the order in
 diff --git a/dist/modules/src/isobmff/isobmff-boxes.js b/dist/modules/src/isobmff/isobmff-boxes.js
-index a905b67bdd40e595a27b0c2428b81e15a5d382f5..7b8114fda0e4c5188d3fc81a0bea710836fca28b 100644
+index 7200ad89cde14185e47928417526635419d28f55..4d6d88f77346ec23d98c3ed8984005d664004397 100644
 --- a/dist/modules/src/isobmff/isobmff-boxes.js
 +++ b/dist/modules/src/isobmff/isobmff-boxes.js
 @@ -560,7 +560,7 @@ export const stsd = (trackData) => {
@@ -203,6 +318,113 @@ index a905b67bdd40e595a27b0c2428b81e15a5d382f5..7b8114fda0e4c5188d3fc81a0bea7108
  /** Bit Rate Box: Signals the average and peak bitrate of the track. */
  export const btrt = (trackData) => {
      if (trackData.avgBitrate === 0 && trackData.maxBitrate === 0) {
+@@ -941,6 +975,13 @@ export const dfLa = (trackData) => {
+         ...bytes.subarray(4),
+     ]);
+ };
++/** Apple Lossless specific box (Vixely patch). */
++const alacBox = (trackData) => {
++    const description = trackData.info.decoderConfig?.description;
++    assert(description);
++    const bytes = toUint8Array(description);
++    return fullBox('alac', 0, 0, [...bytes]);
++};
+ /** PCM Configuration Box, ISO/IEC 23003-5. */
+ const pcmC = (trackData) => {
+     const { littleEndian, sampleSize } = parsePcmCodec(trackData.track.source._codec);
+@@ -1792,6 +1833,7 @@ const audioCodecToBoxName = (codec, fullCodecString, isQuickTime) => {
+         case 'eac3': return 'ec-3';
+         case 'dts': return fullCodecString;
+         case 'truehd': return 'mlpa';
++        case 'alac': return 'alac';
+     }
+     // Logic diverges here
+     if (isQuickTime) {
+@@ -1834,6 +1876,7 @@ const audioCodecToConfigurationBox = (codec, isQuickTime) => {
+         case 'eac3': return isQuickTime ? wave : dec3;
+         case 'dts': return ddts;
+         case 'truehd': return dmlp;
++        case 'alac': return alacBox;
+     }
+     // Logic diverges here
+     if (isQuickTime) {
+diff --git a/dist/modules/src/isobmff/isobmff-demuxer.js b/dist/modules/src/isobmff/isobmff-demuxer.js
+index 1e2841ca6ea6bc6aa0f647483639c56af91fa5a0..1f03793ef3bff6bd8f971ea8be65705e730110d1 100644
+--- a/dist/modules/src/isobmff/isobmff-demuxer.js
++++ b/dist/modules/src/isobmff/isobmff-demuxer.js
+@@ -958,6 +958,9 @@ export class IsobmffDemuxer extends Demuxer {
+                             else if (codecName === 'mlpa') {
+                                 track.info.codec = 'truehd';
+                             }
++                            else if (codecName === 'alac') {
++                                track.info.codec = 'alac';
++                            }
+                             else if (codecName === 'twos') {
+                                 if (sampleSize === 8) {
+                                     track.info.codec = 'pcm-s8';
+@@ -1579,6 +1582,35 @@ export class IsobmffDemuxer extends Demuxer {
+                 }
+                 ;
+                 break;
++            case 'alac':
++                { // ALACSpecificBox (Vixely patch)
++                    const track = this.currentTrack;
++                    if (!track || track.info?.type !== 'audio' || boxInfo.contentSize < 24) {
++                        break;
++                    }
++                    const raw = readBytes(slice, boxInfo.contentSize);
++                    // FullBox has a 4-byte version/flags header before the 24- or 48-byte magic cookie.
++                    const cookie = (raw.length === 28 || raw.length === 52)
++                        && raw[0] === 0 && raw[1] === 0 && raw[2] === 0 && raw[3] === 0
++                        ? raw.subarray(4)
++                        : raw;
++                    track.info.codecDescription = cookie;
++                    const offset = cookie.length >= 36 && cookie[4] === 0x61 && cookie[5] === 0x6c
++                        && cookie[6] === 0x61 && cookie[7] === 0x63 ? 12 : 0;
++                    if (cookie.length >= offset + 24) {
++                        const channels = cookie[offset + 9];
++                        const view = new DataView(cookie.buffer, cookie.byteOffset + offset + 20, 4);
++                        const rate = view.getUint32(0, false);
++                        if (channels > 0) {
++                            track.info.numberOfChannels = channels;
++                        }
++                        if (rate > 0) {
++                            track.info.sampleRate = rate;
++                        }
++                    }
++                }
++                ;
++                break;
+             case 'dmlp':
+                 { // MLPSpecificBox
+                     const track = this.currentTrack;
+diff --git a/dist/modules/src/matroska/ebml.js b/dist/modules/src/matroska/ebml.js
+index e8ec2c9d0486e6e36478762ccea049127b51eade..8af15d0716c2c446674e4024b1e969bc18c267b6 100644
+--- a/dist/modules/src/matroska/ebml.js
++++ b/dist/modules/src/matroska/ebml.js
+@@ -741,6 +741,7 @@ export const CODEC_STRING_MAP = {
+     'eac3': 'A_EAC3',
+     'dts': 'A_DTS',
+     'truehd': 'A_TRUEHD',
++    'alac': 'A_ALAC',
+     'pcm-u8': 'A_PCM/INT/LIT',
+     'pcm-s16': 'A_PCM/INT/LIT',
+     'pcm-s16be': 'A_PCM/INT/BIG',
+diff --git a/dist/modules/src/matroska/matroska-demuxer.js b/dist/modules/src/matroska/matroska-demuxer.js
+index 631a80d5e6a18b48d1b4d463efa122c25be3f60a..9d8e8e039934c01035a6c755baa06a06dc7200c0 100644
+--- a/dist/modules/src/matroska/matroska-demuxer.js
++++ b/dist/modules/src/matroska/matroska-demuxer.js
+@@ -986,6 +986,10 @@ export class MatroskaDemuxer extends Demuxer {
+                             else if (codecIdWithoutSuffix === CODEC_STRING_MAP.truehd) {
+                                 this.currentTrack.info.codec = 'truehd';
+                             }
++                            else if (codecIdWithoutSuffix === CODEC_STRING_MAP.alac) {
++                                this.currentTrack.info.codec = 'alac';
++                                this.currentTrack.info.codecDescription = this.currentTrack.codecPrivate;
++                            }
+                             else if (this.currentTrack.codecId === 'A_PCM/INT/LIT') {
+                                 if (this.currentTrack.info.bitDepth === 8) {
+                                     this.currentTrack.info.codec = 'pcm-u8';
 diff --git a/dist/modules/src/matroska/matroska-muxer.js b/dist/modules/src/matroska/matroska-muxer.js
 index 22e4a324c2cccf1cdf2cd90a24099e8300725a61..85322ff5452655fc751fde6e2f8da5caa1f4165c 100644
 --- a/dist/modules/src/matroska/matroska-muxer.js
@@ -273,10 +495,10 @@ index 22e4a324c2cccf1cdf2cd90a24099e8300725a61..85322ff5452655fc751fde6e2f8da5ca
 +        { id: 0x41ED, data: toUint8Array(dolbyVision.record) },
 +    ] });
 diff --git a/dist/modules/src/mpeg-ts/mpeg-ts-demuxer.js b/dist/modules/src/mpeg-ts/mpeg-ts-demuxer.js
-index 9222bcc28556f62f468e24472087522db5668ee9..3e9febf1d084e10938a2ede7aaf4077f0e4a6343 100644
+index e40be875383eaa8fb6c846e6ce4479fb1c8066cf..71f8ea9e19b62e649d4b9fca7ebe952a0228b2e2 100644
 --- a/dist/modules/src/mpeg-ts/mpeg-ts-demuxer.js
 +++ b/dist/modules/src/mpeg-ts/mpeg-ts-demuxer.js
-@@ -280,6 +280,21 @@ export class MpegTsDemuxer extends Demuxer {
+@@ -281,6 +281,21 @@ export class MpegTsDemuxer extends Demuxer {
                                  }
                                  ;
                                  break;
@@ -298,7 +520,7 @@ index 9222bcc28556f62f468e24472087522db5668ee9..3e9febf1d084e10938a2ede7aaf4077f
                              case 6 /* MpegTsStreamType.PRIVATE_DATA */:
                                  {
                                      if (hasEac3Descriptor) {
-@@ -479,6 +494,11 @@ export class MpegTsDemuxer extends Demuxer {
+@@ -488,6 +503,11 @@ export class MpegTsDemuxer extends Demuxer {
                          }
                          else {
                              await context.markNextPacket();
@@ -310,7 +532,7 @@ index 9222bcc28556f62f468e24472087522db5668ee9..3e9febf1d084e10938a2ede7aaf4077f
                              if (!context.suppliedPacket) {
                                  throw new Error(`Couldn't parse first media packet for Elementary Stream with`
                                      + ` PID ${elementaryStream.pid}`);
-@@ -559,6 +579,14 @@ export class MpegTsDemuxer extends Demuxer {
+@@ -568,6 +588,14 @@ export class MpegTsDemuxer extends Demuxer {
                                      elementaryStream.info.dtsFormat = frameInfo.hasExtensions ? 'dtsh' : 'dtsc';
                                  }
                              }
@@ -325,7 +547,7 @@ index 9222bcc28556f62f468e24472087522db5668ee9..3e9febf1d084e10938a2ede7aaf4077f
                              else {
                                  throw new Error('Unhandled.');
                              }
-@@ -1350,7 +1378,8 @@ class MpegTsAudioTrackBacking extends MpegTsTrackBacking {
+@@ -1359,7 +1387,8 @@ class MpegTsAudioTrackBacking extends MpegTsTrackBacking {
          return this.elementaryStream.info.decoderConfig;
      }
      allPacketsAreKeyPackets() {
@@ -335,7 +557,7 @@ index 9222bcc28556f62f468e24472087522db5668ee9..3e9febf1d084e10938a2ede7aaf4077f
      }
      getReorderSize() {
          return 0; // No reordering, since no B-frames because goated
-@@ -1411,6 +1440,8 @@ class PacketReadingContext {
+@@ -1420,6 +1449,8 @@ class PacketReadingContext {
          this.pid = elementaryStream.pid;
          this.demuxer = elementaryStream.demuxer;
          this.nextTsPacketPos = pesPacketStartPos;
@@ -344,7 +566,7 @@ index 9222bcc28556f62f468e24472087522db5668ee9..3e9febf1d084e10938a2ede7aaf4077f
      }
      ensureBuffered(length) {
          const remaining = this.endPos - this.currentPos;
-@@ -1662,6 +1693,65 @@ class PacketReadingContext {
+@@ -1671,6 +1702,65 @@ class PacketReadingContext {
                  return this.supplyPacket(packetLength, 0);
              }
          }
@@ -410,7 +632,7 @@ index 9222bcc28556f62f468e24472087522db5668ee9..3e9febf1d084e10938a2ede7aaf4077f
          else {
              const codec = elementaryStream.info.codec;
              const CHUNK_SIZE = 128;
-@@ -2068,3 +2158,53 @@ class PacketBuffer {
+@@ -2077,3 +2167,53 @@ class PacketBuffer {
          this.reorderBuffer.length = 0;
      }
  }

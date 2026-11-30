@@ -1,20 +1,17 @@
-//! Audio files browsers can't read, turned into WAV, which they can.
+//! Audio files browsers can't read directly:
 //!
-//! AIFF is the Mac's WAV: the same PCM, stored big-endian, with the sample rate as an 80-bit
-//! float. Its sound data only needs a WAV header in front and its bytes swapped. Apple Lossless
-//! (ALAC, in `.m4a` files) is compressed: it is decoded to PCM, which the page writes as WAV.
-
-use std::io::Cursor;
+//! - AIFF is the Mac's WAV: the same PCM, stored big-endian, with the sample rate as an 80-bit
+//!   float. Its sound data only needs a WAV header in front and its bytes swapped.
+//! - Apple Lossless (ALAC, in MP4/M4A/MOV/MKV) is decoded packet-by-packet from Mediabunny into
+//!   planar `f32` audio, using O(1) memory regardless of file length.
 
 use symphonia::core::audio::{Audio, GenericAudioBufferRef};
-use symphonia::core::codecs::CodecParameters;
 use symphonia::core::codecs::audio::well_known::CODEC_ID_ALAC;
-use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
+use symphonia::core::codecs::audio::{AudioCodecParameters, AudioDecoder, AudioDecoderOptions};
 use symphonia::core::errors::Error as SymphoniaError;
-use symphonia::core::formats::{FormatOptions, FormatReader};
-use symphonia::core::io::MediaSourceStream;
+use symphonia::core::packet::Packet;
+use symphonia::core::units::{Duration, Timestamp};
 use symphonia::default::codecs::AlacDecoder;
-use symphonia::default::formats::IsoMp4Reader;
 
 const PCM: u16 = 1;
 const IEEE_FLOAT: u16 = 3;
@@ -130,78 +127,78 @@ pub fn reorder(data: &mut [u8], reorder: Reorder) {
 	}
 }
 
-/// Interleaved little-endian PCM samples.
-pub struct Pcm {
-	pub channels: u16,
-	pub rate: u32,
-	/// 16, 24 or 32.
-	pub bits: u16,
-	pub data: Vec<u8>,
+/// Packet-by-packet Apple Lossless decoder, outputting planar `f32` samples.
+pub struct AlacStream {
+	decoder: AlacDecoder,
+	channels: u16,
+	rate: u32,
+	bits: u16,
 }
 
-/// Decodes the Apple Lossless track of an MP4 file. Samples keep their depth: 16 bits, else 24,
-/// or 32.
-pub fn decode_alac(file: Vec<u8>) -> Result<Pcm, String> {
-	let failed = |error: SymphoniaError| format!("ALAC: {error}");
-	let stream = MediaSourceStream::new(Box::new(Cursor::new(file)), Default::default());
-	let mut reader = IsoMp4Reader::try_new(stream, FormatOptions::default()).map_err(failed)?;
-	let (id, params, frames) = reader
-		.tracks()
-		.iter()
-		.find_map(|track| match &track.codec_params {
-			Some(CodecParameters::Audio(params)) if params.codec == CODEC_ID_ALAC => {
-				Some((track.id, params.clone(), track.num_frames))
-			}
-			_ => None,
-		})
-		.ok_or("no Apple Lossless track")?;
-	let mut decoder = AlacDecoder::try_new(&params, &AudioDecoderOptions::default()).map_err(failed)?;
-	// The channels, rate and depth are in the codec setup (the "magic cookie"), which the decoder
-	// has just checked.
-	let cookie = params.extra_data.as_deref().ok_or("ALAC: no codec setup")?;
-	let depth = u32::from(cookie[5]);
-	let channels = u16::from(cookie[9]);
-	let rate = u32::from_be_bytes([cookie[20], cookie[21], cookie[22], cookie[23]]);
-	let bytes: usize = if depth <= 16 {
-		2
-	} else if depth <= 24 {
-		3
-	} else {
-		4
-	};
-	let frames = frames.unwrap_or(0) as usize;
-	let mut data = Vec::with_capacity(frames * usize::from(channels) * bytes);
-	loop {
-		let packet = match reader.next_packet() {
-			Ok(Some(packet)) => packet,
-			Ok(None) => break,
-			Err(SymphoniaError::IoError(error)) if error.kind() == std::io::ErrorKind::UnexpectedEof => break,
-			Err(error) => return Err(failed(error)),
-		};
-		if packet.track_id != id {
-			continue;
+impl AlacStream {
+	/// Creates a decoder from the ALAC magic cookie (24/48 bytes, optionally prefixed by a `frma`
+	/// or `alac` atom header).
+	pub fn new(cookie: &[u8]) -> Result<Self, String> {
+		let failed = |error: SymphoniaError| format!("ALAC: {error}");
+		let mut params = AudioCodecParameters::new();
+		params.for_codec(CODEC_ID_ALAC).with_extra_data(cookie.to_vec().into_boxed_slice());
+		let decoder = AlacDecoder::try_new(&params, &AudioDecoderOptions::default()).map_err(failed)?;
+		// Locate the 24-byte ALACSpecificConfig after any optional `frma`/`alac` atom headers.
+		let mut cfg = cookie;
+		if cfg.len() >= 12 && &cfg[4..8] == b"frma" {
+			cfg = &cfg[12..];
 		}
-		let buffer = match decoder.decode(&packet) {
+		if cfg.len() >= 12 && &cfg[4..8] == b"alac" {
+			cfg = &cfg[12..];
+		}
+		if cfg.len() < 24 {
+			return Err("ALAC: magic cookie too short".into());
+		}
+		let bits = u16::from(cfg[5]);
+		let channels = u16::from(cfg[9]);
+		let rate = u32::from_be_bytes([cfg[20], cfg[21], cfg[22], cfg[23]]);
+		Ok(Self {
+			decoder,
+			channels,
+			rate,
+			bits,
+		})
+	}
+
+	pub fn channels(&self) -> u16 {
+		self.channels
+	}
+
+	pub fn rate(&self) -> u32 {
+		self.rate
+	}
+
+	pub fn bits(&self) -> u16 {
+		self.bits
+	}
+
+	/// Decodes one ALAC access unit into planar `f32` samples (`[ch0..., ch1...]`).
+	pub fn decode(&mut self, packet_bytes: &[u8]) -> Result<Vec<f32>, String> {
+		let packet = Packet::new(0, Timestamp::ZERO, Duration::ZERO, packet_bytes);
+		let buffer = match self.decoder.decode(&packet) {
 			Ok(GenericAudioBufferRef::S32(buffer)) => buffer,
 			Ok(_) => return Err("ALAC: unexpected sample format".into()),
-			// A damaged packet is skipped, as players do.
-			Err(SymphoniaError::DecodeError(_)) => continue,
-			Err(error) => return Err(failed(error)),
+			Err(SymphoniaError::DecodeError(_)) => return Ok(Vec::new()),
+			Err(error) => return Err(format!("ALAC: {error}")),
 		};
+		let frames = buffer.frames();
 		let planes: Vec<&[i32]> = buffer.iter_planes().collect();
-		for frame in 0..buffer.frames() {
-			for plane in &planes {
-				// Samples come scaled to 32 bits: the top bytes are the sample.
-				data.extend_from_slice(&plane[frame].to_le_bytes()[4 - bytes..]);
-			}
+		let mut out = Vec::with_capacity(frames * planes.len());
+		const SCALE: f32 = 1.0 / 2_147_483_648.0;
+		for plane in planes {
+			out.extend(plane[..frames].iter().map(|&sample| sample as f32 * SCALE));
 		}
+		Ok(out)
 	}
-	Ok(Pcm {
-		channels,
-		rate,
-		bits: bytes as u16 * 8,
-		data,
-	})
+
+	pub fn reset(&mut self) {
+		self.decoder.reset();
+	}
 }
 
 #[cfg(test)]

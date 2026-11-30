@@ -20,8 +20,8 @@ export interface CodecSupport {
 	encodedByVixely: boolean;
 }
 
-/** Codecs Vixely decodes itself when the browser doesn't: Dolby Digital, DTS, TrueHD, ProRes. */
-const VIXELY_DECODES = new Set(['ac3', 'eac3', 'dts', 'truehd', 'prores']);
+/** Codecs Vixely decodes itself when the browser doesn't: Dolby Digital, DTS, TrueHD, ALAC, ProRes. */
+const VIXELY_DECODES = new Set(['ac3', 'eac3', 'dts', 'truehd', 'alac', 'prores']);
 /** Sound codecs Vixely encodes itself when the browser doesn't: MP3, AAC, FLAC. */
 const VIXELY_ENCODES = new Set(['mp3', 'aac', 'flac']);
 
@@ -76,9 +76,9 @@ export async function detectCapabilities(): Promise<Capabilities> {
 			webCodecs ? getDecodableVideoCodecs() : Promise.resolve([]),
 			webCodecs ? getEncodableVideoCodecs() : Promise.resolve([]),
 			webCodecs ? getDecodableAudioCodecs() : Promise.resolve([]),
-			// No encoder makes TrueHD, and asking about it throws.
+			// No encoder makes TrueHD or ALAC, and asking about them throws.
 			webCodecs
-				? getEncodableAudioCodecs(AUDIO_CODECS.filter((codec) => codec !== 'truehd'))
+				? getEncodableAudioCodecs(AUDIO_CODECS.filter((codec) => codec !== 'truehd' && codec !== 'alac'))
 				: Promise.resolve([]),
 			simd(),
 			threads(),
