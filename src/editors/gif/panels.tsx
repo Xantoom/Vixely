@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ItemStatus } from '@/editor/BatchList';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
@@ -8,6 +8,7 @@ import { FormatGroups } from '@/editor/FormatGroups';
 import { FilePanel } from '@/editor/Inspector';
 import { TrimRow } from '@/editor/KeptPanel';
 import { Group, ResetButton, Section, SpeedChoices } from '@/editor/panel-parts';
+import { useExportRunner } from '@/editor/use-export-runner';
 import { fitRatio } from '@/editors/image/crop';
 import { orientedSize } from '@/editors/image/document';
 import { decimal, formatBytes, formatFrameRate } from '@/lib/format';
@@ -475,9 +476,6 @@ export function ExportPanel({ engine, isGif }: { engine: GifEngine; isGif: boole
 	);
 }
 
-/** How long the button confirms a save before going back to its normal label. */
-const SAVED_FEEDBACK = 2500;
-
 export function ExportFooter({
 	engine,
 	file,
@@ -496,22 +494,9 @@ export function ExportFooter({
 }) {
 	const doc = useGifDoc();
 	const settings = useGifEditor((state) => state.exportSettings);
-	const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
-	const [progress, setProgress] = useState<number | null>(0);
+	const runner = useExportRunner();
 	const [retry, setRetry] = useState<number | null>(null);
 	const [fit, setFit] = useState<{ width: number; size: number; fits: boolean } | null>(null);
-	const abort = useRef<AbortController | null>(null);
-
-	useEffect(() => {
-		if (status !== 'saved') return;
-		const timer = setTimeout(() => {
-			setStatus('idle');
-		}, SAVED_FEEDBACK);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [status]);
-
 	const [exported, setExported] = useState(0);
 
 	const runBatch = async (items: BatchFile[]) => {
@@ -522,26 +507,22 @@ export function ExportFooter({
 			return;
 		}
 		for (const item of items) onStatus(item.id, null);
-		const controller = new AbortController();
-		abort.current = controller;
-		setProgress(0);
-		setStatus('saving');
+		const signal = runner.begin();
 		onRunning(true);
 		try {
 			const count = await exportGifBatch({
 				items,
 				settings,
 				destination,
-				signal: controller.signal,
+				signal,
 				onStatus,
-				onProgress: setProgress,
+				onProgress: runner.setProgress,
 			});
 			setExported(count);
-			setStatus(controller.signal.aborted ? 'idle' : count > 0 ? 'saved' : 'failed');
+			runner.finish(signal.aborted ? 'idle' : count > 0 ? 'saved' : 'failed');
 		} catch {
-			setStatus('failed');
+			runner.finish('failed');
 		} finally {
-			abort.current = null;
 			onRunning(false);
 		}
 	};
@@ -553,18 +534,15 @@ export function ExportFooter({
 		}
 		const source = engine.source;
 		if (!source) return;
-		const controller = new AbortController();
-		abort.current = controller;
-		setProgress(0);
+		const signal = runner.begin();
 		setRetry(null);
 		setFit(null);
-		setStatus('saving');
 		try {
 			const { blob, fittedWidth, fits } = await exportWithinLimit(
-				{ file, isGif, source, doc, settings, signal: controller.signal, onProgress: setProgress },
+				{ file, isGif, source, doc, settings, signal, onProgress: runner.setProgress },
 				(width) => {
 					setRetry(width);
-					setProgress(0);
+					runner.setProgress(0);
 				},
 			);
 			if (fittedWidth !== null) setFit({ width: fittedWidth, size: blob.size, fits });
@@ -577,13 +555,13 @@ export function ExportFooter({
 								: settings.format
 						].extension;
 			const saved = await saveFile(blob, outputName(file.name, extension));
-			setStatus(saved ? 'saved' : 'idle');
+			runner.finish(saved ? 'saved' : 'idle');
 		} catch (error) {
-			setStatus(error instanceof DOMException && error.name === 'AbortError' ? 'idle' : 'failed');
-		} finally {
-			abort.current = null;
+			runner.finish(error instanceof DOMException && error.name === 'AbortError' ? 'idle' : 'failed');
 		}
 	};
+
+	const { status, progress } = runner;
 
 	const label = () => {
 		if (status === 'saving' && batch) return m.exporting_percent({ percent: Math.floor((progress ?? 1) * 100) });
@@ -634,7 +612,7 @@ export function ExportFooter({
 					{label()}
 				</Button>
 				{status === 'saving' && (
-					<Button className="h-11" onClick={() => abort.current?.abort()}>
+					<Button className="h-11" onClick={runner.cancel}>
 						{m.stop()}
 					</Button>
 				)}

@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
+import { useExportRunner } from '@/editor/use-export-runner';
 import { formatBytes, formatPercent } from '@/lib/format';
 import type { ItemStatus } from '@/media/batch';
 import type { PhotoMetadata } from '@/media/probe';
@@ -13,9 +14,6 @@ import { type ImageDoc, orientedSize } from './document';
 import { exportImage, exportName } from './export';
 import type { ExportSettings, ImageFormat } from './store';
 import { cropRatio, useImageDoc, useImageEditor } from './store';
-
-/** How long the button confirms a save before going back to its normal label. */
-const SAVED_FEEDBACK = 2500;
 
 interface ExportFooterProps {
 	source: ImageBitmap;
@@ -106,44 +104,30 @@ export function ExportFooter({ source, file, photo, batch, onStatus, onRunning }
 	const doc = useImageDoc();
 	const settings = useImageEditor((state) => state.exportSettings);
 	const aspect = useImageEditor((state) => state.cropAspect);
-	const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+	const runner = useExportRunner(onRunning);
 	const [progress, setProgress] = useState({ done: 0, total: 0, exported: 0 });
 	/** Weights of the files before and after the last export, to show what was saved. */
 	const [weights, setWeights] = useState<{ before: number; after: number } | null>(null);
-	const abort = useRef<AbortController | null>(null);
 	const estimate = useEstimate(source, doc, settings, photo, batch === null);
 
-	useEffect(() => {
-		if (status !== 'saved') return;
-		const timer = setTimeout(() => {
-			setStatus('idle');
-		}, SAVED_FEEDBACK);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [status]);
-
 	const saveOne = async () => {
-		setStatus('saving');
+		runner.setStatus('saving');
 		setWeights(null);
 		try {
 			// Encoded already for the estimate, with nothing changed since: saved as it is.
 			const blob = estimate?.blob ?? (await exportImage(source, doc, settings, photo));
 			setWeights({ before: file.size, after: blob.size });
-			setStatus((await saveFile(blob, exportName(file.name, settings.format))) ? 'saved' : 'idle');
+			runner.setStatus((await saveFile(blob, exportName(file.name, settings.format))) ? 'saved' : 'idle');
 		} catch {
-			setStatus('failed');
+			runner.setStatus('failed');
 		}
 	};
 
 	const saveAll = async (items: BatchFile[]) => {
 		for (const item of items) onStatus(item.id, null);
-		const controller = new AbortController();
-		abort.current = controller;
-		setStatus('saving');
+		const signal = runner.begin();
 		setProgress({ done: 0, total: items.length, exported: 0 });
 		setWeights({ before: 0, after: 0 });
-		onRunning(true);
 		try {
 			const exported = await exportBatch({
 				items,
@@ -151,7 +135,7 @@ export function ExportFooter({ source, file, photo, batch, onStatus, onRunning }
 				editedSize: { width: source.width, height: source.height },
 				ratio: cropRatio(aspect, orientedSize(source, doc.rotation)),
 				settings,
-				signal: controller.signal,
+				signal,
 				onStatus: (id, itemStatus, itemWeights) => {
 					onStatus(id, itemStatus);
 					if (itemWeights)
@@ -163,15 +147,14 @@ export function ExportFooter({ source, file, photo, batch, onStatus, onRunning }
 				},
 			});
 			setProgress((p) => ({ ...p, exported }));
-			setStatus(exported > 0 ? 'saved' : 'failed');
+			runner.finish(exported > 0 ? 'saved' : 'failed');
 		} catch {
 			// The user closed the folder picker: nothing was written.
-			setStatus('idle');
-		} finally {
-			onRunning(false);
-			abort.current = null;
+			runner.finish('idle');
 		}
 	};
+
+	const { status } = runner;
 
 	const label = () => {
 		if (status === 'saving') {
@@ -222,7 +205,7 @@ export function ExportFooter({ source, file, photo, batch, onStatus, onRunning }
 					{label()}
 				</Button>
 				{batch && status === 'saving' && (
-					<Button className="h-11" onClick={() => abort.current?.abort()}>
+					<Button className="h-11" onClick={runner.cancel}>
 						{m.stop()}
 					</Button>
 				)}

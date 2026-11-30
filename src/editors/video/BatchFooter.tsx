@@ -1,7 +1,8 @@
 import { Check } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ItemStatus } from '@/editor/BatchList';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
+import { useExportRunner } from '@/editor/use-export-runner';
 import { type FolderTargets, openFolderTargets } from '@/media/save-target';
 import type { BatchFile } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
@@ -20,20 +21,8 @@ export function VideoBatchFooter({
 	onRunning: (running: boolean) => void;
 }) {
 	const settings = useVideoEditor((state) => state.exportSettings);
-	const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
-	const [progress, setProgress] = useState(0);
+	const runner = useExportRunner(onRunning);
 	const [exported, setExported] = useState(0);
-	const abort = useRef<AbortController | null>(null);
-
-	useEffect(() => {
-		if (status !== 'saved') return;
-		const timer = setTimeout(() => {
-			setStatus('idle');
-		}, 4000);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [status]);
 
 	const run = async () => {
 		if (!settings) return;
@@ -44,33 +33,29 @@ export function VideoBatchFooter({
 			return;
 		}
 		for (const item of batch) onStatus(item.id, null);
-		const controller = new AbortController();
-		abort.current = controller;
-		setProgress(0);
-		setStatus('saving');
-		onRunning(true);
+		const signal = runner.begin();
 		try {
 			const count = await exportVideoBatch({
 				items: batch,
 				settings,
 				folder,
-				signal: controller.signal,
+				signal,
 				onStatus,
-				onProgress: setProgress,
+				onProgress: runner.setProgress,
 			});
 			setExported(count);
-			setStatus(controller.signal.aborted ? 'idle' : count > 0 ? 'saved' : 'failed');
+			runner.finish(signal.aborted ? 'idle' : count > 0 ? 'saved' : 'failed');
 		} catch {
-			setStatus('failed');
-		} finally {
-			abort.current = null;
-			onRunning(false);
+			runner.finish('failed');
 		}
 	};
 
+	const saving = runner.status === 'saving';
+	const progress = runner.progress ?? 0;
+
 	return (
 		<>
-			{status === 'saving' && (
+			{saving && (
 				<div className="bg-sunken-2 h-1 overflow-hidden rounded-full" aria-hidden="true">
 					<div
 						className="bg-ed h-full origin-left transition-transform duration-200 motion-reduce:transition-none"
@@ -83,12 +68,12 @@ export function VideoBatchFooter({
 					variant="primary"
 					className="h-11 flex-1"
 					disabled={!settings}
-					busy={status === 'saving'}
+					busy={saving}
 					onClick={() => void run()}
 				>
-					{status === 'saving' ? (
+					{saving ? (
 						m.exporting_percent({ percent: Math.floor(progress * 100) })
-					) : status === 'saved' ? (
+					) : runner.status === 'saved' ? (
 						<>
 							<Check size={17} strokeWidth={2.4} aria-hidden="true" />
 							{m.batch_saved_audio({ count: exported })}
@@ -97,14 +82,14 @@ export function VideoBatchFooter({
 						m.export_batch_audio_button({ count: batch.length })
 					)}
 				</Button>
-				{status === 'saving' && (
-					<Button className="h-11" onClick={() => abort.current?.abort()}>
+				{saving && (
+					<Button className="h-11" onClick={runner.cancel}>
 						{m.stop()}
 					</Button>
 				)}
 			</div>
-			<ExportAnnounce status={status} />
-			{status === 'failed' && (
+			<ExportAnnounce status={runner.status} />
+			{runner.status === 'failed' && (
 				<p role="alert" className="text-small text-danger">
 					{m.mux_failed()}
 				</p>

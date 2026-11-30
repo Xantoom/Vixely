@@ -1,7 +1,8 @@
 import { Check } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { isShortened } from '@/document/kept';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
+import { useExportRunner } from '@/editor/use-export-runner';
 import { formatBytes } from '@/lib/format';
 import { outputName } from '@/media/save';
 import { openSaveTarget } from '@/media/save-target';
@@ -50,24 +51,11 @@ export function MuxFooter({
 			convert.doc.meta !== null ||
 			pictureChange(convert.doc.picture) !== 'none' ||
 			(listed ? soundChanged(listed.tracks) : false));
-	const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
-	const [failure, setFailure] = useState<string | null>(null);
+	const runner = useExportRunner();
 	// The graphics card failed to encode: software is offered instead.
 	const [gpuFailed, setGpuFailed] = useState(false);
-	const [progress, setProgress] = useState(0);
-	const abort = useRef<AbortController | null>(null);
 	const container = target ?? muxContainer(opened.format);
 	const kind = CONTAINERS[container];
-
-	useEffect(() => {
-		if (status !== 'saved') return;
-		const timer = setTimeout(() => {
-			setStatus('idle');
-		}, 2400);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [status]);
 
 	/** Writes the video; `settings` stand in for the chosen ones, as when retried in software. */
 	const run = async (settings = convert?.settings) => {
@@ -78,10 +66,7 @@ export function MuxFooter({
 			description: kind.label,
 		});
 		if (!save) return;
-		const controller = new AbortController();
-		abort.current = controller;
-		setProgress(0);
-		setStatus('saving');
+		const signal = runner.begin();
 		setGpuFailed(false);
 		try {
 			// Subtitle tracks still being read are written whole.
@@ -97,14 +82,14 @@ export function MuxFooter({
 				await exportConverted(
 					{ ...job, ...convert, settings, originals: listed.originals },
 					save,
-					setProgress,
-					controller.signal,
+					runner.setProgress,
+					signal,
 				);
 			} else {
-				await exportVideo(job, listed.originals, save, setProgress, controller.signal);
+				await exportVideo(job, listed.originals, save, runner.setProgress, signal);
 			}
 			await save.commit();
-			setStatus('saved');
+			runner.finish('saved');
 		} catch (error) {
 			await save.discard().catch(() => undefined);
 			const onGpu = settings?.mode === 'encode' && settings.encoder === 'gpu';
@@ -113,20 +98,20 @@ export function MuxFooter({
 					!(error instanceof EncoderMissing && error.kind === 'audio') &&
 					!(error instanceof SizeLimitError),
 			);
-			setFailure(
+			const failure =
 				error instanceof EncoderMissing
 					? error.kind === 'video'
 						? m.convert_no_video_encoder()
 						: m.convert_no_audio_encoder()
 					: error instanceof SizeLimitError
 						? m.convert_over_limit({ limit: formatBytes(error.limit) })
-						: null,
-			);
-			setStatus(error instanceof DOMException && error.name === 'AbortError' ? 'idle' : 'failed');
-		} finally {
-			abort.current = null;
+						: null;
+			runner.finish(error instanceof DOMException && error.name === 'AbortError' ? 'idle' : 'failed', failure);
 		}
 	};
+
+	const { status } = runner;
+	const progress = runner.progress ?? 0;
 
 	/** The same export, on the processor: the codec too when software can't write the chosen one. */
 	const retryInSoftware = () => {
@@ -170,7 +155,7 @@ export function MuxFooter({
 					)}
 				</Button>
 				{status === 'saving' && (
-					<Button className="h-11" onClick={() => abort.current?.abort()}>
+					<Button className="h-11" onClick={runner.cancel}>
 						{m.stop()}
 					</Button>
 				)}
@@ -184,7 +169,7 @@ export function MuxFooter({
 					</div>
 				) : (
 					<p role="alert" className="text-small text-danger">
-						{failure ?? m.mux_failed()}
+						{runner.error ?? m.mux_failed()}
 					</p>
 				))}
 		</>

@@ -5,8 +5,8 @@ import { clampView, type Range } from '@/document/timemap';
 import type { OverlayEditing } from '@/editor/overlays/editing';
 import type { Gpu } from '@/media/gpu';
 import { usePlayback } from '@/media/playback';
-import type { ImageDoc } from '../image/document';
-import { overlayEditing, type PictureEditing } from '../image/editing';
+import type { Size } from '../image/document';
+import { overlayEditing, type PictureEditing, useNestedPictureEditing } from '../image/editing';
 import type { AspectId } from '../image/store';
 import { createVideoDoc, type VideoDoc } from './document';
 import {
@@ -154,36 +154,9 @@ export function useVideoUndoState(): { canUndo: boolean; canRedo: boolean } {
 	return { canUndo: canUndo(history), canRedo: canRedo(history) };
 }
 
-/** Changes the pictures only, through the video's history. */
-const onPicture =
-	(change: (picture: ImageDoc) => ImageDoc) =>
-	(doc: VideoDoc): VideoDoc => ({ ...doc, picture: change(doc.picture) });
-
 /** The video's pictures, for the crop and adjustment panels shared with the image editor. */
-export function useVideoPictureEditing(
-	size: { width: number; height: number },
-	still: ImageBitmap | null,
-): PictureEditing {
-	const doc = useVideoEditor((state) => state.history.present.picture);
-	const apply = useVideoEditor((state) => state.apply);
-	const preview = useVideoEditor((state) => state.preview);
-	const settle = useVideoEditor((state) => state.settle);
-	const aspect = useVideoEditor((state) => state.cropAspect);
-	const setAspect = useVideoEditor((state) => state.setCropAspect);
-	return {
-		doc,
-		size,
-		apply: (change) => {
-			apply(onPicture(change));
-		},
-		preview: (change) => {
-			preview(onPicture(change));
-		},
-		settle,
-		aspect,
-		setAspect,
-		still,
-	};
+export function useVideoPictureEditing(size: Size, still: ImageBitmap | null): PictureEditing {
+	return useNestedPictureEditing<VideoDoc, VideoEditorState>(useVideoEditor, size, still);
 }
 
 /** Text and stickers over the video: each shows all along or for a part of it. */

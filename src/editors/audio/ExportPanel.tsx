@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
 import { Group } from '@/editor/panel-parts';
+import { useExportRunner } from '@/editor/use-export-runner';
 import { codecName, formatBytes, formatSampleRate, groupDigits } from '@/lib/format';
 import { outputName } from '@/media/save';
 import { openBatchDestination, openSaveTarget } from '@/media/save-target';
@@ -361,9 +362,6 @@ function MetadataFields({ tags, cover }: { tags: AudioTags; cover: ImageBitmap |
 	);
 }
 
-/** How long the button confirms a save before going back to its normal label. */
-const SAVED_FEEDBACK = 2500;
-
 /**
  * `doc` is the document as it sounds. `ready` is false while normalization waits for the
  * loudness measurement: exporting then would use the wrong gain. With a batch, every file is
@@ -387,35 +385,8 @@ export function ExportFooter({
 	onRunning: (running: boolean) => void;
 }) {
 	const settings = useAudioEditor((state) => state.exportSettings);
-	const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
-	const [progress, setProgress] = useState(0);
+	const runner = useExportRunner(onRunning);
 	const [exported, setExported] = useState(0);
-	const abort = useRef<AbortController | null>(null);
-
-	useEffect(() => {
-		if (status !== 'saved') return;
-		const timer = setTimeout(() => {
-			setStatus('idle');
-		}, SAVED_FEEDBACK);
-		return () => {
-			clearTimeout(timer);
-		};
-	}, [status]);
-
-	const start = () => {
-		const controller = new AbortController();
-		abort.current = controller;
-		setProgress(0);
-		setStatus('saving');
-		onRunning(true);
-		return controller.signal;
-	};
-
-	const end = (next: typeof status) => {
-		setStatus(next);
-		abort.current = null;
-		onRunning(false);
-	};
 
 	const exportOne = async () => {
 		const type = outputType(settings, source, doc);
@@ -426,7 +397,7 @@ export function ExportFooter({
 			description: type.label,
 		});
 		if (!save) return;
-		const signal = start();
+		const signal = runner.begin();
 		try {
 			await exportAudio({
 				file,
@@ -436,11 +407,11 @@ export function ExportFooter({
 				source,
 				save,
 				signal,
-				onProgress: setProgress,
+				onProgress: runner.setProgress,
 			});
-			end('saved');
+			runner.finish('saved');
 		} catch (error) {
-			end(error instanceof DOMException && error.name === 'AbortError' ? 'idle' : 'failed');
+			runner.finish(error instanceof DOMException && error.name === 'AbortError' ? 'idle' : 'failed');
 		}
 	};
 
@@ -448,7 +419,7 @@ export function ExportFooter({
 		const destination = await openBatchDestination('music');
 		if (!destination) return;
 		for (const item of items) onStatus(item.id, null);
-		const signal = start();
+		const signal = runner.begin();
 		try {
 			const count = await exportAudioBatch({
 				items,
@@ -457,14 +428,17 @@ export function ExportFooter({
 				destination,
 				signal,
 				onStatus,
-				onProgress: setProgress,
+				onProgress: runner.setProgress,
 			});
 			setExported(count);
-			end(signal.aborted ? 'idle' : count > 0 ? 'saved' : 'failed');
+			runner.finish(signal.aborted ? 'idle' : count > 0 ? 'saved' : 'failed');
 		} catch {
-			end('failed');
+			runner.finish('failed');
 		}
 	};
+
+	const { status } = runner;
+	const progress = runner.progress ?? 0;
 
 	const label = () => {
 		if (status === 'saving') return m.exporting_percent({ percent: Math.floor(progress * 100) });
@@ -502,7 +476,7 @@ export function ExportFooter({
 					{label()}
 				</Button>
 				{status === 'saving' && (
-					<Button className="h-11" onClick={() => abort.current?.abort()}>
+					<Button className="h-11" onClick={runner.cancel}>
 						{m.stop()}
 					</Button>
 				)}

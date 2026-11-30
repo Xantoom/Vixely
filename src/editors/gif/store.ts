@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { peekTaskIntent } from '@/app/tasks';
 import { canRedo, canUndo, createHistory, type HistorySlice, historySlice } from '@/document/history';
-import type { ImageDoc, Size } from '@/editors/image/document';
-import type { PictureEditing } from '@/editors/image/editing';
+import type { Size } from '@/editors/image/document';
+import { type PictureEditing, useNestedPictureEditing } from '@/editors/image/editing';
 import type { AspectId } from '@/editors/image/store';
 import { createGifDoc, type GifDoc } from './document';
 
@@ -138,31 +138,7 @@ export function useGifUndoState(): { canUndo: boolean; canRedo: boolean } {
 	return { canUndo: canUndo(history), canRedo: canRedo(history) };
 }
 
-/** Changes the pictures only, through the animation's history. */
-const onPicture =
-	(change: (picture: ImageDoc) => ImageDoc) =>
-	(doc: GifDoc): GifDoc => ({ ...doc, picture: change(doc.picture) });
-
 /** Every frame's picture, for the crop, adjustment, text and sticker panels shared with images. */
 export function useGifPictureEditing(size: Size, still: ImageBitmap | null): PictureEditing {
-	const picture = useGifEditor((state) => state.history.present.picture);
-	const apply = useGifEditor((state) => state.apply);
-	const preview = useGifEditor((state) => state.preview);
-	const settle = useGifEditor((state) => state.settle);
-	const aspect = useGifEditor((state) => state.cropAspect);
-	const setAspect = useGifEditor((state) => state.setCropAspect);
-	return {
-		doc: picture,
-		size,
-		apply: (change) => {
-			apply(onPicture(change));
-		},
-		preview: (change) => {
-			preview(onPicture(change));
-		},
-		settle,
-		aspect,
-		setAspect,
-		still,
-	};
+	return useNestedPictureEditing<GifDoc, GifEditorState>(useGifEditor, size, still);
 }
