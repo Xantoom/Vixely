@@ -32,28 +32,25 @@ const files = walk(DIST)
 	)
 	.toSorted();
 
-// Cached once used, not ahead: the fonts of subtitles and the WOFF copies attached to exports, the
-// pictures of the home page, what only rare files need (DTS, AC-3, ProRes, TrueHD, HEIF) and the
-// builds of the image and subtitle engines for browsers without threads or SIMD.
+// Cached once used, not ahead: subtitle fonts, WOFF copies attached to exports, home screenshots,
+// stickers (184 SVGs), non-root prerendered HTML shells (offline navigation falls back to /index.html),
+// heavy per-editor WASM modules and codec encoders/decoders.
 const SUBTITLE_FONTS =
 	/\/(arimo|tinos|cousine|gelasio|comic-neue|carlito|geist|geist-mono|oswald|playfair-display|caveat)-latin(-ext)?-(400|700)-(normal|italic)-[^/]+\.woff2$/;
 const NON_LATIN_UI_FONT = /\/(inter|jetbrains-mono)-(cyrillic|greek|vietnamese)[^/]*\.woff2$/;
-const importsMemory = (path: string) =>
-	WebAssembly.Module.imports(new WebAssembly.Module(readFileSync(join(DIST, path)))).some(
-		({ kind }) => kind === 'memory',
-	);
 const lazy = files.filter(
 	(path) =>
+		(path.endsWith('.html') && path !== '/index.html') ||
 		SUBTITLE_FONTS.test(path) ||
 		NON_LATIN_UI_FONT.test(path) ||
 		path.endsWith('.woff') ||
 		path.startsWith('/shots/') ||
-		/\/mediabunny-(dts|ac3|prores)-|\/libheif-bundle-|\/vixely_truehd_bg-|\/jassub-worker-[^m/][^/]*\.wasm$/.test(
-			path,
-		) ||
-		(/\/vixely_(image|gif)_bg-[^/]+\.wasm$/.test(path) && !importsMemory(path)),
+		path.startsWith('/stickers/') ||
+		path.startsWith('/icons/') ||
+		path.endsWith('.wasm') ||
+		/\/mediabunny-(dts|ac3|prores|aac-encoder|mp3-encoder|flac-encoder)-|\/libheif-bundle-/.test(path),
 );
-// The pages, what the first page loads, and the app's icons.
+// The app shell: /index.html, what the first page loads, and the web manifest.
 const index = readFileSync(join(DIST, 'index.html'), 'utf8');
 const linked = new Set([...index.matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((match) => match[1]));
 // And the interface's own Latin fonts, which its style sheet names (other scripts cache on use).
@@ -63,10 +60,7 @@ for (const sheet of [...linked].filter((path) => path?.endsWith('.css'))) {
 		if (match[1] && !NON_LATIN_UI_FONT.test(match[1])) linked.add(match[1]);
 	}
 }
-const shell = files.filter(
-	(path) =>
-		path.endsWith('.html') || linked.has(path) || path.startsWith('/icons/') || path === '/manifest.webmanifest',
-);
+const shell = files.filter((path) => path === '/index.html' || linked.has(path) || path === '/manifest.webmanifest');
 const rest = files.filter((path) => !shell.includes(path) && !lazy.includes(path));
 
 const built = await Bun.build({

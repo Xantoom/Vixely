@@ -206,7 +206,7 @@ function head(page: Page, locale: Locale): string {
 		.join('\n\t\t');
 }
 
-// The interface uses the system's own font: nothing to preload. Geist is only a text layer's.
+// Preload the primary Latin UI font so the browser fetches it in parallel with CSS.
 const template = readFileSync(join(DIST, 'index.html'), 'utf8');
 const placeholder = /<title>[^<]*<\/title>\s*/;
 if (!placeholder.test(template)) throw new Error('No <title> in dist/index.html');
@@ -216,8 +216,15 @@ interface Chunk {
 	file: string;
 	imports?: string[];
 	css?: string[];
+	assets?: string[];
 }
 const manifest = JSON.parse(readFileSync(join(DIST, '.vite/manifest.json'), 'utf8')) as Record<string, Chunk>;
+const primaryFont = (manifest['index.html']?.assets ?? []).find((asset) =>
+	/inter-latin-wght-normal-[^/]+\.woff2$/.test(asset),
+);
+const fontPreload = primaryFont
+	? `<link rel="preload" as="font" href="/${primaryFont}" type="font/woff2" crossorigin />`
+	: '';
 const first = new Set<string>();
 const gather = (key: string, into: Set<string>) => {
 	const chunk = manifest[key];
@@ -238,7 +245,9 @@ function preloadsOf(page: Page): string {
 		gather(source, keys);
 	}
 	const files = [...keys].filter((key) => !first.has(key)).map((key) => manifest[key]?.file ?? '');
-	return files.map((file) => `<link rel="modulepreload" href="/${file}" />`).join('\n\t\t');
+	return [fontPreload, ...files.map((file) => `<link rel="modulepreload" href="/${file}" />`)]
+		.filter(Boolean)
+		.join('\n\t\t');
 }
 
 /** The file a page is served from: /tools/compress-video is tools/compress-video.html (wrangler.jsonc). */

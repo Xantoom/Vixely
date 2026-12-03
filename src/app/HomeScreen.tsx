@@ -138,6 +138,7 @@ function EditorTabs() {
 								name={current.name}
 								alt={current.alt}
 								sizes="(min-width: 1024px) 700px, 94vw"
+								eager
 							/>
 						)}
 					</div>

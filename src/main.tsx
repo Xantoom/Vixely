@@ -7,7 +7,7 @@ import { ErrorScreen } from './app/ErrorScreen';
 import { barePath, localePath, setAddressReplacer, startLocale } from './app/locale';
 import { autoUpdateWhenIdle, startPwa, warmApp } from './app/pwa';
 import { isMediaKind } from './editors/registry';
-import { clearLeftovers } from './media/save-target';
+import { clearLeftovers } from './media/leftovers';
 import { hasOpenFile, useSession } from './media/session';
 import { routeTree } from './routeTree.gen';
 import '@fontsource-variable/inter';
@@ -54,7 +54,8 @@ declare module '@tanstack/react-router' {
 }
 
 startPwa();
-void clearLeftovers();
+if ('requestIdleCallback' in window) requestIdleCallback(() => void clearLeftovers(), { timeout: 5000 });
+else setTimeout(() => void clearLeftovers(), 1000);
 // Work used to be kept across closed tabs, with copies of the files: what is left of it goes.
 try {
 	indexedDB.deleteDatabase('vixely-session');

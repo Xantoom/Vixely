@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Range } from '@/document/timemap';
-import { type AudioTrackInfo, describeAudioFile } from './audio-tracks';
+import type { AudioTrackInfo } from './audio-tracks';
 import type { MediaDetails, MediaPlayer } from './media-player';
 import type { HeardSound } from './sound';
 
@@ -120,7 +120,7 @@ const described = new WeakMap<File, Promise<AudioTrackInfo | null>>();
 async function describeAdded(track: AddedAudio): Promise<AudioTrackInfo | null> {
 	let info = described.get(track.file);
 	if (!info) {
-		info = describeAudioFile(track.file, track.id);
+		info = import('./audio-tracks').then(async ({ describeAudioFile }) => describeAudioFile(track.file, track.id));
 		described.set(track.file, info);
 	}
 	return info.then(

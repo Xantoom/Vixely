@@ -86,10 +86,8 @@ self.addEventListener('message', (event) => {
 
 async function warm(): Promise<void> {
 	const cache = await caches.open(CACHE);
-	const missing: string[] = [];
-	for (const path of REST) {
-		if (!(await cache.match(path))) missing.push(path);
-	}
+	const cached = new Set((await cache.keys()).map((request) => new URL(request.url).pathname));
+	const missing = REST.filter((path) => !cached.has(path));
 	const next = async (): Promise<void> => {
 		const path = missing.shift();
 		if (!path) return;

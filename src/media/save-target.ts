@@ -1,4 +1,5 @@
 import { BufferTarget, StreamTarget, type StreamTargetChunk, type Target } from 'mediabunny';
+import { removeLeftovers, TEMPORARY_PREFIX } from './leftovers';
 import { download, isPickerCancel } from './save';
 
 /** Where an export is written while it is encoded, and how it becomes a file for the user. */
@@ -23,7 +24,6 @@ export interface SaveType {
 
 /** Writes reach the disk in blocks of this size, not one small write per packet. */
 const CHUNK_SIZE = 4 * 1024 * 1024;
-const TEMPORARY_PREFIX = 'vixely-export-';
 
 /**
  * Forwards writes to a file stream but never closes it: Mediabunny closes its stream when an
@@ -49,22 +49,6 @@ async function writing<T>(work: Promise<T>): Promise<T> {
 	} catch (error) {
 		if (error instanceof DOMException && error.name === 'QuotaExceededError') storageFull = true;
 		throw error;
-	}
-}
-
-/** Removes files left in private storage by earlier exports. One still being written refuses. */
-async function removeLeftovers(root: FileSystemDirectoryHandle) {
-	for await (const name of root.keys()) {
-		if (name.startsWith(TEMPORARY_PREFIX)) await root.removeEntry(name).catch(() => undefined);
-	}
-}
-
-/** What a closed tab left in private storage goes at the next visit. */
-export async function clearLeftovers() {
-	try {
-		await removeLeftovers(await navigator.storage.getDirectory());
-	} catch {
-		// No private storage: nothing was left in it.
 	}
 }
 
