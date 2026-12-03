@@ -105,12 +105,16 @@ export function CropOverlay({ crop, scale, bounds, ratio, onChange, onEnd }: Cro
 	};
 
 	const frame = { left: crop.x * scale, top: crop.y * scale, width: crop.width * scale, height: crop.height * scale };
+	const right = frame.left + frame.width;
+	const bottom = frame.top + frame.height;
+	const scrimClip = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${frame.left}px ${frame.top}px, ${right}px ${frame.top}px, ${right}px ${bottom}px, ${frame.left}px ${bottom}px, ${frame.left}px ${frame.top}px)`;
 	return (
 		<>
-			{/* The dimmed outside is clipped to the image; the frame and its handles are not. */}
-			<div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[3px]">
-				<div className="absolute shadow-[0_0_0_9999px_rgb(0_0_0/0.5)]" style={frame} />
-			</div>
+			{/* The dimmed outside is clipped to the image with clip-path instead of a huge box-shadow. */}
+			<div
+				className="pointer-events-none absolute inset-0 rounded-[3px] bg-black/50"
+				style={{ clipPath: scrimClip }}
+			/>
 			<div className="absolute touch-none outline-[1.5px] outline-white" style={frame}>
 				<div
 					className="absolute inset-0 cursor-move bg-[linear-gradient(to_right,transparent_33.2%,rgb(255_255_255/0.35)_33.2%,rgb(255_255_255/0.35)_33.5%,transparent_33.5%,transparent_66.5%,rgb(255_255_255/0.35)_66.5%,rgb(255_255_255/0.35)_66.8%,transparent_66.8%),linear-gradient(to_bottom,transparent_33.2%,rgb(255_255_255/0.35)_33.2%,rgb(255_255_255/0.35)_33.5%,transparent_33.5%,transparent_66.5%,rgb(255_255_255/0.35)_66.5%,rgb(255_255_255/0.35)_66.8%,transparent_66.8%)]"

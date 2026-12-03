@@ -47,7 +47,6 @@ function GifPicture({
 	const composer = useRef<FrameComposer | null>(null);
 	const { source, frames, length } = engine;
 	const size = { width: source?.width ?? 1, height: source?.height ?? 1 };
-	const shown = cropping ? croppingDoc(doc, size) : doc;
 	// Only a new frame draws again, not every moment of playback.
 	const frame = useGifEditor((state) => frameAt(frames, state.playhead));
 	const bounds = orientedSize(size, doc.picture.rotation);
@@ -65,14 +64,45 @@ function GifPicture({
 		};
 	}, []);
 
+	const drawn = useRef<{
+		source: typeof source;
+		frame: typeof frame;
+		doc: GifDoc;
+		cropping: boolean;
+		pixelWidth: number;
+		pixelHeight: number;
+		comparing: boolean;
+		hasOverlays: boolean;
+		length: number;
+	} | null>(null);
+	const hasOverlays = Boolean(overlays);
+
 	useEffect(() => {
 		const canvas = canvasRef.current;
 		const context = canvas?.getContext('2d');
 		if (!canvas || !context || !source || !frame || !composer.current) return;
 		const pixelWidth = backingSize(layout.width * scale, layout.width);
 		const pixelHeight = backingSize(layout.height * scale, layout.height);
+		const prev = drawn.current;
+		if (
+			prev &&
+			prev.source === source &&
+			prev.frame === frame &&
+			prev.doc === doc &&
+			prev.cropping === cropping &&
+			prev.pixelWidth === pixelWidth &&
+			prev.pixelHeight === pixelHeight &&
+			prev.comparing === comparing &&
+			prev.hasOverlays === hasOverlays &&
+			prev.length === length
+		) {
+			return;
+		}
+		drawn.current = { source, frame, doc, cropping, pixelWidth, pixelHeight, comparing, hasOverlays, length };
 		if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
 		if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+		const drawSize = { width: source.width, height: source.height };
+		const drawDoc = cropping ? croppingDoc(doc, drawSize) : doc;
 		const draw = (picture: CanvasImageSource) => {
 			// A picture freed while switching files is skipped; the next one draws.
 			if (picture instanceof ImageBitmap && picture.width === 0) return;
@@ -84,19 +114,19 @@ function GifPicture({
 				)
 			)
 				return;
-			const options = { time: frame.start, source: frame.source, length, overlays: !overlays };
+			const options = { time: frame.start, source: frame.source, length, overlays: !hasOverlays };
 			const original = originalRef.current;
 			if (comparing && original) {
 				if (original.width !== canvas.width) original.width = canvas.width;
 				if (original.height !== canvas.height) original.height = canvas.height;
 				const originalContext = original.getContext('2d');
 				if (originalContext)
-					composer.current?.draw(originalContext, picture, size, shown, layout, {
+					composer.current?.draw(originalContext, picture, drawSize, drawDoc, layout, {
 						...options,
 						original: true,
 					});
 			}
-			composer.current?.draw(context, picture, size, shown, layout, options);
+			composer.current?.draw(context, picture, drawSize, drawDoc, layout, options);
 		};
 		const ready = source.peek(frame.source);
 		if (ready) {
@@ -111,7 +141,7 @@ function GifPicture({
 		return () => {
 			current = false;
 		};
-	});
+	}, [source, frame, doc, cropping, layout, scale, comparing, hasOverlays, length]);
 
 	return (
 		<>

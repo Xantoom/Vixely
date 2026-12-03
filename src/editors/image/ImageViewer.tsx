@@ -72,7 +72,26 @@ function Picture({
 		if (!canvas || !renderer) return;
 		const width = backingSize(region.width * scale, region.width);
 		const height = backingSize(region.height * scale, region.height);
-		const inputs = [renderer, doc, cropping, comparing, sampling, region.x, region.y, width, height];
+		// While cropping without zone overlays, moving the crop rectangle does not change the whole picture rendered.
+		const hasZones = doc.overlays.some((overlay) => overlay.kind === 'zone');
+		const inputs =
+			cropping && !hasZones
+				? [
+						renderer,
+						doc.rotation,
+						doc.flipX,
+						doc.flipY,
+						doc.angle,
+						doc.adjust,
+						cropping,
+						comparing,
+						sampling,
+						region.x,
+						region.y,
+						width,
+						height,
+					]
+				: [renderer, doc, cropping, comparing, sampling, region.x, region.y, width, height];
 		if (inputs.length === drawn.current.length && inputs.every((input, index) => input === drawn.current[index]))
 			return;
 		drawn.current = inputs;

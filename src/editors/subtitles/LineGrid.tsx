@@ -24,11 +24,22 @@ export function gridHeight(lines: number, pictures: boolean): number {
 /** Rows drawn above and below the visible ones, so fast scrolling doesn't show gaps. */
 const OVERSCAN = 8;
 
-/** Index of the line on screen at the playhead, so the grid marks it without redrawing on every frame. */
+/** Index of the line on screen at the playhead, with O(1) fast-path for sequential playback. */
 function useLineAtPlayhead(starts: readonly { start: number; end: number }[]): number {
+	const lastRef = useRef(-1);
 	return usePlayback((state) => {
 		const time = state.time * 1000;
-		return starts.findIndex((cue) => cue.start <= time && time < cue.end);
+		const prev = lastRef.current;
+		const current = prev >= 0 ? starts[prev] : undefined;
+		if (current && current.start <= time && time < current.end) return prev;
+		const next = prev >= 0 ? starts[prev + 1] : undefined;
+		if (next && next.start <= time && time < next.end) {
+			lastRef.current = prev + 1;
+			return prev + 1;
+		}
+		const found = starts.findIndex((cue) => cue.start <= time && time < cue.end);
+		lastRef.current = found;
+		return found;
 	});
 }
 
@@ -50,7 +61,7 @@ export function LineGrid() {
 	const current = useLineAtPlayhead(lines);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const { width, height } = useBoxSize(scrollRef);
-	const [scrollTop, setScrollTop] = useState(0);
+	const [firstRow, setFirstRow] = useState(0);
 	const anchorRef = useRef<number | null>(null);
 	// Narrow lists drop secondary columns so the text always keeps room to be read.
 	const compact = width > 0 && width < 440;
@@ -126,8 +137,8 @@ export function LineGrid() {
 		pick(target, { shiftKey: event.shiftKey, ctrlKey: false, metaKey: false });
 	};
 
-	const first = Math.max(0, Math.floor(scrollTop / ROW) - OVERSCAN);
-	const last = Math.min(lines.length, Math.ceil((scrollTop + height) / ROW) + OVERSCAN);
+	const first = Math.max(0, firstRow - OVERSCAN);
+	const last = Math.min(lines.length, firstRow + Math.ceil(height / ROW) + OVERSCAN + 1);
 	const header = [
 		'#',
 		m.trim_start(),
@@ -147,7 +158,8 @@ export function LineGrid() {
 			tabIndex={0}
 			onKeyDown={onKeyDown}
 			onScroll={(event) => {
-				setScrollTop(event.currentTarget.scrollTop);
+				const row = Math.floor(event.currentTarget.scrollTop / ROW);
+				setFirstRow((prev) => (prev === row ? prev : row));
 			}}
 			className="bg-raised focus-visible:outline-ed relative h-full min-h-0 overflow-auto rounded-sm shadow-[inset_0_0_0_1px_var(--x-line)] outline-offset-[-2px]"
 		>

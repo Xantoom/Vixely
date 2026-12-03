@@ -57,9 +57,9 @@ export function ViewScroll({
 			}}
 			className="group relative h-2.5 cursor-grab touch-none active:cursor-grabbing pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-top-2 pointer-coarse:before:-bottom-6.5"
 		>
-			<div className="ease-out absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-(--track-base) opacity-60 transition-[height] duration-150 group-hover:h-1.5" />
+			<div className="ease-out absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-(--track-base) opacity-60 transition-transform duration-150 group-hover:scale-y-150 motion-reduce:transition-none" />
 			<div
-				className="ease-out absolute top-1/2 h-1.5 min-w-6 -translate-y-1/2 rounded-full bg-(--x-scrollbar-thumb) transition-[height,background-color] duration-150 group-hover:h-2.5 group-active:bg-(--ed)"
+				className="ease-out absolute top-1/2 h-1.5 min-w-6 -translate-y-1/2 rounded-full bg-(--x-scrollbar-thumb) transition-[transform,background-color] duration-150 group-hover:scale-y-[1.66] group-active:bg-(--ed) motion-reduce:transition-none"
 				style={{ left: `${(view.start / duration) * 100}%`, width: `${(span / duration) * 100}%` }}
 			/>
 		</div>

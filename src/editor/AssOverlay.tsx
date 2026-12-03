@@ -1,6 +1,13 @@
 import type JASSUB from 'jassub';
 import defaultFont from 'jassub/dist/default.woff2?url';
 import { useEffect, useRef, useState } from 'react';
+import { usePlayback } from '@/media/playback';
+import { isLayoutMoving, onLayoutSettled } from '@/ui/layout-motion';
+
+/** ASS times are rounded to hundredths of a second so lines starting at 1.007s render at 1.01s. */
+function assTime(seconds: number): number {
+	return Math.round(seconds * 100) / 100;
+}
 
 /**
  * Subtitles drawn by libass (through JASSUB), over a picture of `width` × `height`: the same
@@ -17,8 +24,8 @@ export function AssOverlay({
 }: {
 	/** A complete ASS script. */
 	script: string;
-	/** Seconds. */
-	time: number;
+	/** Seconds. When omitted, follows `usePlayback` imperatively without React re-renders. */
+	time?: number;
 	width: number;
 	height: number;
 	/** Font files the script uses, or their addresses. Read when the renderer starts: give the overlay a new key when they change. */
@@ -34,6 +41,7 @@ export function AssOverlay({
 	sizeRef.current = { width, height };
 	const fontsRef = useRef(fonts);
 	fontsRef.current = fonts;
+	const loadedScriptRef = useRef<string | null>(null);
 	const [renderer, setRenderer] = useState<JASSUB | null>(null);
 
 	// The canvas is handed over to a worker, which can happen only once: each renderer gets its own.
@@ -45,6 +53,7 @@ export function AssOverlay({
 		host.append(canvas);
 		let alive = true;
 		let created: JASSUB | null = null;
+		const initialScript = scriptRef.current;
 		// libass is only downloaded once subtitles are shown.
 		void import('jassub')
 			.then(async ({ default: Renderer }) => {
@@ -53,10 +62,11 @@ export function AssOverlay({
 				// fetched on demand, the first frame would be drawn before it arrives, and stay empty.
 				created = new Renderer({
 					canvas,
-					subContent: scriptRef.current,
+					subContent: initialScript,
 					fonts: [defaultFont, ...(fontsRef.current ?? [])],
 					queryFonts: false,
 				});
+				loadedScriptRef.current = initialScript;
 				// JASSUB watches the canvas size itself, but in canvas mode it can measure before it
 				// knows the picture size, and it redraws nothing after a resize: sizing is done here.
 				created._ro.disconnect();
@@ -72,38 +82,88 @@ export function AssOverlay({
 			});
 		return () => {
 			alive = false;
+			loadedScriptRef.current = null;
 			setRenderer(null);
 			void created?.destroy();
 			canvas.remove();
 		};
 	}, []);
 
+	// Debounce rapid script edits (typing / cue dragging) so libass isn't re-parsed on every keystroke.
 	useEffect(() => {
-		if (!renderer) return;
-		const frame = { mediaTime: time, width, height, expectedDisplayTime: performance.now() };
-		void (async () => {
-			await renderer.renderer.setTrack(script);
-			await renderer.manualRender(frame, true);
-		})();
-		// The time is read here without being a trigger: the next effect follows it.
+		if (!renderer || loadedScriptRef.current === script) return;
+		const timer = setTimeout(() => {
+			loadedScriptRef.current = script;
+			const mediaTime = assTime(time ?? usePlayback.getState().time);
+			const frame = {
+				mediaTime,
+				width: sizeRef.current.width,
+				height: sizeRef.current.height,
+				expectedDisplayTime: performance.now(),
+			};
+			void (async () => {
+				await renderer.renderer.setTrack(script);
+				await renderer.manualRender(frame, true);
+			})();
+		}, 80);
+		return () => {
+			clearTimeout(timer);
+		};
+		// The time is read lazily when flushing; playback updates are handled by the effect below.
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
 	}, [renderer, script]);
 
 	useEffect(() => {
 		if (!renderer) return;
-		void renderer.manualRender({ mediaTime: time, width, height, expectedDisplayTime: performance.now() });
+		if (time !== undefined) {
+			void renderer.manualRender({
+				mediaTime: assTime(time),
+				width,
+				height,
+				expectedDisplayTime: performance.now(),
+			});
+			return;
+		}
+		let last = assTime(usePlayback.getState().time);
+		void renderer.manualRender({ mediaTime: last, width, height, expectedDisplayTime: performance.now() });
+		return usePlayback.subscribe((state, prev) => {
+			if (state.time === prev.time) return;
+			const next = assTime(state.time);
+			if (next === last) return;
+			last = next;
+			void renderer.manualRender({ mediaTime: next, width, height, expectedDisplayTime: performance.now() });
+		});
 	}, [renderer, time, width, height]);
 
 	// A new size redraws the current subtitles at once, sharp at the new resolution.
+	// Coalesced in rAF and deferred while an inspector panel is sliding open/closed.
 	useEffect(() => {
 		const host = hostRef.current;
 		if (!renderer || !host) return;
-		const observer = new ResizeObserver(() => {
-			void renderer.resize(true);
-		});
+		let frame = 0;
+		let pendingAfterLayout = false;
+		const schedule = () => {
+			if (isLayoutMoving()) {
+				pendingAfterLayout = true;
+				return;
+			}
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				void renderer.resize(true);
+			});
+		};
+		const observer = new ResizeObserver(schedule);
 		observer.observe(host);
+		const stopSettled = onLayoutSettled(() => {
+			if (!pendingAfterLayout) return;
+			pendingAfterLayout = false;
+			schedule();
+		});
 		return () => {
 			observer.disconnect();
+			stopSettled();
+			if (frame) cancelAnimationFrame(frame);
 		};
 	}, [renderer]);
 

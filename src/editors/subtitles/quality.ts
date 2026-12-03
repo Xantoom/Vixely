@@ -74,11 +74,30 @@ function characterCount(text: string): number {
 	return count;
 }
 
-function linesOf(cue: Cue, doc: SubtitleDoc): string[] {
-	return plainText(cue.text, doc.format)
+interface CueMetrics {
+	format: SubtitleDoc['format'];
+	lineCount: number;
+	maxLineLength: number;
+	totalLength: number;
+}
+
+const cueMetricsCache = new WeakMap<Cue, CueMetrics>();
+
+function cueMetrics(cue: Cue, format: SubtitleDoc['format']): CueMetrics {
+	const cached = cueMetricsCache.get(cue);
+	if (cached && cached.format === format) return cached;
+	const lines = plainText(cue.text, format)
 		.split('\n')
 		.map((line) => line.trim())
 		.filter(Boolean);
+	let maxLineLength = 0;
+	for (const line of lines) {
+		const count = characterCount(line);
+		if (count > maxLineLength) maxLineLength = count;
+	}
+	const metrics: CueMetrics = { format, lineCount: lines.length, maxLineLength, totalLength: lines.join(' ').length };
+	cueMetricsCache.set(cue, metrics);
+	return metrics;
 }
 
 /**
@@ -97,19 +116,18 @@ export function checkLines(doc: SubtitleDoc, rules: Rules = RULES): Map<number, 
 	for (const cue of doc.cues) {
 		if (cue.comment) continue;
 		const duration = cue.end - cue.start;
-		const lines = linesOf(cue, doc);
-		if (lines.length === 0) {
+		const metrics = cueMetrics(cue, doc.format);
+		if (metrics.lineCount === 0) {
 			flag(cue, 'empty');
 			continue;
 		}
 		if (duration < rules.minDuration) flag(cue, 'short');
 		if (isSign(cue)) continue;
 		if (duration > rules.maxDuration) flag(cue, 'long');
-		if (lines.length > rules.maxLines) flag(cue, 'lines');
-		if (lines.some((line) => characterCount(line) > rules.maxLineLength)) flag(cue, 'length');
-		const characters = lines.join(' ').length;
-		if (characters / Math.max(0.001, duration / 1000) > rules.maxReadingSpeed) flag(cue, 'speed');
-		dialogue.push({ cue, lines: lines.length });
+		if (metrics.lineCount > rules.maxLines) flag(cue, 'lines');
+		if (metrics.maxLineLength > rules.maxLineLength) flag(cue, 'length');
+		if (metrics.totalLength / Math.max(0.001, duration / 1000) > rules.maxReadingSpeed) flag(cue, 'speed');
+		dialogue.push({ cue, lines: metrics.lineCount });
 	}
 	dialogue.sort((a, b) => a.cue.start - b.cue.start || a.cue.end - b.cue.end);
 	// In linear time or near it, so long tracks and tracks of overlapping lines stay quick to check.

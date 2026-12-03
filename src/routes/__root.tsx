@@ -2,7 +2,7 @@ import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { GlobalDrop } from '@/app/GlobalDrop';
 import { usePageHead } from '@/app/head';
-import { useLocale } from '@/app/locale';
+import { LocaleContext, useRootLocale } from '@/app/locale';
 import { SiteHeader } from '@/app/SiteHeader';
 import { EDITOR_ORDER, EDITORS } from '@/editors/registry';
 import { m } from '@/paraglide/messages.js';
@@ -53,14 +53,13 @@ function NotFound() {
 }
 
 function Root() {
-	// A new language re-renders every page in place (each route listens too), keeping what is open
-	// and edited.
-	useLocale();
+	// A new language re-renders every page in place via context, keeping what is open and edited.
+	const locale = useRootLocale();
 	return (
-		<>
+		<LocaleContext value={locale}>
 			<Outlet />
 			<GlobalDrop />
-		</>
+		</LocaleContext>
 	);
 }
 

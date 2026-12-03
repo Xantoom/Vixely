@@ -151,6 +151,7 @@ export function useImageDoc(): ImageDoc {
 }
 
 export function useUndoState(): { canUndo: boolean; canRedo: boolean } {
-	const history = useImageEditor((state) => state.history);
-	return { canUndo: canUndo(history), canRedo: canRedo(history) };
+	const undo = useImageEditor((state) => canUndo(state.history));
+	const redo = useImageEditor((state) => canRedo(state.history));
+	return { canUndo: undo, canRedo: redo };
 }

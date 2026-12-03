@@ -18,13 +18,25 @@ function ClipHead({ poster }: { poster: ImageBitmap }) {
 	return <canvas ref={ref} className="h-full w-auto rounded-l-sm" />;
 }
 
-/** Where the file is: follows playback, moved on every frame without redrawing the lanes. */
+/** Where the file is: follows playback imperatively via transform without React re-renders. */
 function Playhead({ duration }: { duration: number }) {
-	const time = usePlayback((state) => state.time);
+	const lineRef = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const element = lineRef.current;
+		if (!element) return;
+		const move = (time: number) => {
+			const ratio = duration > 0 ? Math.min(1, Math.max(0, time / duration)) : 0;
+			element.style.left = `${ratio * 100}%`;
+		};
+		move(usePlayback.getState().time);
+		return usePlayback.subscribe((state, previous) => {
+			if (state.time !== previous.time) move(state.time);
+		});
+	}, [duration]);
 	return (
 		<div
-			className="bg-fg pointer-events-none absolute top-0 -bottom-1 w-0.5 -translate-x-1/2"
-			style={{ left: `${Math.min(1, Math.max(0, time / duration)) * 100}%` }}
+			ref={lineRef}
+			className="bg-fg pointer-events-none absolute top-0 -bottom-1 left-0 w-0.5 -translate-x-1/2 will-change-[left]"
 			aria-hidden="true"
 		/>
 	);

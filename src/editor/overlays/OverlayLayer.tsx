@@ -70,12 +70,22 @@ export function OverlayLayer({
 	const selected = useOverlaySelection((state) => state.selected);
 	const select = useOverlaySelection((state) => state.select);
 	const gesture = useRef<Gesture | null>(null);
+	const boxRect = useRef<DOMRect | null>(null);
 	const [guides, setGuides] = useState({ x: false, y: false });
-	const brush = useBrush();
-	const drawing = brush.active && editing !== undefined;
+	const brushActive = useBrush((state) => state.active);
+	const drawing = brushActive && editing !== undefined;
 	/** The line being drawn, points as shares of the output, until the pointer lifts. */
 	const stroke = useRef<number[] | null>(null);
+	const drawnPoints = useRef(0);
 	const inkRef = useRef<HTMLCanvasElement>(null);
+	const editingRef = useRef(editing);
+	useEffect(() => {
+		editingRef.current = editing;
+	}, [editing]);
+	const sizeRef = useRef({ width, height });
+	useEffect(() => {
+		sizeRef.current = { width, height };
+	}, [width, height]);
 
 	useLayoutEffect(() => {
 		const canvas = canvasRef.current;
@@ -91,16 +101,18 @@ export function OverlayLayer({
 
 	// Delete removes the selection, arrows nudge it; not while typing.
 	useEffect(() => {
-		if (!editing || !selected) return;
+		if (!selected) return;
 		const onKey = (event: KeyboardEvent) => {
+			const currentEditing = editingRef.current;
+			if (!currentEditing) return;
 			const target = event.target;
 			if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input,textarea,select')))
 				return;
-			const overlay = editing.overlays.find((candidate) => candidate.id === selected);
+			const overlay = currentEditing.overlays.find((candidate) => candidate.id === selected);
 			if (!overlay) return;
 			if (event.key === 'Delete' || event.key === 'Backspace') {
 				event.preventDefault();
-				editing.apply((list) => list.filter((candidate) => candidate.id !== selected));
+				currentEditing.apply((list) => list.filter((candidate) => candidate.id !== selected));
 				select(null);
 			} else if (event.key === 'Escape') select(null);
 			else if (event.key.startsWith('Arrow')) {
@@ -108,24 +120,26 @@ export function OverlayLayer({
 				const step = event.shiftKey ? 10 : 1;
 				const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
 				const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
-				editing.apply(placeOverlay(selected, { x: overlay.x + dx / width, y: overlay.y + dy / height }));
+				const { width: w, height: h } = sizeRef.current;
+				currentEditing.apply(placeOverlay(selected, { x: overlay.x + dx / w, y: overlay.y + dy / h }));
 			}
 		};
 		window.addEventListener('keydown', onKey);
 		return () => {
 			window.removeEventListener('keydown', onKey);
 		};
-	}, [editing, selected, select, width, height]);
+	}, [selected, select]);
 
 	/** The overlay's centre on screen. */
 	const centre = (overlay: Overlay) => {
-		const rect = boxRef.current?.getBoundingClientRect();
+		const rect = boxRect.current ?? boxRef.current?.getBoundingClientRect();
 		return { x: (rect?.left ?? 0) + overlay.x * width, y: (rect?.top ?? 0) + overlay.y * height };
 	};
 
 	const onMove = (event: React.PointerEvent) => {
 		const current = gesture.current;
 		if (!current || !editing) return;
+		if (!boxRect.current) boxRect.current = boxRef.current?.getBoundingClientRect() ?? null;
 		const { start } = current;
 		if (current.kind === 'move') {
 			let x = start.x + (event.clientX - current.x) / width;
@@ -134,7 +148,7 @@ export function OverlayLayer({
 			const snapY = !event.altKey && Math.abs(y - 0.5) * height < SNAP;
 			if (snapX) x = 0.5;
 			if (snapY) y = 0.5;
-			setGuides({ x: snapX, y: snapY });
+			setGuides((prev) => (prev.x === snapX && prev.y === snapY ? prev : { x: snapX, y: snapY }));
 			editing.preview(placeOverlay(current.id, { x, y }));
 		} else if (current.kind === 'stretch') {
 			// A zone's corners pull its sides freely, around its centre.
@@ -160,40 +174,59 @@ export function OverlayLayer({
 	};
 
 	const onUp = () => {
+		boxRect.current = null;
 		if (!gesture.current || !editing) return;
 		gesture.current = null;
-		setGuides({ x: false, y: false });
+		setGuides((prev) => (prev.x || prev.y ? { x: false, y: false } : prev));
 		editing.settle();
 	};
 
 	/** Where the pointer is, as shares of the output. */
 	const share = (event: React.PointerEvent) => {
-		const rect = boxRef.current?.getBoundingClientRect();
+		const rect = boxRect.current ?? boxRef.current?.getBoundingClientRect();
 		return [(event.clientX - (rect?.left ?? 0)) / width, (event.clientY - (rect?.top ?? 0)) / height];
 	};
-	const paint = () => {
+	/** Incrementally strokes only the newly appended points on the live ink canvas (O(1) per pointermove). */
+	const paintIncremental = (reset: boolean) => {
 		const canvas = inkRef.current;
 		const context = canvas?.getContext('2d');
 		const points = stroke.current;
-		if (!canvas || !context || !points) return;
+		if (!canvas || !context || !points || points.length < 2) return;
 		const pixels = { width: backingSize(width, 8192), height: backingSize(height, 8192) };
+		const resized = canvas.width !== pixels.width || canvas.height !== pixels.height;
 		if (canvas.width !== pixels.width) canvas.width = pixels.width;
 		if (canvas.height !== pixels.height) canvas.height = pixels.height;
-		context.clearRect(0, 0, canvas.width, canvas.height);
+		const { color, width: strokeWidth } = useBrush.getState();
 		context.lineCap = 'round';
 		context.lineJoin = 'round';
-		context.strokeStyle = brush.color;
-		context.lineWidth = brush.width * Math.min(canvas.width, canvas.height);
-		const inPixels = points.map((value, index) => value * (index % 2 === 0 ? canvas.width : canvas.height));
-		traceStroke(context, inPixels, 1);
+		context.strokeStyle = color;
+		context.lineWidth = strokeWidth * Math.min(canvas.width, canvas.height);
+		if (reset || resized) {
+			context.clearRect(0, 0, canvas.width, canvas.height);
+			const inPixels = points.map((value, index) => value * (index % 2 === 0 ? canvas.width : canvas.height));
+			traceStroke(context, inPixels, 1);
+			context.stroke();
+			drawnPoints.current = points.length;
+			return;
+		}
+		const from = Math.max(0, drawnPoints.current - 2);
+		const slice: number[] = [];
+		for (let i = from; i < points.length; i += 2) {
+			slice.push((points[i] ?? 0) * canvas.width, (points[i + 1] ?? 0) * canvas.height);
+		}
+		traceStroke(context, slice, 1);
 		context.stroke();
+		drawnPoints.current = points.length;
 	};
 	const endStroke = () => {
 		const points = stroke.current;
 		stroke.current = null;
+		drawnPoints.current = 0;
+		boxRect.current = null;
 		inkRef.current?.getContext('2d')?.clearRect(0, 0, inkRef.current.width, inkRef.current.height);
 		if (!points || !editing) return;
-		const line = { color: brush.color, width: brush.width, points };
+		const { color, width: strokeWidth } = useBrush.getState();
+		const line = { color, width: strokeWidth, points };
 		const output = { width, height };
 		// Lines drawn one after the other gather in the drawing selected.
 		const current = editing.overlays.find((overlay) => overlay.id === selected);
@@ -335,22 +368,23 @@ export function OverlayLayer({
 						onPointerDown={(event) => {
 							if (event.button !== 0) return;
 							event.stopPropagation();
+							boxRect.current = boxRef.current?.getBoundingClientRect() ?? null;
 							event.currentTarget.setPointerCapture(event.pointerId);
 							stroke.current = share(event);
-							paint();
+							paintIncremental(true);
 						}}
 						onPointerMove={(event) => {
 							if (!stroke.current) return;
 							// Every coalesced point, so fast lines stay round.
 							const events = event.nativeEvent.getCoalescedEvents?.() ?? [event.nativeEvent];
-							const rect = boxRef.current?.getBoundingClientRect();
+							const rect = boxRect.current ?? boxRef.current?.getBoundingClientRect();
 							for (const point of events) {
 								stroke.current.push(
 									(point.clientX - (rect?.left ?? 0)) / width,
 									(point.clientY - (rect?.top ?? 0)) / height,
 								);
 							}
-							paint();
+							paintIncremental(false);
 						}}
 						onPointerUp={endStroke}
 						onPointerCancel={endStroke}

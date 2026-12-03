@@ -1,25 +1,49 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { usePlayback } from '@/media/playback';
+import { useBoxSize } from '@/ui/use-box-size';
 import { cuesAt, type SubtitleDoc } from './document';
 import { pictureBitmap } from './pgs';
+
+type CuePicture = NonNullable<SubtitleDoc['cues'][number]['picture']>;
+
+function pictureAt(doc: SubtitleDoc, time: number): CuePicture | undefined {
+	return cuesAt(doc, time * 1000).findLast((line) => line.picture)?.picture;
+}
 
 /**
  * PGS pictures at the playhead, drawn where the disc places them. Positions refer to the video
  * size of the subtitles, scaled to the frame on screen. It fills its parent.
  */
-export function PgsOverlay({ doc, time }: { doc: SubtitleDoc; time: number }) {
+export function PgsOverlay({ doc, time }: { doc: SubtitleDoc; time?: number }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
+	const box = useBoxSize(canvasRef);
 	const size = doc.pgsSize ?? { width: 1920, height: 1080 };
+	const [livePicture, setLivePicture] = useState<CuePicture | undefined>(() =>
+		time === undefined ? pictureAt(doc, usePlayback.getState().time) : undefined,
+	);
+
+	useEffect(() => {
+		if (time !== undefined) return;
+		const sync = (at: number) => {
+			const next = pictureAt(doc, at);
+			setLivePicture((prev) => (prev === next ? prev : next));
+		};
+		sync(usePlayback.getState().time);
+		return usePlayback.subscribe((state, prev) => {
+			if (state.time !== prev.time) sync(state.time);
+		});
+	}, [doc, time]);
+
 	// The last line starting wins: PGS shows one composition at a time.
-	const cue = cuesAt(doc, time * 1000).findLast((line) => line.picture);
-	const picture = cue?.picture;
+	const picture = time === undefined ? livePicture : pictureAt(doc, time);
 
 	useEffect(() => {
 		const canvas = canvasRef.current;
 		const context = canvas?.getContext('2d');
-		if (!canvas || !context) return;
+		if (!canvas || !context || box.width === 0 || box.height === 0) return;
 		const ratio = Math.min(window.devicePixelRatio || 1, 2);
-		const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
-		const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+		const width = Math.max(1, Math.round(box.width * ratio));
+		const height = Math.max(1, Math.round(box.height * ratio));
 		if (canvas.width !== width) canvas.width = width;
 		if (canvas.height !== height) canvas.height = height;
 		context.clearRect(0, 0, width, height);
@@ -37,7 +61,7 @@ export function PgsOverlay({ doc, time }: { doc: SubtitleDoc; time: number }) {
 		return () => {
 			current = false;
 		};
-	});
+	}, [picture, size.width, size.height, box.width, box.height]);
 
 	return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 size-full" aria-hidden="true" />;
 }

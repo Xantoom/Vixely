@@ -134,8 +134,9 @@ export function useGifDoc(): GifDoc {
 }
 
 export function useGifUndoState(): { canUndo: boolean; canRedo: boolean } {
-	const history = useGifEditor((state) => state.history);
-	return { canUndo: canUndo(history), canRedo: canRedo(history) };
+	const undo = useGifEditor((state) => canUndo(state.history));
+	const redo = useGifEditor((state) => canRedo(state.history));
+	return { canUndo: undo, canRedo: redo };
 }
 
 /** Every frame's picture, for the crop, adjustment, text and sticker panels shared with images. */

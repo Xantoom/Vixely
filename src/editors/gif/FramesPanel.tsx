@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, ArrowRight, Copy, Download, ImagePlus, ImageUp, ListChecks, Trash2, Undo2 } from 'lucide-react';
-import { type MouseEvent, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { Section } from '@/editor/panel-parts';
 import { EDITORS } from '@/editors/registry';
@@ -57,6 +57,34 @@ async function framePng(engine: GifEngine, frame: OutputFrame, index: number, na
 	return new File([blob], `${base} frame ${index + 1}.png`, { type: 'image/png', lastModified: Date.now() });
 }
 
+/** One shared IntersectionObserver for all frame thumbnails instead of allocating one per frame. */
+const thumbCallbacks = new WeakMap<Element, () => void>();
+let sharedThumbObserver: IntersectionObserver | null = null;
+function observeThumbnail(element: Element, onVisible: () => void): () => void {
+	if (!sharedThumbObserver) {
+		sharedThumbObserver = new IntersectionObserver(
+			(entries) => {
+				for (const entry of entries) {
+					if (!entry.isIntersecting) continue;
+					const cb = thumbCallbacks.get(entry.target);
+					if (cb) {
+						sharedThumbObserver?.unobserve(entry.target);
+						thumbCallbacks.delete(entry.target);
+						cb();
+					}
+				}
+			},
+			{ rootMargin: '150px' },
+		);
+	}
+	thumbCallbacks.set(element, onVisible);
+	sharedThumbObserver.observe(element);
+	return () => {
+		sharedThumbObserver?.unobserve(element);
+		thumbCallbacks.delete(element);
+	};
+}
+
 /** One frame's thumbnail, drawn when it scrolls into view. */
 function Thumbnail({
 	engine,
@@ -67,16 +95,14 @@ function Thumbnail({
 	frame: OutputFrame;
 	composer: FrameComposer | null;
 }) {
-	const doc = useGifDoc();
+	const doc = useDeferredValue(useGifDoc());
 	const ref = useRef<HTMLCanvasElement>(null);
 	useEffect(() => {
 		const canvas = ref.current;
 		const { source } = engine;
 		if (!canvas || !source || !composer) return;
 		let live = true;
-		const observer = new IntersectionObserver((entries) => {
-			if (!entries.some((entry) => entry.isIntersecting)) return;
-			observer.disconnect();
+		const unobserve = observeThumbnail(canvas, () => {
 			void source.fetch(frame.source).then((picture) => {
 				const context = canvas.getContext('2d');
 				if (!live || !context || !picture) return;
@@ -100,10 +126,9 @@ function Thumbnail({
 				});
 			});
 		});
-		observer.observe(canvas);
 		return () => {
 			live = false;
-			observer.disconnect();
+			unobserve();
 		};
 	}, [engine, frame, composer, doc]);
 	return <canvas ref={ref} className="bg-sunken-2 block h-auto w-full rounded-sm" />;
@@ -519,7 +544,7 @@ export function FramesPanel({ engine, fileName }: { engine: GifEngine; fileName:
 							onClick={(event) => {
 								pick(frame, event);
 							}}
-							className={`group hover:bg-sunken aria-selected:bg-ed-soft aria-selected:shadow-[inset_0_0_0_1.5px_var(--ed)] grid content-start gap-1 rounded-md p-1 text-left transition-colors ${several && shown === index ? 'outline-ed outline-2 outline-offset-1' : ''}`}
+							className={`group hover:bg-sunken aria-selected:bg-ed-soft aria-selected:shadow-[inset_0_0_0_1.5px_var(--ed)] grid content-start gap-1 rounded-md p-1 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_96px] ${several && shown === index ? 'outline-ed outline-2 outline-offset-1' : ''}`}
 						>
 							<Thumbnail engine={engine} frame={frame} composer={composer} />
 							<span className="text-caption text-fg-faint group-aria-selected:text-fg-muted x-tabular flex justify-between px-0.5">

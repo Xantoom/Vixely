@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { getLocale, type Locale, setLocale } from '@/paraglide/runtime.js';
 
 /**
@@ -16,9 +16,17 @@ function subscribe(listener: () => void) {
 	};
 }
 
+/** Root-provided locale context so leaf components avoid per-instance external store subscriptions. */
+export const LocaleContext = createContext<Locale | null>(null);
+
+/** Subscribes once at the application root to drive `LocaleContext`. */
+export function useRootLocale(): Locale {
+	return useSyncExternalStore(subscribe, getLocale, getLocale);
+}
+
 /** The interface language. Components that show text re-render when it changes. */
 export function useLocale(): Locale {
-	return useSyncExternalStore(subscribe, getLocale, getLocale);
+	return useContext(LocaleContext) ?? getLocale();
 }
 
 const PREFIX = '/fr';

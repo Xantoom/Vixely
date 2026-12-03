@@ -16,7 +16,9 @@ export function useOverflowEdges<T extends HTMLElement>() {
 			const room = across
 				? element.scrollWidth - element.clientWidth
 				: element.scrollHeight - element.clientHeight;
-			setEdges({ start: room > 1 && position > 1, end: room > 1 && position < room - 1 });
+			const start = room > 1 && position > 1;
+			const end = room > 1 && position < room - 1;
+			setEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
 		};
 		measure();
 		const observer = new ResizeObserver(measure);

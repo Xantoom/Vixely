@@ -1,5 +1,5 @@
 import { Monitor, Plus } from 'lucide-react';
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useMemo, useRef } from 'react';
 import { m } from '@/paraglide/messages.js';
 import { Select, type SelectOption } from '@/ui/fields';
 import { BUNDLED_FONTS } from './font-catalog';
@@ -41,46 +41,52 @@ export function FontField({
 	const system = useSystemFonts();
 	const inputRef = useRef<HTMLInputElement>(null);
 
-	const options: SelectOption<string>[] = [];
-	const listed = new Set<string>();
-	const push = (family: string, group: string, choice: FontChoice = fontOrigin(family, videoFonts)) => {
-		const key = family.trim().toLowerCase();
-		if (!family.trim() || listed.has(key)) return;
-		listed.add(key);
-		const font = previewFont(choice, videoFonts);
-		options.push({
-			value: family,
-			label: family,
-			group,
-			detail: choice.origin === 'equivalent' ? choice.shownAs : undefined,
-			style: font ? { fontFamily: `${font}, var(--font-sans, sans-serif)` } : undefined,
-		});
-	};
-	const sorted = (names: Iterable<string>) => [...new Set(names)].sort((a, b) => a.localeCompare(b));
-	for (const family of sorted(videoFonts.flatMap(fileFamilies))) push(family, m.fonts_group_video());
-	for (const family of sorted(added.flatMap((font) => font.families))) push(family, m.fonts_group_added());
-	for (const family of BUNDLED_FONTS) push(family.family, m.fonts_group_vixely());
-	for (const family of COMMON_FONTS) {
-		const choice = fontOrigin(family, videoFonts);
-		push(family, choice.origin === 'system' ? m.fonts_group_system() : m.fonts_group_common(), choice);
-	}
-	for (const family of sorted([...system.families.values()].map((entry) => entry.family)))
-		push(family, m.fonts_group_system());
-	// The styles' other fonts: drawn with an equivalent, or by the fallback.
-	for (const family of [value, ...used]) {
-		const choice = fontOrigin(family, videoFonts);
-		push(family, choice.origin === 'equivalent' ? m.fonts_group_common() : m.fonts_group_missing(), choice);
-	}
-	// Groups follow each other: an option keeps its group's place.
-	const order: string[] = [
-		m.fonts_group_video(),
-		m.fonts_group_added(),
-		m.fonts_group_common(),
-		m.fonts_group_vixely(),
-		m.fonts_group_system(),
-		m.fonts_group_missing(),
-	];
-	options.sort((a, b) => order.indexOf(a.group ?? '') - order.indexOf(b.group ?? ''));
+	const usedKey = used.join('\0');
+	const options = useMemo(() => {
+		const list: SelectOption<string>[] = [];
+		const listed = new Set<string>();
+		const push = (family: string, group: string, choice: FontChoice = fontOrigin(family, videoFonts)) => {
+			const key = family.trim().toLowerCase();
+			if (!family.trim() || listed.has(key)) return;
+			listed.add(key);
+			const font = previewFont(choice, videoFonts);
+			list.push({
+				value: family,
+				label: family,
+				group,
+				detail: choice.origin === 'equivalent' ? choice.shownAs : undefined,
+				style: font ? { fontFamily: `${font}, var(--font-sans, sans-serif)` } : undefined,
+			});
+		};
+		const sorted = (names: Iterable<string>) => [...new Set(names)].sort((a, b) => a.localeCompare(b));
+		for (const family of sorted(videoFonts.flatMap(fileFamilies))) push(family, m.fonts_group_video());
+		for (const family of sorted(added.flatMap((font) => font.families))) push(family, m.fonts_group_added());
+		for (const family of BUNDLED_FONTS) push(family.family, m.fonts_group_vixely());
+		for (const family of COMMON_FONTS) {
+			const choice = fontOrigin(family, videoFonts);
+			push(family, choice.origin === 'system' ? m.fonts_group_system() : m.fonts_group_common(), choice);
+		}
+		for (const family of sorted([...system.families.values()].map((entry) => entry.family)))
+			push(family, m.fonts_group_system());
+		// The styles' other fonts: drawn with an equivalent, or by the fallback.
+		for (const family of [value, ...used]) {
+			const choice = fontOrigin(family, videoFonts);
+			push(family, choice.origin === 'equivalent' ? m.fonts_group_common() : m.fonts_group_missing(), choice);
+		}
+		// Groups follow each other: an option keeps its group's place.
+		const order: string[] = [
+			m.fonts_group_video(),
+			m.fonts_group_added(),
+			m.fonts_group_common(),
+			m.fonts_group_vixely(),
+			m.fonts_group_system(),
+			m.fonts_group_missing(),
+		];
+		list.sort((a, b) => order.indexOf(a.group ?? '') - order.indexOf(b.group ?? ''));
+		return list;
+		// `usedKey` captures the contents of `used` without breaking memoization on fresh array refs.
+		// oxlint-disable-next-line react-hooks/exhaustive-deps
+	}, [videoFonts, added, system.families, value, usedKey]);
 
 	const current = fontOrigin(value, videoFonts);
 	const replaced = current.origin === 'equivalent' || current.origin === 'missing';

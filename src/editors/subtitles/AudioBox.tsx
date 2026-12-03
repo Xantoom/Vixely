@@ -132,42 +132,50 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 		// oxlint-disable-next-line react-hooks/exhaustive-deps
 	}, [cue?.id]);
 
+	const viewRef = useRef(view);
+	useEffect(() => {
+		viewRef.current = view;
+	}, [view]);
+
 	// While playing, the view turns the page when the playhead leaves it.
 	useEffect(
 		() =>
 			usePlayback.subscribe((state) => {
 				if (!state.playing) return;
-				setViewState((current) => {
-					if (state.time < current.end && state.time >= current.start) return current;
-					const currentSpan = current.end - current.start;
-					return clampView({ start: state.time, end: state.time + currentSpan }, Math.max(length, MIN_SPAN));
-				});
+				const current = viewRef.current;
+				if (state.time < current.end && state.time >= current.start) return;
+				const currentSpan = current.end - current.start;
+				setViewState(
+					clampView({ start: state.time, end: state.time + currentSpan }, Math.max(length, MIN_SPAN)),
+				);
 			}),
 		[length],
 	);
 
-	const timeAt = (clientX: number): number => {
-		const rect = areaRef.current?.getBoundingClientRect();
+	const timeAtRect = (clientX: number, rect: DOMRect | undefined): number => {
 		if (!rect || rect.width === 0) return 0;
 		return Math.max(0, (view.start + ((clientX - rect.left) / rect.width) * span) * 1000);
 	};
+	const timeAt = (clientX: number): number => timeAtRect(clientX, areaRef.current?.getBoundingClientRect());
 
 	/** Snaps a time to the playhead or the edges of other lines, unless Alt is held. */
 	const snap = (time: number, alt: boolean): number => {
 		if (alt || width === 0) return time;
 		const limit = (SNAP / width) * span * 1000;
-		const targets = [usePlayback.getState().time * 1000];
-		for (const other of doc.cues) {
-			if (other.id === cue?.id || other.comment) continue;
-			targets.push(other.start, other.end);
-		}
 		let best = time;
 		let distance = limit;
-		for (const target of targets) {
-			if (Math.abs(target - time) < distance) {
+		const consider = (target: number) => {
+			const d = Math.abs(target - time);
+			if (d < distance) {
 				best = target;
-				distance = Math.abs(target - time);
+				distance = d;
 			}
+		};
+		consider(usePlayback.getState().time * 1000);
+		for (const other of doc.cues) {
+			if (other.id === cue?.id || other.comment) continue;
+			consider(other.start);
+			consider(other.end);
 		}
 		return best;
 	};
@@ -176,10 +184,9 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 		preview((current) => setCueTimes(current, target.id, Math.round(start), Math.round(end)));
 	};
 
-	const edgeUnder = (clientX: number): 'start' | 'end' | null => {
+	const edgeUnderRect = (clientX: number, rect: DOMRect | undefined): 'start' | 'end' | null => {
 		if (!cue || width === 0) return null;
 		const pixels = (time: number) => ((time / 1000 - view.start) / span) * width;
-		const rect = areaRef.current?.getBoundingClientRect();
 		const x = clientX - (rect?.left ?? 0);
 		if (Math.abs(x - pixels(cue.start)) <= 6) return 'start';
 		if (Math.abs(x - pixels(cue.end)) <= 6) return 'end';
@@ -188,23 +195,26 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 
 	const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
 		if (event.button !== 0 && event.button !== 2) return;
-		const time = snap(timeAt(event.clientX), event.altKey);
+		const rect = areaRef.current?.getBoundingClientRect();
+		const time = snap(timeAtRect(event.clientX, rect), event.altKey);
 		if (event.button === 2) {
 			// Right click sets the end, as in Aegisub.
 			if (cue) apply((current) => setCueTimes(current, cue.id, cue.start, Math.max(time, cue.start + MIN_CUE)));
 			return;
 		}
 		event.currentTarget.setPointerCapture(event.pointerId);
-		const edge = edgeUnder(event.clientX);
+		const edge = edgeUnderRect(event.clientX, rect);
 		drag.current = { mode: edge ?? 'range', anchor: time, moved: false };
 	};
 
 	const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
 		const state = drag.current;
-		const edge = edgeUnder(event.clientX);
-		event.currentTarget.style.cursor = state || edge ? 'ew-resize' : 'crosshair';
+		const rect = areaRef.current?.getBoundingClientRect();
+		const edge = state ? null : edgeUnderRect(event.clientX, rect);
+		const nextCursor = state || edge ? 'ew-resize' : 'crosshair';
+		if (event.currentTarget.style.cursor !== nextCursor) event.currentTarget.style.cursor = nextCursor;
 		if (!state) return;
-		const time = snap(timeAt(event.clientX), event.altKey);
+		const time = snap(timeAtRect(event.clientX, rect), event.altKey);
 		if (!state.moved && Math.abs(time - state.anchor) < (3 / Math.max(width, 1)) * span * 1000) return;
 		state.moved = true;
 		if (state.mode === 'start' && cue) setTimes(cue, Math.min(time, cue.end - MIN_CUE), cue.end);

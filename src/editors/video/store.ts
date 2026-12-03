@@ -150,8 +150,9 @@ export function useVideoDoc(): VideoDoc {
 }
 
 export function useVideoUndoState(): { canUndo: boolean; canRedo: boolean } {
-	const history = useVideoEditor((state) => state.history);
-	return { canUndo: canUndo(history), canRedo: canRedo(history) };
+	const undo = useVideoEditor((state) => canUndo(state.history));
+	const redo = useVideoEditor((state) => canRedo(state.history));
+	return { canUndo: undo, canRedo: redo };
 }
 
 /** The video's pictures, for the crop and adjustment panels shared with the image editor. */

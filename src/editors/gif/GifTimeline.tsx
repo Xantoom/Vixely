@@ -65,6 +65,25 @@ function GifTime({ length }: { length: number }) {
 	return <PlayTime time={playhead} length={length} />;
 }
 
+/** The GIF playhead: isolated so frame ticks do not re-render the rest of GifTimeline. */
+function GifPlayhead({
+	frames,
+	view,
+	duration,
+	onSeek,
+}: {
+	frames: readonly OutputFrame[];
+	view: Range;
+	duration: number;
+	onSeek: (time: number) => void;
+}) {
+	const shown = useGifEditor((state) => frameAt(frames, state.playhead));
+	if (!shown) return null;
+	return (
+		<Playhead time={shown.source} view={view} duration={duration} onSeek={onSeek} className="-top-1 -bottom-1" />
+	);
+}
+
 /**
  * Timeline of the GIF editor: the whole source as a filmstrip, the kept part between two handles,
  * and a playhead following the frame on screen.
@@ -80,8 +99,6 @@ export function GifTimeline({ engine }: { engine: GifEngine }) {
 	const [zoom, setZoom] = useState<Range | null>(null);
 	const view = clampView(zoom ?? { start: 0, end: doc.duration }, doc.duration);
 	const span = view.end - view.start;
-	// The frame on screen: the timeline draws again when it changes, not at every moment of playback.
-	const shown = useGifEditor((state) => frameAt(frames, state.playhead));
 	const comparable = useStageZoom((state) => state.comparable);
 	const settings = useGifEditor((state) => state.exportSettings);
 	// The size of the animation as it will be saved.
@@ -91,39 +108,42 @@ export function GifTimeline({ engine }: { engine: GifEngine }) {
 	const seekSource = (time: number) => {
 		engine.seek(outputTimeOf(frames, time));
 	};
-	const zoomBy = (factor: number, anchor = shown?.source ?? view.start + span / 2) => {
-		setZoom(
-			clampView(
-				{ start: anchor - (anchor - view.start) * factor, end: anchor + (view.end - anchor) * factor },
-				doc.duration,
-			),
-		);
-	};
+	const wheelState = useRef({ view, span, duration: doc.duration });
+	useEffect(() => {
+		wheelState.current = { view, span, duration: doc.duration };
+	}, [view, span, doc.duration]);
 
 	// The wheel zooms around the pointer; Shift + wheel scrolls a zoomed strip.
 	useEffect(() => {
 		const strip = stripRef.current;
 		if (!strip) return;
 		const onWheel = (event: WheelEvent) => {
+			const { view: current, span: currentSpan, duration } = wheelState.current;
 			const rect = strip.getBoundingClientRect();
-			const at = view.start + ((event.clientX - rect.left) / rect.width) * span;
+			const at = current.start + ((event.clientX - rect.left) / rect.width) * currentSpan;
 			if (wheelIntent(event) === 'zoom') {
 				event.preventDefault();
-				zoomBy(Math.exp(event.deltaY * 0.0025), at);
+				const factor = Math.exp(event.deltaY * 0.0025);
+				setZoom(
+					clampView(
+						{ start: at - (at - current.start) * factor, end: at + (current.end - at) * factor },
+						duration,
+					),
+				);
 				return;
 			}
-			if (span >= doc.duration) return;
+			if (currentSpan >= duration) return;
 			const delta = panDelta(event);
 			if (delta === 0) return;
 			event.preventDefault();
-			const shift = (delta / rect.width) * span;
-			setZoom(clampView({ start: view.start + shift, end: view.end + shift }, doc.duration));
+			const shift = (delta / rect.width) * currentSpan;
+			setZoom(clampView({ start: current.start + shift, end: current.end + shift }, duration));
 		};
 		strip.addEventListener('wheel', onWheel, { passive: false });
 		return () => {
 			strip.removeEventListener('wheel', onWheel);
 		};
-	});
+	}, []);
 
 	return (
 		<section aria-label={m.timeline()} className="border-line grid gap-1 border-t px-4 pt-2 pb-1">
@@ -149,7 +169,8 @@ export function GifTimeline({ engine }: { engine: GifEngine }) {
 				disabled={!source}
 				onStep={(direction) => {
 					if (playing) engine.togglePlay();
-					const index = shown ? frames.indexOf(shown) : 0;
+					const current = frameAt(frames, useGifEditor.getState().playhead);
+					const index = current ? frames.indexOf(current) : 0;
 					const frame = frames[Math.min(frames.length - 1, Math.max(0, index + direction))];
 					if (frame) engine.seek(frame.start);
 				}}
@@ -205,15 +226,7 @@ export function GifTimeline({ engine }: { engine: GifEngine }) {
 							onEnd={settle}
 						/>
 					))}
-					{shown && (
-						<Playhead
-							time={shown.source}
-							view={view}
-							duration={doc.duration}
-							onSeek={seekSource}
-							className="-top-1 -bottom-1"
-						/>
-					)}
+					<GifPlayhead frames={frames} view={view} duration={doc.duration} onSeek={seekSource} />
 				</div>
 			</div>
 		</section>

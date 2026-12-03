@@ -90,6 +90,7 @@ export function useSubtitleDoc(): SubtitleDoc {
 }
 
 export function useSubtitleUndoState(): { canUndo: boolean; canRedo: boolean } {
-	const history = useSubtitleEditor((state) => state.history);
-	return { canUndo: canUndo(history), canRedo: canRedo(history) };
+	const undo = useSubtitleEditor((state) => canUndo(state.history));
+	const redo = useSubtitleEditor((state) => canRedo(state.history));
+	return { canUndo: undo, canRedo: redo };
 }

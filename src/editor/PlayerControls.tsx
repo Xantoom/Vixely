@@ -185,19 +185,54 @@ const KEY_STEP = 1;
  * colours; hovering shows the time under the pointer.
  */
 function SeekBar() {
-	const time = usePlayback((state) => state.time);
 	const seek = usePlayback((state) => state.seek);
 	const length = usePlaybackLength();
+	const sliderRef = useRef<HTMLDivElement>(null);
 	const trackRef = useRef<HTMLDivElement>(null);
-	const [hover, setHover] = useState<number | null>(null);
+	const fillRef = useRef<HTMLDivElement>(null);
+	const thumbRef = useRef<HTMLDivElement>(null);
+	const hoverFillRef = useRef<HTMLDivElement>(null);
+	const hoverTipRef = useRef<HTMLSpanElement>(null);
 	const [dragging, setDragging] = useState(false);
-	const shown = Math.min(time, length);
-	const ratio = length > 0 ? shown / length : 0;
+
+	// Drive playback position imperatively via compositor-only transforms so 60-120fps playback
+	// triggers zero React re-renders.
+	useEffect(() => {
+		const sync = (time: number) => {
+			const shown = Math.min(time, length);
+			const ratio = length > 0 ? shown / length : 0;
+			if (fillRef.current) fillRef.current.style.transform = `scaleX(${ratio})`;
+			if (thumbRef.current) thumbRef.current.style.left = `${ratio * 100}%`;
+			if (sliderRef.current) {
+				sliderRef.current.setAttribute('aria-valuenow', String(Math.round(shown * 1000) / 1000));
+				sliderRef.current.setAttribute('aria-valuetext', formatPreciseTime(shown));
+			}
+		};
+		sync(usePlayback.getState().time);
+		return usePlayback.subscribe((state, previous) => {
+			if (state.time !== previous.time) sync(state.time);
+		});
+	}, [length]);
 
 	const at = (clientX: number) => {
 		const rect = trackRef.current?.getBoundingClientRect();
 		if (!rect || rect.width === 0) return 0;
 		return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * length;
+	};
+
+	const showHover = (moment: number | null) => {
+		const visible = moment !== null && length > 0;
+		if (hoverFillRef.current) {
+			hoverFillRef.current.style.opacity = visible ? '1' : '0';
+			if (visible) hoverFillRef.current.style.transform = `scaleX(${moment / length})`;
+		}
+		if (hoverTipRef.current) {
+			hoverTipRef.current.style.opacity = visible ? '1' : '0';
+			if (visible) {
+				hoverTipRef.current.style.left = `${(moment / length) * 100}%`;
+				hoverTipRef.current.textContent = formatPreciseTime(moment);
+			}
+		}
 	};
 
 	const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -208,10 +243,11 @@ function SeekBar() {
 	};
 	const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
 		const moment = at(event.clientX);
-		setHover(moment);
+		showHover(moment);
 		if (dragging) seek(moment);
 	};
 	const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+		const shown = Math.min(usePlayback.getState().time, length);
 		const step = (event.shiftKey ? 10 : 1) * KEY_STEP;
 		const target =
 			event.key === 'ArrowLeft' || event.key === 'ArrowDown'
@@ -243,46 +279,46 @@ function SeekBar() {
 
 	return (
 		<div
+			ref={sliderRef}
 			role="slider"
 			tabIndex={0}
 			aria-label={m.playhead()}
 			aria-valuemin={0}
 			aria-valuemax={Math.round(length * 1000) / 1000}
-			aria-valuenow={Math.round(shown * 1000) / 1000}
-			aria-valuetext={formatPreciseTime(shown)}
+			aria-valuenow={0}
+			aria-valuetext={formatPreciseTime(0)}
 			data-dragging-seek={dragging || undefined}
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
 			onPointerLeave={() => {
-				setHover(null);
+				showHover(null);
 			}}
 			onKeyDown={onKeyDown}
 			className="group/seek relative flex h-6 min-w-16 cursor-pointer touch-none items-center rounded-full"
 		>
 			<div
 				ref={trackRef}
-				className="ease-out relative h-1.5 bg-[var(--track-base)] w-full rounded-full transition-[height] duration-150 group-hover/seek:h-2 group-data-dragging-seek/seek:h-2"
+				className="ease-out relative h-1.5 bg-[var(--track-base)] w-full rounded-full transition-transform duration-150 group-hover/seek:scale-y-[1.33] group-data-dragging-seek/seek:scale-y-[1.33] motion-reduce:transition-none"
 			>
-				{hover !== null && length > 0 && (
-					<div
-						className="absolute inset-y-0 left-0 rounded-full bg-[color-mix(in_srgb,var(--x-fg)_22%,transparent)]"
-						style={{ width: `${(hover / length) * 100}%` }}
-					/>
-				)}
-				<div className="bg-ed absolute inset-y-0 left-0 rounded-full" style={{ width: `${ratio * 100}%` }} />
 				<div
-					className="ease-spring absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 scale-75 rounded-full bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.15),0_2px_6px_rgb(0_0_0/0.3)] transition-transform duration-150 group-hover/seek:scale-100 group-focus-visible/seek:scale-100 group-data-dragging-seek/seek:scale-110 motion-reduce:transition-none"
-					style={{ left: `${ratio * 100}%` }}
+					ref={hoverFillRef}
+					className="pointer-events-none absolute inset-0 origin-left rounded-full bg-[color-mix(in_srgb,var(--x-fg)_22%,transparent)] opacity-0"
+					style={{ transform: 'scaleX(0)' }}
+				/>
+				<div
+					ref={fillRef}
+					className="bg-ed pointer-events-none absolute inset-0 origin-left rounded-full"
+					style={{ transform: 'scaleX(0)' }}
 				/>
 			</div>
-			{hover !== null && length > 0 && (
-				<span
-					className="bg-tip text-tip-ink x-tabular pointer-events-none absolute bottom-full mb-1 -translate-x-1/2 rounded-sm px-1.5 py-0.5 text-caption shadow-[0_0_0_1px_var(--tip-line)] font-medium whitespace-nowrap"
-					style={{ left: `${(hover / length) * 100}%` }}
-				>
-					{formatPreciseTime(hover)}
-				</span>
-			)}
+			<div
+				ref={thumbRef}
+				className="ease-spring pointer-events-none absolute top-1/2 left-0 size-3.5 -translate-x-1/2 -translate-y-1/2 scale-75 rounded-full bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.15),0_2px_6px_rgb(0_0_0/0.3)] transition-transform duration-150 group-hover/seek:scale-100 group-focus-visible/seek:scale-100 group-data-dragging-seek/seek:scale-110 motion-reduce:transition-none"
+			/>
+			<span
+				ref={hoverTipRef}
+				className="bg-tip text-tip-ink x-tabular pointer-events-none absolute bottom-full left-0 mb-1 -translate-x-1/2 rounded-sm px-1.5 py-0.5 text-caption shadow-[0_0_0_1px_var(--tip-line)] font-medium whitespace-nowrap opacity-0"
+			/>
 		</div>
 	);
 }

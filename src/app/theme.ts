@@ -19,12 +19,16 @@ function resolved(): ResolvedTheme {
 
 const listeners = new Set<() => void>();
 
+const notify = () => {
+	for (const listener of listeners) listener();
+};
+
+darkQuery?.addEventListener('change', notify);
+
 function subscribe(listener: () => void) {
 	listeners.add(listener);
-	darkQuery?.addEventListener('change', listener);
 	return () => {
 		listeners.delete(listener);
-		darkQuery?.removeEventListener('change', listener);
 	};
 }
 

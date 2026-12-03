@@ -29,7 +29,7 @@ function bundledFile(family: string): string | undefined {
 }
 
 function fileFamily(bytes: Uint8Array, key: string): string {
-	return register(key, bytes.slice().buffer);
+	return loaded.get(key) ?? register(key, bytes.slice().buffer);
 }
 
 /** A CSS `font-family` showing `choice` as the subtitles will. */

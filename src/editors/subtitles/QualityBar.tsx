@@ -1,5 +1,5 @@
 import { ChevronDown, SlidersHorizontal, TriangleAlert } from 'lucide-react';
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 import { create } from 'zustand';
 import { usePlayback } from '@/media/playback';
 import { m } from '@/paraglide/messages.js';
@@ -81,7 +81,7 @@ function issueLabel(issue: IssueId, rules: Rules): string {
 
 /** The issues of every line of the document shown, worked out again when it or the rules change. */
 export function useLineIssues(): { issues: Map<number, IssueId[]>; label: (issue: IssueId) => string } {
-	const doc = useSubtitleDoc();
+	const doc = useDeferredValue(useSubtitleDoc());
 	const chosen = useRules();
 	const rules = chosen?.rules ?? null;
 	return useMemo(

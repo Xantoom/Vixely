@@ -12,13 +12,13 @@ import { m } from '@/paraglide/messages.js';
 import { Button } from '@/ui/Button';
 import { FieldRow, OptionList, Select } from '@/ui/fields';
 import {
-	applyTiming,
 	exportSubtitleBatch,
 	firstStart,
 	outputFormat,
 	type RateLabel,
 	type ReadFile,
 	readSubtitleFile,
+	shiftTimestamp,
 	useSubtitleBatch,
 } from './batch';
 import { FRAME_RATES, shownCues } from './document';
@@ -118,9 +118,8 @@ function BatchTable({
 				</div>
 				{batch.map((item) => {
 					const { doc } = read.get(item.id) ?? { doc: undefined };
-					const after = doc ? applyTiming(doc, settings) : null;
 					const from = doc ? firstStart(doc) : null;
-					const to = after ? firstStart(after) : null;
+					const to = from !== null ? shiftTimestamp(from, settings) : null;
 					const source = doc ? FORMAT_FILES[doc.format].label : item.format.toUpperCase();
 					const target = doc ? FORMAT_FILES[outputFormat(doc, settings)].label : '';
 					return (

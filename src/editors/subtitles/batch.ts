@@ -64,6 +64,12 @@ export function applyTiming(doc: SubtitleDoc, settings: BatchSettings): Subtitle
 	return retime(retime(doc, scale, 0), 1, settings.shift);
 }
 
+/** O(1) preview of a single timestamp after the batch's frame-rate conversion and shift. */
+export function shiftTimestamp(ms: number, settings: BatchSettings): number {
+	const scale = settings.fromRate === settings.toRate ? 1 : rate(settings.fromRate) / rate(settings.toRate);
+	return Math.max(0, Math.round(ms * scale) + settings.shift);
+}
+
 /** The format a file is written in: pictures stay pictures, whatever is asked. */
 export function outputFormat(doc: SubtitleDoc, settings: BatchSettings): SubtitleFormat {
 	if (doc.format === 'pgs' || settings.format === 'source') return doc.format;

@@ -235,16 +235,40 @@ export function ZoomStage({
 		return { x: Math.min(limitX, Math.max(-limitX, next.x)), y: Math.min(limitY, Math.max(-limitY, next.y)) };
 	};
 
+	const displayWidth = display.width;
+	const displayHeight = display.height;
+	const wheelState = useRef({ fit, width, height, displayWidth, displayHeight, area });
+	useEffect(() => {
+		wheelState.current = { fit, width, height, displayWidth, displayHeight, area };
+	}, [fit, width, height, displayWidth, displayHeight, area]);
+
 	useEffect(() => {
 		const element = areaRef.current;
 		if (!element) return;
+		const clamp = (
+			next: { x: number; y: number },
+			size: { width: number; height: number },
+			box: { width: number; height: number },
+		) => {
+			const limitX = Math.max(0, (size.width + box.width) / 2 - Math.min(size.width, box.width) / 4);
+			const limitY = Math.max(0, (size.height + box.height) / 2 - Math.min(size.height, box.height) / 4);
+			return { x: Math.min(limitX, Math.max(-limitX, next.x)), y: Math.min(limitY, Math.max(-limitY, next.y)) };
+		};
 		const onWheel = (event: WheelEvent) => {
+			const {
+				fit: currentFit,
+				width: w,
+				height: h,
+				displayWidth: dw,
+				displayHeight: dh,
+				area: box,
+			} = wheelState.current;
 			const state = useStageZoom.getState();
-			const current = state.zoom ?? fit;
+			const current = state.zoom ?? currentFit;
 			if (wheelIntent(event) === 'zoom') {
 				event.preventDefault();
 				const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, current * Math.exp(-event.deltaY * 0.0022)));
-				if (state.zoom !== null && backToFit(current, next, fit)) {
+				if (state.zoom !== null && backToFit(current, next, currentFit)) {
 					useStageZoom.setState({ zoom: null, pan: { x: 0, y: 0 } });
 					return;
 				}
@@ -253,31 +277,35 @@ export function ZoomStage({
 				const px = event.clientX - rect.left - rect.width / 2 - state.pan.x;
 				const py = event.clientY - rect.top - rect.height / 2 - state.pan.y;
 				const k = next / current;
-				const size = { width: width * next, height: height * next };
+				const size = { width: w * next, height: h * next };
 				useStageZoom.setState({
 					zoom: next,
 					pan:
-						next <= fit
+						next <= currentFit
 							? { x: 0, y: 0 }
-							: clampPan({ x: state.pan.x - px * (k - 1), y: state.pan.y - py * (k - 1) }, size),
+							: clamp({ x: state.pan.x - px * (k - 1), y: state.pan.y - py * (k - 1) }, size, box),
 				});
 				return;
 			}
-			if (state.zoom === null || state.zoom <= fit) return;
+			if (state.zoom === null || state.zoom <= currentFit) return;
 			event.preventDefault();
 			const sideways = event.shiftKey && event.deltaX === 0;
 			useStageZoom.setState({
-				pan: clampPan({
-					x: state.pan.x - (sideways ? event.deltaY : event.deltaX),
-					y: state.pan.y - (sideways ? 0 : event.deltaY),
-				}),
+				pan: clamp(
+					{
+						x: state.pan.x - (sideways ? event.deltaY : event.deltaX),
+						y: state.pan.y - (sideways ? 0 : event.deltaY),
+					},
+					{ width: dw, height: dh },
+					box,
+				),
 			});
 		};
 		element.addEventListener('wheel', onWheel, { passive: false });
 		return () => {
 			element.removeEventListener('wheel', onWheel);
 		};
-	});
+	}, []);
 
 	const offset = zoomed ? pan : { x: 0, y: 0 };
 	// Moving the zoomed picture around or comparing leaves it as it is: drawn again only for a new
@@ -363,7 +391,7 @@ function HoldButton({ className = '', onPicture = false }: { className?: string;
 			}}
 			className={`aria-pressed:bg-ed aria-pressed:text-ed-ink x-touch-target grid size-9 place-items-center transition-colors duration-150 select-none disabled:cursor-default disabled:opacity-35 ${
 				onPicture
-					? 'rounded-full bg-black/55 text-white backdrop-blur-md'
+					? 'rounded-full bg-black/75 text-white'
 					: 'text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg relative rounded-md'
 			} ${className}`}
 		>
@@ -410,13 +438,28 @@ const SPLIT_STEP = 0.02;
  * along it, or moved with the arrow keys. It stays where it was left between comparisons.
  */
 function CompareLine() {
-	const split = useStageZoom((state) => state.split);
 	const setSplit = useStageZoom((state) => state.setSplit);
+	const sliderRef = useRef<HTMLDivElement>(null);
+	const boxRect = useRef<DOMRect | null>(null);
+
+	useEffect(() => {
+		const el = sliderRef.current;
+		if (!el) return;
+		const sync = (split: number) => {
+			const percent = Math.round(split * 100);
+			el.setAttribute('aria-valuenow', String(percent));
+			el.setAttribute('aria-valuetext', formatPercent(percent));
+		};
+		sync(useStageZoom.getState().split);
+		return useStageZoom.subscribe((state, prev) => {
+			if (state.split !== prev.split) sync(state.split);
+		});
+	}, []);
+
 	const moveTo = (event: ReactPointerEvent<HTMLElement>) => {
-		const box = event.currentTarget.parentElement?.getBoundingClientRect();
+		const box = boxRect.current ?? event.currentTarget.parentElement?.getBoundingClientRect();
 		if (box && box.width > 0) setSplit((event.clientX - box.left) / box.width);
 	};
-	const percent = Math.round(split * 100);
 	return (
 		<>
 			<span className="pointer-events-none absolute top-2 left-2 rounded-sm bg-black/60 px-1.5 py-0.5 text-caption font-medium text-white">
@@ -426,28 +469,33 @@ function CompareLine() {
 				{m.compare_result()}
 			</span>
 			<div
+				ref={sliderRef}
 				role="slider"
 				tabIndex={0}
 				aria-label={m.compare_split()}
 				aria-valuemin={0}
 				aria-valuemax={100}
-				aria-valuenow={percent}
-				aria-valuetext={formatPercent(percent)}
+				aria-valuenow={50}
+				aria-valuetext={formatPercent(50)}
 				data-no-pan
 				onPointerDown={(event) => {
 					if (event.button !== 0) return;
 					event.stopPropagation();
+					boxRect.current = event.currentTarget.parentElement?.getBoundingClientRect() ?? null;
 					event.currentTarget.setPointerCapture(event.pointerId);
 				}}
 				onPointerMove={(event) => {
 					if (event.currentTarget.hasPointerCapture(event.pointerId)) moveTo(event);
+				}}
+				onLostPointerCapture={() => {
+					boxRect.current = null;
 				}}
 				onKeyDown={(event) => {
 					if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 					event.preventDefault();
 					event.stopPropagation();
 					const step = (event.shiftKey ? 5 : 1) * SPLIT_STEP;
-					setSplit(split + (event.key === 'ArrowLeft' ? -step : step));
+					setSplit(useStageZoom.getState().split + (event.key === 'ArrowLeft' ? -step : step));
 				}}
 				className="group absolute inset-y-0 z-10 w-6 -translate-x-1/2 cursor-ew-resize touch-none outline-none"
 				style={{ left: 'var(--split, 50%)' }}

@@ -128,6 +128,7 @@ export function useAudioDoc(): AudioDoc {
 }
 
 export function useAudioUndoState(): { canUndo: boolean; canRedo: boolean } {
-	const history = useAudioEditor((state) => state.history);
-	return { canUndo: canUndo(history), canRedo: canRedo(history) };
+	const undo = useAudioEditor((state) => canUndo(state.history));
+	const redo = useAudioEditor((state) => canRedo(state.history));
+	return { canUndo: undo, canRedo: redo };
 }

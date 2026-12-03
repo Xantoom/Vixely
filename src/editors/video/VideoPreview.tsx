@@ -323,10 +323,9 @@ function FadeVeil() {
 	);
 }
 
-/** The subtitles at the moment playing, following it on their own. */
+/** The subtitles at the moment playing, followed imperatively without React re-renders. */
 function PlayingSubtitles(props: Omit<ComponentProps<typeof SubtitleLayer>, 'time'>) {
-	const time = usePlayback((state) => state.time);
-	return <SubtitleLayer {...props} time={time} />;
+	return <SubtitleLayer {...props} />;
 }
 
 /**
@@ -366,12 +365,14 @@ export function VideoPreview({
 	const crop = effectiveCrop(picture, upright);
 	const region: Rect = cropping ? { x: 0, y: 0, ...bounds } : crop;
 	// Text and stickers shown at this moment; the list changes only when one appears or goes.
-	const visibleKey = usePlayback((state) =>
-		picture.overlays
-			.filter((overlay) => shownAt(overlay, state.time))
-			.map((overlay) => overlay.id)
-			.join(' '),
-	);
+	const visibleKey = usePlayback((state) => {
+		if (picture.overlays.length === 0) return '';
+		let key = '';
+		for (const overlay of picture.overlays) {
+			if (shownAt(overlay, state.time)) key = key ? `${key} ${overlay.id}` : overlay.id;
+		}
+		return key;
+	});
 	const visible = useMemo(
 		() => picture.overlays.filter((overlay) => visibleKey.split(' ').includes(overlay.id)),
 		[picture.overlays, visibleKey],

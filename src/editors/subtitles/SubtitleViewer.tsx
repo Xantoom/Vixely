@@ -1,5 +1,5 @@
 import { Film, Replace, Trash2, TriangleAlert } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Ambient } from '@/editor/Ambient';
 import { AssOverlay } from '@/editor/AssOverlay';
 import { PlayerPicture } from '@/editor/PlayerControls';
@@ -39,30 +39,29 @@ export function SubtitleLayer({
 	onFailed,
 }: {
 	doc: SubtitleDoc;
-	time: number;
+	time?: number;
 	title: string;
 	video: { width: number; height: number } | null;
 	fonts: readonly Uint8Array[];
 	onFailed?: () => void;
 }) {
-	const pictures = doc.format === 'pgs';
-	const frame = subtitleFrame(doc, video);
+	const deferredDoc = useDeferredValue(doc);
+	const pictures = deferredDoc.format === 'pgs';
+	const frame = subtitleFrame(deferredDoc, video);
 	// Converted subtitles get a style sized for the video they play on.
 	const script = useMemo(
-		() => (pictures ? '' : toAssScript(doc, title, video ?? undefined)),
-		[doc, title, video, pictures],
+		() => (pictures ? '' : toAssScript(deferredDoc, title, video ?? undefined)),
+		[deferredDoc, title, video, pictures],
 	);
 	const ready = useScriptFonts(script, fonts);
-	if (pictures) return <PgsOverlay doc={doc} time={time} />;
+	if (pictures) return <PgsOverlay doc={deferredDoc} time={time} />;
 	if (!ready) return null;
 	return (
 		<AssOverlay
 			// Fonts are loaded as the renderer starts: new ones start a new renderer.
 			key={ready.key}
 			script={ready.script}
-			// ASS times are in hundredths, rounded: a line at 1.007 s is written 1.01. The time drawn is
-			// rounded the same way, or the start of such a line (where picking it goes) shows nothing.
-			time={Math.round(time * 100) / 100}
+			time={time}
 			width={frame.width}
 			height={frame.height}
 			fonts={ready.fonts}
@@ -71,10 +70,9 @@ export function SubtitleLayer({
 	);
 }
 
-/** The subtitles at the moment playing: only they follow playback, frame by frame, not the viewer. */
+/** The subtitles at the moment playing: followed imperatively inside AssOverlay / PgsOverlay. */
 function PlayingSubtitleLayer(props: Omit<ComponentProps<typeof SubtitleLayer>, 'time'>) {
-	const time = usePlayback((state) => state.time);
-	return <SubtitleLayer {...props} time={time} />;
+	return <SubtitleLayer {...props} />;
 }
 
 /** The video (or sound) played under subtitles opened from a file: chosen, replaced or removed. */

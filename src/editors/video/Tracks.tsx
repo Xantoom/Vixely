@@ -67,11 +67,13 @@ function trackLabel(track: MuxTrack): string {
 /** What a track is, in a few words: its codec, its channels and bitrate for sound, its lines for subtitles. */
 function useTrackFacts(file: File, track: MuxTrack): string[] {
 	const id = track.kind === 'audio' ? audioId(track.key) : null;
-	const audio = usePlayback((state) =>
-		state.file === file
-			? [...(state.details?.audioTracks ?? []), ...state.addedAudio].find((entry) => entry.id === id)
-			: undefined,
-	);
+	const audio = usePlayback((state) => {
+		if (id === null || state.file !== file) return undefined;
+		return (
+			state.details?.audioTracks.find((entry) => entry.id === id) ??
+			state.addedAudio.find((entry) => entry.id === id)
+		);
+	});
 	const bitrate = useAudioBitrate(file, track.kind === 'audio' && track.added === null ? track.number : null);
 	const lines = useSubtitleProject((state) =>
 		track.subtitle === null
