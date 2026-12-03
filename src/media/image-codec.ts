@@ -23,7 +23,9 @@ export type EncodeRequest =
 	| (EncodeBase & { format: 'png'; lossless: boolean })
 	| (EncodeBase & { format: 'webp' })
 	| (EncodeBase & { format: 'avif'; speed: number })
-	| (EncodeBase & { format: 'jxl'; effort: number });
+	| (EncodeBase & { format: 'jxl'; effort: number })
+	| (EncodeBase & { format: 'bmp' })
+	| (EncodeBase & { format: 'tiff' });
 
 export type CodecRequest =
 	| EncodeRequest

@@ -1,6 +1,6 @@
 import { drawOverlays, loadOverlayAssets } from '@/editor/overlays/draw';
 import { encodeImage } from '@/media/image-codec';
-import { encodeBmp, encodeTiff, ICO_SIZES, jpegQuality, packIco } from '@/media/image-formats';
+import { ICO_SIZES, jpegQuality, packIco } from '@/media/image-formats';
 import type { PhotoMetadata } from '@/media/probe';
 import { outputName } from '@/media/save';
 import { effectiveCrop, fitWithin, type ImageDoc, type Size } from './document';
@@ -123,8 +123,18 @@ export async function exportImage(
 
 	const rgba = await renderPicture(source, doc, size, !info.alpha, settings.sampling);
 	signal?.throwIfAborted();
-	if (settings.format === 'bmp') return new Blob([blobBytes(encodeBmp(rgba, width, height))], { type: info.mime });
-	if (settings.format === 'tiff') return new Blob([blobBytes(encodeTiff(rgba, width, height))], { type: info.mime });
+	if (settings.format === 'bmp' || settings.format === 'tiff') {
+		const bytes = await encodeImage({
+			op: 'encode',
+			format: settings.format,
+			rgba,
+			width,
+			height,
+			quality: 100,
+			exif: new Uint8Array(),
+		});
+		return new Blob([blobBytes(bytes)], { type: info.mime });
+	}
 
 	const exif = exifFor(settings, photo);
 	const encode = async (quality: number, last: boolean): Promise<Blob> => {

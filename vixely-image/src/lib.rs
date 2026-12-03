@@ -26,30 +26,6 @@ pub fn encode_png(rgba: &[u8], width: u32, height: u32, lossy_quality: u8, exif:
 	encode::png(rgba, width, height, (lossy_quality > 0).then_some(lossy_quality), exif).map_err(js_error)
 }
 
-#[wasm_bindgen]
-pub fn encode_avif(
-	rgba: &[u8],
-	width: u32,
-	height: u32,
-	quality: f32,
-	speed: u8,
-	exif: &[u8],
-) -> Result<Vec<u8>, JsError> {
-	encode::avif(rgba, width, height, quality, speed, exif).map_err(js_error)
-}
-
-#[wasm_bindgen]
-pub fn encode_jxl(
-	rgba: &[u8],
-	width: u32,
-	height: u32,
-	quality: f32,
-	effort: u8,
-	exif: &[u8],
-) -> Result<Vec<u8>, JsError> {
-	encode::jxl(rgba, width, height, quality, effort, exif).map_err(js_error)
-}
-
 /// Quality 100 encodes losslessly.
 #[wasm_bindgen]
 pub fn encode_webp(rgba: &[u8], width: u32, height: u32, quality: f32, exif: &[u8]) -> Result<Vec<u8>, JsError> {
@@ -71,15 +47,10 @@ impl DecodedImage {
 	}
 }
 
-/// Decodes BMP, TIFF, ICO or JPEG XL, named by `format` as returned by `sniff`.
+/// Decodes BMP, TIFF and ICO. JPEG XL lives in `vixely-image-next`.
 #[wasm_bindgen]
-pub fn decode_image(bytes: &[u8], format: &str) -> Result<DecodedImage, JsError> {
-	let decoded = if format == "jxl" {
-		decode::jxl(bytes)
-	} else {
-		decode::raster(bytes)
-	}
-	.map_err(js_error)?;
+pub fn decode_image(bytes: &[u8]) -> Result<DecodedImage, JsError> {
+	let decoded = decode::raster(bytes).map_err(js_error)?;
 	Ok(DecodedImage {
 		width: decoded.width,
 		height: decoded.height,

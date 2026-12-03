@@ -5,17 +5,28 @@
  * results are transferred, not copied.
  */
 import type { CodecRequest, CodecResponse } from '@/media/image-codec';
+import { encodeBmp, encodeTiff } from '@/media/image-formats';
 
-/** What both builds offer: the single and multithreaded ones differ only in how they start. */
+/** Core image codecs (JPEG, PNG, WebP, BMP/TIFF/ICO decode). */
 type ImageCodec = Pick<
 	typeof import('@/wasm/vixely-image/vixely_image.js'),
-	'encode_jpeg' | 'encode_png' | 'encode_webp' | 'encode_avif' | 'encode_jxl' | 'decode_image'
+	'encode_jpeg' | 'encode_png' | 'encode_webp' | 'decode_image'
+>;
+/** Next-gen image codecs (AVIF + JPEG XL), loaded lazily only when requested. */
+type NextImageCodec = Pick<
+	typeof import('@/wasm/vixely-image-next/vixely_image_next.js'),
+	'encode_avif' | 'encode_jxl' | 'decode_jxl'
 >;
 type LibHeif = Awaited<ReturnType<typeof import('libheif-js/libheif-wasm/libheif-bundle.mjs').default>>;
 
 let imageCodec: Promise<ImageCodec> | null = null;
 let poolReady: Promise<void> | null = null;
 let initPool: ((threads: number) => Promise<void>) | null = null;
+
+let nextImageCodec: Promise<NextImageCodec> | null = null;
+let nextPoolReady: Promise<void> | null = null;
+let initNextPool: ((threads: number) => Promise<void>) | null = null;
+
 let libheif: Promise<LibHeif> | null = null;
 
 /** Threads for the encoders: enough to matter, few enough to leave the page responsive. */
@@ -32,9 +43,9 @@ function canReserveSharedMemory(): boolean {
 }
 
 /**
- * The multithreaded build where the page may share memory between workers (cross-origin
- * isolated), several times faster for AVIF and JPEG XL; otherwise the single-threaded one.
- * The Rayon thread pool is started lazily only for encoders that actually use it.
+ * Loads the core codec build (JPEG, PNG, WebP, BMP/TIFF/ICO decode). Uses the multithreaded build
+ * when shared memory is available (speeds up lossy PNG quantisation), starting the Rayon pool
+ * lazily on first threaded call.
  */
 async function loadCodecBuild(): Promise<ImageCodec> {
 	if (canReserveSharedMemory()) {
@@ -68,6 +79,46 @@ async function loadImageCodec(threaded: boolean): Promise<ImageCodec> {
 			console.warn('[image-codec] thread pool failed, continuing single-threaded', error);
 		});
 		await poolReady;
+	}
+	return module;
+}
+
+/**
+ * Loads the AVIF + JPEG XL codec build on demand so JPEG/PNG/WebP users never download rav1e or
+ * jxl-encoder/jxl-oxide.
+ */
+async function loadNextCodecBuild(): Promise<NextImageCodec> {
+	if (canReserveSharedMemory()) {
+		try {
+			const module = await import('@/wasm/vixely-image-next-mt/vixely_image_next.js');
+			await module.default();
+			initNextPool = async (threads) => {
+				await module.initThreadPool(threads);
+			};
+			return module;
+		} catch (error) {
+			console.warn('[image-codec-next] threads unavailable, using one', error);
+		}
+	}
+	const module = await import('@/wasm/vixely-image-next/vixely_image_next.js');
+	await module.default();
+	return module;
+}
+
+async function loadNextImageCodec(threaded: boolean): Promise<NextImageCodec> {
+	nextImageCodec ??= loadNextCodecBuild().catch((error: unknown) => {
+		nextImageCodec = null;
+		initNextPool = null;
+		throw error;
+	});
+	const module = await nextImageCodec;
+	if (threaded && initNextPool && THREADS > 1) {
+		const start = initNextPool;
+		nextPoolReady ??= start(THREADS).catch((error: unknown) => {
+			nextPoolReady = null;
+			console.warn('[image-codec-next] thread pool failed, continuing single-threaded', error);
+		});
+		await nextPoolReady;
 	}
 	return module;
 }
@@ -107,12 +158,18 @@ async function decodeHeic(bytes: Uint8Array): Promise<Result> {
 
 async function run(request: CodecRequest): Promise<Result> {
 	if (request.op === 'decode-heic') return decodeHeic(request.bytes);
-	const needsThreads =
-		request.op === 'encode' &&
-		(request.format === 'avif' || request.format === 'jxl' || (request.format === 'png' && !request.lossless));
-	const codec = await loadImageCodec(needsThreads);
 	if (request.op === 'decode') {
-		const decoded = codec.decode_image(request.bytes, request.format);
+		if (request.format === 'jxl') {
+			const codec = await loadNextImageCodec(false);
+			const decoded = codec.decode_jxl(request.bytes);
+			try {
+				return { bytes: decoded.take_rgba(), width: decoded.width, height: decoded.height };
+			} finally {
+				decoded.free();
+			}
+		}
+		const codec = await loadImageCodec(false);
+		const decoded = codec.decode_image(request.bytes);
 		try {
 			return { bytes: decoded.take_rgba(), width: decoded.width, height: decoded.height };
 		} finally {
@@ -121,16 +178,30 @@ async function run(request: CodecRequest): Promise<Result> {
 	}
 	const { rgba, width, height, quality, exif } = request;
 	switch (request.format) {
-		case 'jpeg':
-			return { bytes: codec.encode_jpeg(rgba, width, height, quality, exif) };
-		case 'png':
-			return { bytes: codec.encode_png(rgba, width, height, request.lossless ? 0 : quality, exif) };
-		case 'webp':
-			return { bytes: codec.encode_webp(rgba, width, height, quality, exif) };
-		case 'avif':
+		case 'bmp':
+			return { bytes: encodeBmp(rgba, width, height) };
+		case 'tiff':
+			return { bytes: encodeTiff(rgba, width, height) };
+		case 'avif': {
+			const codec = await loadNextImageCodec(true);
 			return { bytes: codec.encode_avif(rgba, width, height, quality, request.speed, exif) };
-		case 'jxl':
+		}
+		case 'jxl': {
+			const codec = await loadNextImageCodec(true);
 			return { bytes: codec.encode_jxl(rgba, width, height, quality, request.effort, exif) };
+		}
+		case 'jpeg': {
+			const codec = await loadImageCodec(false);
+			return { bytes: codec.encode_jpeg(rgba, width, height, quality, exif) };
+		}
+		case 'png': {
+			const codec = await loadImageCodec(!request.lossless);
+			return { bytes: codec.encode_png(rgba, width, height, request.lossless ? 0 : quality, exif) };
+		}
+		case 'webp': {
+			const codec = await loadImageCodec(false);
+			return { bytes: codec.encode_webp(rgba, width, height, quality, exif) };
+		}
 	}
 }
 

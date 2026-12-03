@@ -1795,17 +1795,26 @@ version = "0.1.0"
 dependencies = [
  "image",
  "imagequant",
- "jxl-encoder",
- "jxl-oxide",
  "kamadak-exif",
  "oxipng",
  "png",
- "ravif",
  "rgb",
  "wasm-bindgen",
  "wasm-bindgen-rayon",
  "zenjpeg",
  "zenwebp",
+]
+
+[[package]]
+name = "vixely-image-next"
+version = "0.1.0"
+dependencies = [
+ "jxl-encoder",
+ "jxl-oxide",
+ "ravif",
+ "rgb",
+ "wasm-bindgen",
+ "wasm-bindgen-rayon",
 ]
 
 [[package]]
