@@ -192,6 +192,8 @@ impl Compressor {
 		if frames == 0 || self.channels == 0 || planar.len() < frames * self.channels {
 			return;
 		}
+		let knee_low_linear = 10.0_f64.powf((self.threshold - COMP_KNEE * 0.5) / 20.0);
+		let makeup_gain = 10.0_f64.powf(self.makeup / 20.0) as f32;
 		for i in 0..frames {
 			let mut peak = 0.0_f64;
 			for c in 0..self.channels {
@@ -199,12 +201,12 @@ impl Compressor {
 			}
 			let coeff = if peak > self.level { self.attack } else { self.release };
 			self.level = coeff * self.level + (1.0 - coeff) * peak;
-			let db = if self.level > 1e-6 {
-				20.0 * self.level.log10()
+			let gain = if self.level <= knee_low_linear {
+				makeup_gain
 			} else {
-				-120.0
+				let db = 20.0 * self.level.log10();
+				10.0_f64.powf((self.makeup - self.reduction(db)) / 20.0) as f32
 			};
-			let gain = 10.0_f64.powf((self.makeup - self.reduction(db)) / 20.0) as f32;
 			for c in 0..self.channels {
 				planar[c * frames + i] *= gain;
 			}

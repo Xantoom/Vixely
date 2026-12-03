@@ -236,16 +236,23 @@ impl TextTrack {
 		let mut durations: Vec<u32> = Vec::new();
 		let mut samples: Vec<Vec<u8>> = Vec::new();
 		let mut time = 0u64;
+		// Sweep-line over sorted lines: O(N) instead of O(N^2) scanning all lines per interval.
+		let mut next_line = 0usize;
+		let mut active: Vec<(u64, &[u8])> = Vec::new();
 		for pair in bounds.windows(2) {
 			let (from, to) = (pair[0], pair[1]);
-			let shown: Vec<&[u8]> = lines
-				.iter()
-				.filter(|&&(start, end, _)| start < to && end > from)
-				.map(|&(_, _, text)| text)
-				.collect();
-			if shown.is_empty() {
+			active.retain(|&(end, _)| end > from);
+			while next_line < lines.len() && lines[next_line].0 < to {
+				let (_, end, text) = lines[next_line];
+				if end > from {
+					active.push((end, text));
+				}
+				next_line += 1;
+			}
+			if active.is_empty() {
 				continue;
 			}
+			let shown: Vec<&[u8]> = active.iter().map(|&(_, text)| text).collect();
 			let text = shown.join(&b"\n"[..]);
 			let text = &text[..text.len().min(u16::MAX as usize)];
 			let mut sample = (text.len() as u16).to_be_bytes().to_vec();

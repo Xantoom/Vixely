@@ -19,6 +19,7 @@ function post(message: ThumbnailMessage) {
 }
 
 interface Opened {
+	input: Input;
 	packets: EncodedPacketSink;
 	canvases: CanvasSink;
 	start: number;
@@ -27,6 +28,7 @@ interface Opened {
 /** The video, once open: requests that come before wait for it. */
 let opened: Promise<Opened> | null = null;
 let generation = 0;
+let wantQueue: Promise<void> = Promise.resolve();
 /** Longest stretch, in seconds, over which every slot gets its exact picture. */
 const EXACT_SPAN = 20;
 
@@ -39,8 +41,12 @@ async function open(file: File, height: number): Promise<Opened> {
 	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 	const track: InputVideoTrack | null = await input.getPrimaryVideoTrack();
 	if ((await track?.getCodec()) === 'prores') (await import('@mediabunny/prores')).registerProresDecoder();
-	if (!track || !(await track.canDecode())) throw new Error('No decodable video');
+	if (!track || !(await track.canDecode())) {
+		input.dispose();
+		throw new Error('No decodable video');
+	}
 	return {
+		input,
 		packets: new EncodedPacketSink(track),
 		canvases: new CanvasSink(track, { height, fit: 'contain', poolSize: 1 }),
 		start: await track.getFirstTimestamp(),
@@ -142,6 +148,13 @@ async function want(run: number, times: number[]) {
 self.onmessage = (event: MessageEvent<ThumbnailRequest>) => {
 	const request = event.data;
 	if (request.type === 'open') {
+		const previous = opened;
+		if (previous)
+			void previous
+				.then((entry) => {
+					entry.input.dispose();
+				})
+				.catch(() => undefined);
 		opened = open(request.file, request.height);
 		opened.catch(() => {
 			post({ type: 'failed' });
@@ -149,5 +162,11 @@ self.onmessage = (event: MessageEvent<ThumbnailRequest>) => {
 		return;
 	}
 	generation = request.generation;
-	want(request.generation, request.times).catch(() => undefined);
+	// Serialize want() runs so concurrent timeline zooms never race on CanvasSink(poolSize: 1).
+	wantQueue = wantQueue
+		.then(async () => {
+			if (request.generation !== generation) return;
+			await want(request.generation, request.times);
+		})
+		.catch(() => undefined);
 };

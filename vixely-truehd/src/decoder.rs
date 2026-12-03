@@ -54,14 +54,15 @@ impl TrueHd {
 				}
 			};
 			let layout = (decoded.channel_count, decoded.sampling_frequency);
-			let unit = interleave(&decoded);
 			// A change of layout ends the sound decoded so far, which goes first.
 			if layout != self.layout && !samples.is_empty() {
+				let mut unit = Vec::with_capacity(decoded.sample_length * decoded.channel_count);
+				interleave_into(&decoded, &mut unit);
 				self.carried = Some((layout, unit));
 				break;
 			}
 			self.layout = layout;
-			samples.extend(unit);
+			interleave_into(&decoded, &mut samples);
 		}
 		samples
 	}
@@ -72,12 +73,13 @@ impl TrueHd {
 	}
 }
 
-fn interleave(decoded: &DecodedAccessUnit) -> Vec<f32> {
-	decoded.pcm_data[..decoded.sample_length]
-		.iter()
-		.flat_map(|frame| &frame[..decoded.channel_count])
-		.map(|&sample| sample as f32 * SCALE)
-		.collect()
+fn interleave_into(decoded: &DecodedAccessUnit, out: &mut Vec<f32>) {
+	out.reserve(decoded.sample_length * decoded.channel_count);
+	for frame in &decoded.pcm_data[..decoded.sample_length] {
+		for &sample in &frame[..decoded.channel_count] {
+			out.push(sample as f32 * SCALE);
+		}
+	}
 }
 
 #[cfg(test)]

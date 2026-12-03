@@ -22,8 +22,9 @@ struct Resampler {
 	/// Input position of the next output sample, from the start of `buffer`.
 	position: f64,
 	buffer: Vec<f32>,
-	/// The kernel sampled `PHASES` times per input sample, from −RADIUS to +RADIUS.
-	table: Vec<f32>,
+	/// Contiguous polyphase rows `phases[p][k]` for `p in 0..=PHASES` so the 32-tap dot product
+	/// auto-vectorizes cleanly to WASM simd128 (`f32x4`).
+	phases: Vec<[f32; 2 * RADIUS]>,
 	scale: f32,
 }
 
@@ -33,7 +34,7 @@ impl Resampler {
 		// Going down, the kernel widens to cut what the lower rate can't hold.
 		let cutoff = (1.0 / step).min(1.0) * 0.97;
 		let size = 2 * RADIUS * PHASES + 1;
-		let table = (0..size)
+		let raw: Vec<f32> = (0..size)
 			.map(|index| {
 				let x = index as f64 / PHASES as f64 - RADIUS as f64;
 				let sinc = if x.abs() < 1e-9 {
@@ -47,12 +48,19 @@ impl Resampler {
 				(sinc * window) as f32
 			})
 			.collect();
+		let mut phases = vec![[0.0f32; 2 * RADIUS]; PHASES + 1];
+		for (p, row) in phases.iter_mut().enumerate() {
+			for (k, weight) in row.iter_mut().enumerate() {
+				let at = (k + 1) * PHASES - p;
+				*weight = raw.get(at).copied().unwrap_or(0.0);
+			}
+		}
 		Resampler {
 			step,
 			position: RADIUS as f64,
 			// Silence before the start, so the first samples have their whole window.
 			buffer: vec![0.0; RADIUS],
-			table,
+			phases,
 			scale: cutoff as f32,
 		}
 	}
@@ -62,13 +70,12 @@ impl Resampler {
 		while (self.position.floor() as usize) + RADIUS < self.buffer.len() {
 			let base = self.position.floor() as usize;
 			let fraction = self.position - base as f64;
+			let p = (fraction * PHASES as f64).round().clamp(0.0, PHASES as f64) as usize;
+			let weights = &self.phases[p];
+			let samples = &self.buffer[base + 1 - RADIUS..base + 1 + RADIUS];
 			let mut sum = 0.0f32;
 			for k in 0..2 * RADIUS {
-				// Input sample base − RADIUS + 1 + k, at distance d = k + 1 − RADIUS − fraction.
-				let distance = (k + 1) as f64 - RADIUS as f64 - fraction;
-				let at = ((distance + RADIUS as f64) * PHASES as f64).round() as usize;
-				let weight = self.table.get(at).copied().unwrap_or(0.0);
-				sum += self.buffer[base + 1 + k - RADIUS] * weight;
+				sum += samples[k] * weights[k];
 			}
 			output.push(sum * self.scale);
 			self.position += self.step;

@@ -95,13 +95,17 @@ class LoudnessWriter {
 			const pieceEnd = Math.min(end, boundary - origin);
 			const length = pieceEnd - i;
 			if (length > 0) {
-				if (this.scratch.length < length * planes.length)
-					this.scratch = new Float32Array(length * planes.length);
-				const planar = this.scratch.subarray(0, length * planes.length);
-				planes.forEach((plane, c) => {
-					planar.set(plane.subarray(i, pieceEnd), c * length);
-				});
-				this.meter.add(planar, length);
+				if (planes.length === 1 && planes[0]) {
+					this.meter.add(planes[0].subarray(i, pieceEnd), length);
+				} else {
+					if (this.scratch.length < length * planes.length)
+						this.scratch = new Float32Array(length * planes.length);
+					const planar = this.scratch.subarray(0, length * planes.length);
+					planes.forEach((plane, c) => {
+						planar.set(plane.subarray(i, pieceEnd), c * length);
+					});
+					this.meter.add(planar, length);
+				}
 			}
 			i = pieceEnd;
 			if (origin + i >= boundary) {

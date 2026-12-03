@@ -1,7 +1,9 @@
+import { onFilesClosed } from './session';
+
 /**
  * Client for the image codec worker: jpegli, PNG (lossless or palette), WebP, AVIF and JPEG XL
  * encoding, and decoding of formats browsers can't read. The worker and its WebAssembly module
- * load on first use only.
+ * load on first use only and are terminated when idle so WASM linear memory is reclaimed.
  */
 
 interface EncodeBase {
@@ -34,11 +36,38 @@ export type CodecResponse =
 
 type Pending = { resolve: (response: Extract<CodecResponse, { ok: true }>) => void; reject: (error: Error) => void };
 
+const IDLE_TIMEOUT_MS = 45_000;
 let worker: Worker | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
 const pending = new Map<number, Pending>();
 let nextId = 1;
 
+function terminateIfIdle() {
+	if (idleTimer !== null) {
+		clearTimeout(idleTimer);
+		idleTimer = null;
+	}
+	if (worker && pending.size === 0) {
+		worker.terminate();
+		worker = null;
+	}
+}
+
+function scheduleIdleTerminate() {
+	if (idleTimer !== null) clearTimeout(idleTimer);
+	if (pending.size > 0) return;
+	idleTimer = setTimeout(terminateIfIdle, IDLE_TIMEOUT_MS);
+}
+
+onFilesClosed(() => {
+	terminateIfIdle();
+});
+
 function getWorker(): Worker {
+	if (idleTimer !== null) {
+		clearTimeout(idleTimer);
+		idleTimer = null;
+	}
 	if (worker) return worker;
 	worker = new Worker(new URL('../workers/image-codec.worker.ts', import.meta.url), { type: 'module' });
 	worker.addEventListener('message', (event: MessageEvent<CodecResponse>) => {
@@ -48,10 +77,12 @@ function getWorker(): Worker {
 		pending.delete(response.id);
 		if (response.ok) waiting.resolve(response);
 		else waiting.reject(new Error(response.error));
+		scheduleIdleTerminate();
 	});
 	worker.addEventListener('error', (event) => {
 		for (const waiting of pending.values()) waiting.reject(new Error(event.message));
 		pending.clear();
+		worker?.terminate();
 		worker = null;
 	});
 	return worker;

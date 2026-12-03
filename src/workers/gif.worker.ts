@@ -13,17 +13,28 @@ type GifModule = Pick<
 const THREADS = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 1) - 1));
 
 let loading: Promise<GifModule> | null = null;
+let loadedThreaded = false;
 let poolReady: Promise<void> | null = null;
 let initPool: ((threads: number) => Promise<void>) | null = null;
 
-async function loadBuild(): Promise<GifModule> {
-	if (self.crossOriginIsolated) {
+function canReserveSharedMemory(): boolean {
+	if (!self.crossOriginIsolated || THREADS <= 1) return false;
+	try {
+		return new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true }).buffer instanceof SharedArrayBuffer;
+	} catch {
+		return false;
+	}
+}
+
+async function loadBuild(threaded: boolean): Promise<GifModule> {
+	if (threaded && canReserveSharedMemory()) {
 		try {
 			const module = await import('@/wasm/vixely-gif-mt/vixely_gif.js');
 			await module.default();
 			initPool = async (threads) => {
 				await module.initThreadPool(threads);
 			};
+			loadedThreaded = true;
 			return module;
 		} catch (error) {
 			console.warn('[gif] threads unavailable, using one', error);
@@ -35,11 +46,13 @@ async function loadBuild(): Promise<GifModule> {
 }
 
 async function load(threaded = false): Promise<GifModule> {
-	loading ??= loadBuild().catch((error: unknown) => {
-		loading = null;
-		initPool = null;
-		throw error;
-	});
+	if (!loading || (threaded && !loadedThreaded && canReserveSharedMemory())) {
+		loading = loadBuild(threaded).catch((error: unknown) => {
+			loading = null;
+			initPool = null;
+			throw error;
+		});
+	}
 	const module = await loading;
 	if (threaded && initPool && THREADS > 1) {
 		const start = initPool;

@@ -69,41 +69,22 @@ fn embed_jpeg_exif(jpeg: Vec<u8>, exif: &[u8]) -> Vec<u8> {
 	out
 }
 
-/// Inserts an `eXIf` chunk before the first `IDAT`, as the PNG specification requires.
-fn embed_png_exif(png: Vec<u8>, exif: &[u8]) -> Vec<u8> {
-	if exif.is_empty() {
-		return png;
-	}
-	let mut at = 8;
-	while at + 8 <= png.len() {
-		let length = u32::from_be_bytes([png[at], png[at + 1], png[at + 2], png[at + 3]]) as usize;
-		if &png[at + 4..at + 8] == b"IDAT" {
-			break;
-		}
-		at += 12 + length;
-	}
-	let mut chunk = Vec::with_capacity(exif.len() + 12);
-	chunk.extend_from_slice(&(exif.len() as u32).to_be_bytes());
-	chunk.extend_from_slice(b"eXIf");
-	chunk.extend_from_slice(exif);
-	let mut crc = crc32fast::Hasher::new();
-	crc.update(b"eXIf");
-	crc.update(exif);
-	chunk.extend_from_slice(&crc.finalize().to_be_bytes());
-	let mut out = Vec::with_capacity(png.len() + chunk.len());
-	out.extend_from_slice(&png[..at]);
-	out.extend_from_slice(&chunk);
-	out.extend_from_slice(&png[at..]);
-	out
-}
-
 fn is_opaque(rgba: &[u8]) -> bool {
 	rgba.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255)
 }
 
+/// Strips the alpha channel from an opaque RGBA buffer in a single exact allocation.
+fn rgba_to_rgb(rgba: &[u8]) -> Vec<u8> {
+	let mut rgb = Vec::with_capacity((rgba.len() / 4) * 3);
+	for p in rgba.as_chunks::<4>().0 {
+		rgb.extend_from_slice(&[p[0], p[1], p[2]]);
+	}
+	rgb
+}
+
 /// PNG. With `lossy_quality` set (1 to 100), colours are reduced to a palette of at most 256 by
 /// libimagequant, with dithering: typically 60 to 80 % smaller and hard to tell apart. Either way
-/// oxipng then searches for the smallest lossless encoding of the result.
+/// oxipng directly encodes and searches for the smallest lossless encoding of the result.
 pub fn png(
 	rgba: &[u8],
 	width: u32,
@@ -112,32 +93,15 @@ pub fn png(
 	exif: &[u8],
 ) -> Result<Vec<u8>, EncodeError> {
 	check_size(rgba, width, height)?;
-	let mut out = Vec::new();
-	match lossy_quality {
+	let mut raw = match lossy_quality {
 		None => {
 			let opaque = is_opaque(rgba);
-			let mut encoder = png::Encoder::new(&mut out, width, height);
-			encoder.set_color(if opaque {
-				png::ColorType::Rgb
+			let (color_type, data) = if opaque {
+				(oxipng::ColorType::RGB { transparent_color: None }, rgba_to_rgb(rgba))
 			} else {
-				png::ColorType::Rgba
-			});
-			encoder.set_depth(png::BitDepth::Eight);
-			encoder.set_compression(png::Compression::Fast);
-			encoder.set_filter(png::Filter::Adaptive);
-			let mut writer = encoder.write_header().map_err(fail)?;
-			if opaque {
-				let rgb: Vec<u8> = rgba
-					.as_chunks::<4>()
-					.0
-					.iter()
-					.flat_map(|p| [p[0], p[1], p[2]])
-					.collect();
-				writer.write_image_data(&rgb).map_err(fail)?;
-			} else {
-				writer.write_image_data(rgba).map_err(fail)?;
-			}
-			writer.finish().map_err(fail)?;
+				(oxipng::ColorType::RGBA, rgba.to_vec())
+			};
+			oxipng::RawImage::new(width, height, color_type, oxipng::BitDepth::Eight, data).map_err(fail)?
 		}
 		Some(quality) => {
 			let mut attributes = imagequant::new();
@@ -150,28 +114,30 @@ pub fn png(
 			let mut result = attributes.quantize(&mut image).map_err(fail)?;
 			result.set_dithering_level(1.0).map_err(fail)?;
 			let (palette, indices) = result.remapped(&mut image).map_err(fail)?;
-
-			let mut encoder = png::Encoder::new(&mut out, width, height);
-			encoder.set_color(png::ColorType::Indexed);
-			encoder.set_depth(png::BitDepth::Eight);
-			encoder.set_palette(palette.iter().flat_map(|c| [c.r, c.g, c.b]).collect::<Vec<u8>>());
-			if palette.iter().any(|c| c.a < 255) {
-				encoder.set_trns(palette.iter().map(|c| c.a).collect::<Vec<u8>>());
-			}
-			encoder.set_compression(png::Compression::Fast);
-			encoder.set_filter(png::Filter::NoFilter);
-			let mut writer = encoder.write_header().map_err(fail)?;
-			writer.write_image_data(&indices).map_err(fail)?;
-			writer.finish().map_err(fail)?;
+			let oxipng_palette: Vec<oxipng::RGBA8> = palette
+				.into_iter()
+				.map(|c| oxipng::RGBA8::new(c.r, c.g, c.b, c.a))
+				.collect();
+			oxipng::RawImage::new(
+				width,
+				height,
+				oxipng::ColorType::Indexed {
+					palette: oxipng_palette,
+				},
+				oxipng::BitDepth::Eight,
+				indices,
+			)
+			.map_err(fail)?
 		}
+	};
+	if !exif.is_empty() {
+		raw.add_png_chunk(*b"eXIf", exif.to_vec());
 	}
-	Ok(embed_png_exif(optimize_png(&out)?, exif))
-}
-
-/// oxipng preset 2: tries the filters and compression strategies that matter most, in about the
-/// time the encode itself takes. Higher presets gain little for much longer runs.
-fn optimize_png(png: &[u8]) -> Result<Vec<u8>, EncodeError> {
-	oxipng::optimize_from_memory(png, &oxipng::Options::from_preset(2)).map_err(fail)
+	let mut options = oxipng::Options::from_preset(2);
+	if !exif.is_empty() {
+		options.strip = oxipng::StripChunks::None;
+	}
+	raw.create_optimized_png(&options).map_err(fail)
 }
 
 /// AVIF with rav1e. `speed` goes from 1 (slowest, smallest) to 10 (fastest).
@@ -204,12 +170,7 @@ pub fn webp(rgba: &[u8], width: u32, height: u32, quality: f32, exif: &[u8]) -> 
 	let quality = quality.clamp(1.0, 100.0);
 	let rgb: Vec<u8>;
 	let (pixels, layout) = if is_opaque(rgba) {
-		rgb = rgba
-			.as_chunks::<4>()
-			.0
-			.iter()
-			.flat_map(|p| [p[0], p[1], p[2]])
-			.collect();
+		rgb = rgba_to_rgb(rgba);
 		(&rgb[..], PixelLayout::Rgb8)
 	} else {
 		(rgba, PixelLayout::Rgba8)
@@ -268,12 +229,7 @@ pub fn jxl(
 	let opaque = is_opaque(rgba);
 	let rgb: Vec<u8>;
 	let (pixels, layout) = if opaque {
-		rgb = rgba
-			.as_chunks::<4>()
-			.0
-			.iter()
-			.flat_map(|p| [p[0], p[1], p[2]])
-			.collect();
+		rgb = rgba_to_rgb(rgba);
 		(&rgb[..], PixelLayout::Rgb8)
 	} else {
 		(rgba, PixelLayout::Rgba8)

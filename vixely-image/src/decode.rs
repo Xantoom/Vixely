@@ -31,19 +31,28 @@ pub fn jxl(bytes: &[u8]) -> Result<Decoded, EncodeError> {
 	let render = image.render_frame(0).map_err(fail)?;
 	let mut stream = render.stream();
 	let (width, height, channels) = (stream.width(), stream.height(), stream.channels() as usize);
-	let mut samples = vec![0f32; width as usize * height as usize * channels];
-	stream.write_to_buffer(&mut samples);
-
-	let to_byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-	let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
-	for pixel in samples.chunks_exact(channels) {
-		let (r, g, b, a) = match channels {
-			1 => (pixel[0], pixel[0], pixel[0], 1.0),
-			2 => (pixel[0], pixel[0], pixel[0], pixel[1]),
-			3 => (pixel[0], pixel[1], pixel[2], 1.0),
-			_ => (pixel[0], pixel[1], pixel[2], pixel[3]),
-		};
-		rgba.extend_from_slice(&[to_byte(r), to_byte(g), to_byte(b), to_byte(a)]);
+	let pixel_count = width as usize * height as usize;
+	if channels == 4 {
+		// Stream u8 directly into the output RGBA buffer (5x less peak WASM memory than Vec<f32>).
+		let mut rgba = vec![0u8; pixel_count * 4];
+		stream.write_to_buffer(&mut rgba);
+		return Ok(Decoded { width, height, rgba });
+	}
+	let mut rgba = Vec::with_capacity(pixel_count * 4);
+	let mut row = vec![0u8; width as usize * channels];
+	while rgba.len() < pixel_count * 4 {
+		let written = stream.write_to_buffer(&mut row);
+		if written == 0 {
+			break;
+		}
+		for pixel in row[..written].chunks_exact(channels) {
+			match channels {
+				1 => rgba.extend_from_slice(&[pixel[0], pixel[0], pixel[0], 255]),
+				2 => rgba.extend_from_slice(&[pixel[0], pixel[0], pixel[0], pixel[1]]),
+				3 => rgba.extend_from_slice(&[pixel[0], pixel[1], pixel[2], 255]),
+				_ => rgba.extend_from_slice(&[pixel[0], pixel[1], pixel[2], pixel[3]]),
+			}
+		}
 	}
 	Ok(Decoded { width, height, rgba })
 }

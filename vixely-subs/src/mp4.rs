@@ -332,12 +332,15 @@ fn sample_table(stbl: &[u8]) -> Option<Vec<Sample>> {
 
 	let mut samples = Vec::with_capacity(count);
 	let mut index = 0usize;
+	let mut run_idx = 0usize;
 	for (chunk_index, &chunk_offset) in chunks.iter().enumerate() {
 		let chunk_number = chunk_index as u32 + 1;
+		while run_idx + 1 < runs.len() && runs[run_idx + 1].0 <= chunk_number {
+			run_idx += 1;
+		}
 		let per_chunk = runs
-			.iter()
-			.rev()
-			.find(|(first, _)| *first <= chunk_number)
+			.get(run_idx)
+			.filter(|(first, _)| *first <= chunk_number)
 			.map(|r| r.1)
 			.unwrap_or(0);
 		let mut offset = chunk_offset;

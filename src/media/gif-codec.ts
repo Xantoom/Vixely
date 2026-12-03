@@ -112,6 +112,7 @@ export class GifEncoder {
 				if (message.type === 'gif' || message.type === 'error') this.worker.terminate();
 			};
 			this.worker.onerror = () => {
+				this.worker.terminate();
 				reject(new Error('The GIF encoder failed.'));
 			};
 		});
@@ -219,6 +220,10 @@ export async function trimGif(file: File, start: number, end: number, repeat: nu
 			if (message.type === 'gif') resolve(message.bytes);
 			else if (message.type === 'error') reject(new Error(message.message));
 			worker.terminate();
+		};
+		worker.onerror = () => {
+			worker.terminate();
+			reject(new Error('The GIF trimmer failed.'));
 		};
 		const request: GifRequest = { type: 'trim', bytes, start, end, repeat };
 		worker.postMessage(request, [bytes]);

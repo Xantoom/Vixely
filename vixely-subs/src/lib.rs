@@ -661,6 +661,8 @@ pub fn pgs_mkv_packets(starts: &[f64], ends: &[f64], offsets: &[u32], data: &[u8
 pub struct RemuxPlan {
 	plan: mux::Plan,
 	streams: Vec<mux::Stream>,
+	/// Unwrapped Matroska AttachedFile children accumulated before wrapping once in `Remuxer::new`.
+	pending_attachments: Vec<u8>,
 }
 
 #[wasm_bindgen]
@@ -723,19 +725,18 @@ impl RemuxPlan {
 
 	/// Writes this whole Attachments element (from `attachments_element`) in the new file.
 	pub fn set_attachments(&mut self, element: Vec<u8>) {
+		self.pending_attachments.clear();
 		self.plan.attachments = Some(element);
 	}
 
-	/// Appends a file (such as a font) to the Matroska Attachments element.
+	/// Appends a file (such as a font) to the Matroska Attachments element in O(1) amortized time.
 	pub fn add_attachment(&mut self, name: String, mime: String, data: &[u8], uid: f64) {
-		let mut content = self
-			.plan
-			.attachments
-			.as_deref()
-			.map(|existing| mux::attachments_content(existing).to_vec())
-			.unwrap_or_default();
-		content.extend(mux::attached_file(&name, &mime, data, uid as u64));
-		self.plan.attachments = Some(mux::attachments(&content));
+		if let Some(existing) = self.plan.attachments.take() {
+			self.pending_attachments
+				.extend_from_slice(mux::attachments_content(&existing));
+		}
+		self.pending_attachments
+			.extend_from_slice(&mux::attached_file(&name, &mime, data, uid as u64));
 	}
 
 	/// Gives the file this title, as players show it; empty removes the source's.
@@ -791,7 +792,11 @@ pub struct Remuxer {
 impl Remuxer {
 	/// Lays the file out; `progress(share)` follows the reading of the source.
 	#[wasm_bindgen(constructor)]
-	pub fn new(read: Function, size: f64, plan: &RemuxPlan, progress: &Function) -> Result<Remuxer, JsError> {
+	pub fn new(read: Function, size: f64, plan: &mut RemuxPlan, progress: &Function) -> Result<Remuxer, JsError> {
+		if !plan.pending_attachments.is_empty() {
+			plan.plan.attachments = Some(mux::attachments(&plan.pending_attachments));
+			plan.pending_attachments.clear();
+		}
 		let mut report = |share: f64| {
 			let _ = progress.call1(&JsValue::NULL, &JsValue::from_f64(share));
 		};

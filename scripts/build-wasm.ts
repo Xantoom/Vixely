@@ -106,6 +106,7 @@ async function build(crate: Crate): Promise<void> {
 					// allowed to grow to 4 GB for large pictures.
 					RUSTFLAGS: [
 						'-C target-feature=+atomics,+bulk-memory,+mutable-globals,+simd128',
+						'-Zunstable-options -Cpanic=immediate-abort',
 						// A memory the workers share, with the thread-local storage wasm-bindgen sets up.
 						...[
 							'--shared-memory',

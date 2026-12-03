@@ -262,7 +262,7 @@ impl ApngWriter {
 	}
 
 	/// Adds a frame shown for `delay` milliseconds.
-	pub fn add_frame(&mut self, rgba: &[u8], delay: f64) -> Result<(), JsError> {
+	pub fn add_frame(&mut self, rgba: Vec<u8>, delay: f64) -> Result<(), JsError> {
 		if rgba.len() != (self.width * self.height * 4) as usize {
 			return Err(JsError::new("The frame size doesn't match the animation."));
 		}
@@ -270,20 +270,24 @@ impl ApngWriter {
 		self.writer.set_frame_delay(delay, 1000).map_err(js_error)?;
 		// An unchanged frame still needs a pixel: it only lengthens what shows.
 		let (x, y, w, h) = match &self.previous {
-			Some(previous) => changed_area(previous, rgba, self.width, self.height).unwrap_or((0, 0, 1, 1)),
+			Some(previous) => changed_area(previous, &rgba, self.width, self.height).unwrap_or((0, 0, 1, 1)),
 			None => (0, 0, self.width, self.height),
 		};
 		self.writer.reset_frame_position().map_err(js_error)?;
 		self.writer.set_frame_dimension(w, h).map_err(js_error)?;
 		self.writer.set_frame_position(x, y).map_err(js_error)?;
-		let stride = (self.width * 4) as usize;
-		let mut area = Vec::with_capacity((w * h * 4) as usize);
-		for row in y..y + h {
-			let start = row as usize * stride + x as usize * 4;
-			area.extend_from_slice(&rgba[start..start + (w * 4) as usize]);
+		if x == 0 && y == 0 && w == self.width && h == self.height {
+			self.writer.write_image_data(&rgba).map_err(js_error)?;
+		} else {
+			let stride = (self.width * 4) as usize;
+			let mut area = Vec::with_capacity((w * h * 4) as usize);
+			for row in y..y + h {
+				let start = row as usize * stride + x as usize * 4;
+				area.extend_from_slice(&rgba[start..start + (w * 4) as usize]);
+			}
+			self.writer.write_image_data(&area).map_err(js_error)?;
 		}
-		self.writer.write_image_data(&area).map_err(js_error)?;
-		self.previous = Some(rgba.to_vec());
+		self.previous = Some(rgba);
 		Ok(())
 	}
 
@@ -399,7 +403,10 @@ fn trim(bytes: &[u8], start: f64, end: f64, repeat: i32) -> Result<Vec<u8>, Stri
 	while let Some(frame) = decoder.read_next_frame().map_err(|error| error.to_string())? {
 		let (from, to) = (clock, clock + played_delay(frame.delay));
 		clock = to;
-		screen.blit_frame(frame).map_err(|error| error.to_string())?;
+		// Only composite onto the virtual screen until the first kept frame is written.
+		if written == 0 {
+			screen.blit_frame(frame).map_err(|error| error.to_string())?;
+		}
 		index += 1;
 		if to <= start {
 			continue;
@@ -418,6 +425,8 @@ fn trim(bytes: &[u8], start: f64, end: f64, repeat: i32) -> Result<Vec<u8>, Stri
 			rebuilt.delay = delay;
 			rebuilt.dispose = gif::DisposalMethod::Keep;
 			encoder.write_frame(&rebuilt).map_err(|error| error.to_string())?;
+		} else if frame.delay == delay {
+			encoder.write_frame(frame).map_err(|error| error.to_string())?;
 		} else {
 			let mut copy = frame.clone();
 			copy.delay = delay;
@@ -505,7 +514,7 @@ mod tests {
 		let frames = [frame(64, 32, (0, 0)), frame(64, 32, (20, 10)), frame(64, 32, (40, 20))];
 		let mut writer = ApngWriter::new(64, 32, 3, 0).unwrap();
 		for rgba in &frames {
-			writer.add_frame(rgba, 100.0).unwrap();
+			writer.add_frame(rgba.clone(), 100.0).unwrap();
 		}
 		let bytes = writer.finish().unwrap();
 		let decoder = image::codecs::png::PngDecoder::new(Cursor::new(bytes)).unwrap();

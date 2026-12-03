@@ -14,21 +14,36 @@ type ImageCodec = Pick<
 type LibHeif = Awaited<ReturnType<typeof import('libheif-js/libheif-wasm/libheif-bundle.mjs').default>>;
 
 let imageCodec: Promise<ImageCodec> | null = null;
+let poolReady: Promise<void> | null = null;
+let initPool: ((threads: number) => Promise<void>) | null = null;
 let libheif: Promise<LibHeif> | null = null;
 
 /** Threads for the encoders: enough to matter, few enough to leave the page responsive. */
 const THREADS = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 1) - 1));
 
+/** Checks whether the browser can reserve the MT build's shared WebAssembly memory before downloading it. */
+function canReserveSharedMemory(): boolean {
+	if (!self.crossOriginIsolated || THREADS <= 1) return false;
+	try {
+		return new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true }).buffer instanceof SharedArrayBuffer;
+	} catch {
+		return false;
+	}
+}
+
 /**
  * The multithreaded build where the page may share memory between workers (cross-origin
  * isolated), several times faster for AVIF and JPEG XL; otherwise the single-threaded one.
+ * The Rayon thread pool is started lazily only for encoders that actually use it.
  */
 async function loadCodecBuild(): Promise<ImageCodec> {
-	if (self.crossOriginIsolated && THREADS > 1) {
+	if (canReserveSharedMemory()) {
 		try {
 			const module = await import('@/wasm/vixely-image-mt/vixely_image.js');
 			await module.default();
-			await module.initThreadPool(THREADS);
+			initPool = async (threads) => {
+				await module.initThreadPool(threads);
+			};
 			return module;
 		} catch (error) {
 			console.warn('[image-codec] threads unavailable, using one', error);
@@ -39,12 +54,22 @@ async function loadCodecBuild(): Promise<ImageCodec> {
 	return module;
 }
 
-async function loadImageCodec(): Promise<ImageCodec> {
+async function loadImageCodec(threaded: boolean): Promise<ImageCodec> {
 	imageCodec ??= loadCodecBuild().catch((error: unknown) => {
 		imageCodec = null;
+		initPool = null;
 		throw error;
 	});
-	return imageCodec;
+	const module = await imageCodec;
+	if (threaded && initPool && THREADS > 1) {
+		const start = initPool;
+		poolReady ??= start(THREADS).catch((error: unknown) => {
+			poolReady = null;
+			console.warn('[image-codec] thread pool failed, continuing single-threaded', error);
+		});
+		await poolReady;
+	}
+	return module;
 }
 
 async function loadLibHeif(): Promise<LibHeif> {
@@ -82,7 +107,10 @@ async function decodeHeic(bytes: Uint8Array): Promise<Result> {
 
 async function run(request: CodecRequest): Promise<Result> {
 	if (request.op === 'decode-heic') return decodeHeic(request.bytes);
-	const codec = await loadImageCodec();
+	const needsThreads =
+		request.op === 'encode' &&
+		(request.format === 'avif' || request.format === 'jxl' || (request.format === 'png' && !request.lossless));
+	const codec = await loadImageCodec(needsThreads);
 	if (request.op === 'decode') {
 		const decoded = codec.decode_image(request.bytes, request.format);
 		try {
