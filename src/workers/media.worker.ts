@@ -23,6 +23,9 @@ async function boot(role: string): Promise<void> {
 		case 'audio-export':
 			attach = (await import('./audio-export.worker')).attachAudioExportWorker;
 			break;
+		case 'video-export':
+			attach = (await import('./video-export.worker')).attachVideoExportWorker;
+			break;
 		default:
 			throw new Error(`Unknown media worker role: ${role}`);
 	}

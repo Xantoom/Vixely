@@ -139,6 +139,8 @@ export interface ScratchFile {
 	target: Target;
 	/** Appends bytes directly to the scratch file. */
 	append: (data: Uint8Array) => Promise<void>;
+	/** For worker-bridged StreamTarget writes at an arbitrary byte offset. */
+	writeChunk?: (chunk: StreamTargetChunk) => Promise<void>;
 	/** The file once the output is finalized. */
 	file: () => Promise<File>;
 	remove: () => Promise<void>;
@@ -158,6 +160,7 @@ export async function openScratchFile(name: string, type = ''): Promise<ScratchF
 		return {
 			target: new StreamTarget(forwardWrites(writable), { chunked: true, chunkSize: CHUNK_SIZE }),
 			append: async (data) => writing(writable.write(writableBytes(data))),
+			writeChunk: async (chunk) => writing(writable.write(chunk)),
 			file: async () => {
 				if (!closed) await writable.close();
 				closed = true;
@@ -175,13 +178,26 @@ export async function openScratchFile(name: string, type = ''): Promise<ScratchF
 	}
 	const target = new BufferTarget();
 	const parts: Uint8Array<ArrayBuffer>[] = [];
+	const chunks: StreamTargetChunk[] = [];
 	return {
 		target,
 		append: async (data) => {
 			parts.push(data.slice());
 			return Promise.resolve();
 		},
-		file: async () => Promise.resolve(new File(target.buffer ? [target.buffer] : parts, name, { type })),
+		writeChunk: async (chunk) => {
+			chunks.push({ type: 'write', position: chunk.position, data: chunk.data.slice() });
+			return Promise.resolve();
+		},
+		file: async () => {
+			if (chunks.length > 0) {
+				const size = chunks.reduce((max, chunk) => Math.max(max, chunk.position + chunk.data.byteLength), 0);
+				const merged = new Uint8Array(size);
+				for (const chunk of chunks) merged.set(chunk.data, chunk.position);
+				return Promise.resolve(new File([merged], name, { type }));
+			}
+			return Promise.resolve(new File(target.buffer ? [target.buffer] : parts, name, { type }));
+		},
 		remove: async () => Promise.resolve(),
 	};
 }

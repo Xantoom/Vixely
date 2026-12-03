@@ -18,22 +18,22 @@ import { type TrackKey, type TrackState, useProjectTracks, useSubtitleProject } 
 import { codecLabel } from '../subtitles/tracks';
 import { gainOf } from './audio-pieces';
 import type { BurnJob } from './burn';
-import { type AudioPlan, copiesParts, copyTracks } from './copy-tracks';
+import { type AudioPlan, copiesParts } from './copy-tracks';
 import { editTurn, fadeOf, pictureChange, speedOf, timeShaped, type VideoDoc, videoLength } from './document';
 import {
 	audioBitrates,
 	CONTAINERS,
-	convertVideo,
+	FAST_START_LIMIT,
+	planned,
+	planVideo,
 	SOUND_AS_IS,
 	type TrackEncode,
 	type TrackSound,
 	type VideoContainer,
-	FAST_START_LIMIT,
-	planned,
-	planVideo,
 	type VideoExportSettings,
 	type VideoSource,
 } from './export';
+import { convertVideoInWorker, copyTracksInWorker } from './export-worker';
 
 export type MuxKind = 'video' | 'audio' | 'subtitle';
 
@@ -755,7 +755,7 @@ export async function exportConverted(
 
 	try {
 		let written = last ? null : await scratch();
-		const target = written?.target ?? save.target;
+		const sink = written ?? save;
 		let ranges: Range[] | null;
 		if (settings.mode === 'encode') {
 			const audioTracks = new Map(encodedOwn.map(({ track, id }) => [id, soundOf(track)]));
@@ -769,7 +769,7 @@ export async function exportConverted(
 				bitDepth: job.bitDepth,
 				fastStart,
 			};
-			await convertVideo(convert, target, step(0), signal);
+			await convertVideoInWorker(convert, sink, step(0), signal);
 			if (checked && settings.sizeLimit !== null && written) {
 				const limit = limitBytes(settings.sizeLimit);
 				const bytesOf = (tracks: readonly { track: MuxTrack }[]) =>
@@ -794,9 +794,9 @@ export async function exportConverted(
 					// each try decides the next
 					await written.remove();
 					written = await scratch();
-					await convertVideo(
+					await convertVideoInWorker(
 						{ ...convert, settings: { ...settings, bitrate }, strict: true },
-						written.target,
+						written,
 						step(0),
 						signal,
 					);
@@ -809,7 +809,7 @@ export async function exportConverted(
 			// MP4 trimmed at both ends: copied exactly, an edit list hiding the pictures before the start.
 			const audioTracks = new Map(own.map(({ id }) => [id, SOUND_AS_IS]));
 			const convert = { file: job.file, doc, settings, upright: job.upright, audioTracks, fastStart };
-			await convertVideo(convert, target, step(0), signal);
+			await convertVideoInWorker(convert, sink, step(0), signal);
 			ranges = kept;
 		} else {
 			const audio = [
@@ -817,9 +817,9 @@ export async function exportConverted(
 				...added.map((track) => addedPlan(track, null, undefined)),
 			];
 			const turn = pictureChange(doc.picture) === 'turn' ? editTurn(doc.picture) : null;
-			ranges = await copyTracks(
+			ranges = await copyTracksInWorker(
 				{ file: job.file, container, ranges: kept, audio, turn, meta: doc.meta, fastStart },
-				target,
+				sink,
 				step(0),
 				signal,
 			);
@@ -851,9 +851,9 @@ export async function exportConverted(
 					),
 				),
 			];
-			await copyTracks(
+			await copyTracksInWorker(
 				{ file: converted, container, ranges: null, audio, fastStart },
-				written?.target ?? save.target,
+				written ?? save,
 				step(1),
 				signal,
 			);

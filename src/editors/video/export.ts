@@ -21,8 +21,7 @@ import {
 } from 'mediabunny';
 import { isShortened, keptRanges } from '@/document/kept';
 import { isKept, toOutput, totalLength } from '@/document/timemap';
-import { drawOverlays, loadOverlayAssets } from '@/editor/overlays/draw';
-import { shownAt } from '@/editor/overlays/model';
+import { type Overlay, shownAt } from '@/editor/overlays/model';
 import { canDecode } from '@/media/decoders';
 import { containerHdr } from '@/media/report/container';
 import { changesSound, type SoundChanges } from '@/media/sound';
@@ -32,7 +31,7 @@ import { effectiveCrop, type ImageDoc, type Size } from '../image/document';
 import { ImageRenderer } from '../image/renderer';
 import { gainOf, PieceSound, placeAudio, placeRanges } from './audio-pieces';
 import { AudioShaper } from './audio-shaping';
-import { type Box, type BurnJob, createBurner, type SubtitleBurner } from './burn';
+import type { Box, BurnJob, SubtitleBurner } from './burn';
 import {
 	editTurn,
 	fadeLevel,
@@ -235,6 +234,13 @@ export function burnBox(picture: ImageDoc, upright: Size, size: Size): Box {
  * are rasterized into a cached 2D canvas ONLY when their content changes at `time`, then uploaded
  * once and composited with fade in the single WebGL2 pass — zero per-frame 2D copies or redraws.
  */
+type OverlayPainter = (
+	context: OffscreenCanvasRenderingContext2D,
+	overlays: readonly Overlay[],
+	output: Size,
+	time?: number,
+) => void;
+
 export class PictureProcessor {
 	private readonly canvas: OffscreenCanvas;
 	private readonly renderer: ImageRenderer;
@@ -249,10 +255,11 @@ export class PictureProcessor {
 		private readonly upright: Size,
 		size: Size,
 		private readonly burner: SubtitleBurner | null,
+		private readonly paintOverlays: OverlayPainter | null = null,
 	) {
 		this.canvas = new OffscreenCanvas(size.width, size.height);
 		this.renderer = new ImageRenderer(this.canvas);
-		this.hasPaintedOverlays = picture.overlays.some((overlay) => overlay.kind !== 'zone');
+		this.hasPaintedOverlays = paintOverlays !== null && picture.overlays.some((overlay) => overlay.kind !== 'zone');
 		const layered = burner !== null || this.hasPaintedOverlays;
 		const canvas = layered ? new OffscreenCanvas(size.width, size.height) : null;
 		const context = canvas?.getContext('2d');
@@ -290,7 +297,7 @@ export class PictureProcessor {
 				} else {
 					const { canvas, context } = this.overlay;
 					context.clearRect(0, 0, canvas.width, canvas.height);
-					if (key !== '') drawOverlays(context, this.picture.overlays, canvas, time);
+					if (key !== '') this.paintOverlays?.(context, this.picture.overlays, canvas, time);
 					if (!sub.empty) this.burner?.drawPrepared(context);
 					this.renderer.setOverlay(canvas);
 				}
@@ -392,15 +399,23 @@ function conversionTags(meta: VideoMeta | null) {
 	return (tags: MetadataTags) => writeMeta(tags, meta);
 }
 
+export interface ConvertHooks {
+	loadOverlays?: () => Promise<{
+		loadOverlayAssets: (overlays: readonly Overlay[]) => Promise<void>;
+		drawOverlays: OverlayPainter;
+	}>;
+	loadBurner?: () => Promise<{ createBurner: (job: BurnJob, video: Size, box: Box) => Promise<SubtitleBurner> }>;
+}
+
 /**
- * Converts the video into `target`. Resolves once the output is finalized; stopping throws an
- * AbortError.
+ * Core video conversion without DOM overlay/burn imports, safe to bundle in Web Workers.
  */
-export async function convertVideo(
+export async function convertVideoCore(
 	job: ConvertJob,
 	target: Target,
 	onProgress: (share: number) => void,
 	signal: AbortSignal,
+	hooks?: ConvertHooks,
 ): Promise<void> {
 	const { doc, settings } = job;
 	const input = new Input({ source: new BlobSource(job.file), formats: ALL_FORMATS });
@@ -412,8 +427,10 @@ export async function convertVideo(
 	const cuts = doc.cuts.length > 0;
 	// Burned subtitles are drawn over the pictures, which then go through the renderer too.
 	const burner =
-		job.burn && settings.mode === 'encode'
-			? await createBurner(
+		job.burn && settings.mode === 'encode' && hooks?.loadBurner
+			? await (
+					await hooks.loadBurner()
+				).createBurner(
 					job.burn,
 					job.upright,
 					burnBox(doc.picture, job.upright, outputSize(doc.picture, job.upright, settings.height)),
@@ -428,7 +445,12 @@ export async function convertVideo(
 	const length = totalLength(ranges) / speed;
 	const drawn = change !== 'none' || burner !== null || fading;
 	// Text and stickers are drawn with their fonts and pictures, loaded before the first frame.
-	if (doc.picture.overlays.length > 0) await loadOverlayAssets(doc.picture.overlays);
+	let paintOverlays: OverlayPainter | null = null;
+	if (hooks?.loadOverlays && doc.picture.overlays.some((overlay) => overlay.kind !== 'zone')) {
+		const overlays = await hooks.loadOverlays();
+		await overlays.loadOverlayAssets(doc.picture.overlays);
+		paintOverlays = overlays.drawOverlays;
+	}
 	const size = outputSize(doc.picture, job.upright, settings.height);
 	// Conversion times start at the trim; the edit's ranges are in source time.
 	const offset = isShortened(doc) ? doc.trim.start : 0;
@@ -453,7 +475,7 @@ export async function convertVideo(
 		};
 		if (!drawn && !cuts && speed === 1) return { ...options, width: size.width, height: size.height, fit: 'fill' };
 		if (drawn) {
-			processor = new PictureProcessor(doc.picture, job.upright, size, burner);
+			processor = new PictureProcessor(doc.picture, job.upright, size, burner, paintOverlays);
 			options.processedWidth = size.width;
 			options.processedHeight = size.height;
 			// The renderer turns the pictures itself; the file carries no rotation.
@@ -580,4 +602,20 @@ export async function convertVideo(
 		burner?.dispose();
 		input.dispose();
 	}
+}
+
+/**
+ * Converts the video into `target`. Resolves once the output is finalized; stopping throws an
+ * AbortError.
+ */
+export async function convertVideo(
+	job: ConvertJob,
+	target: Target,
+	onProgress: (share: number) => void,
+	signal: AbortSignal,
+): Promise<void> {
+	return convertVideoCore(job, target, onProgress, signal, {
+		loadOverlays: async () => import('@/editor/overlays/draw'),
+		loadBurner: async () => import('./burn'),
+	});
 }
