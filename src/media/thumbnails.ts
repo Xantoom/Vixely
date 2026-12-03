@@ -1,6 +1,9 @@
 import { onFilesClosed } from './session';
 import type { ThumbnailMessage, ThumbnailRequest } from './thumbnails-protocol';
 
+/** Maximum decoded timeline thumbnails kept per filmstrip to bound GPU VRAM on long videos. */
+const THUMBNAIL_CACHE_LIMIT = 200;
+
 /**
  * Pictures along a video, for its timeline. Asked for by time, answered with the key frame at or
  * before each time; pictures are kept, so zooming out and back in shows them at once.
@@ -16,6 +19,7 @@ export class Thumbnails {
 	private keyOf = new Map<number, number>();
 	private generation = 0;
 	private asked = '';
+	private notifyFrame = 0;
 
 	constructor(file: File, height: number) {
 		this.worker = new Worker(new URL('../workers/thumbnails.worker.ts', import.meta.url), { type: 'module' });
@@ -27,10 +31,29 @@ export class Thumbnails {
 					const key = message.keys[index];
 					if (key !== undefined) this.keyOf.set(time, key);
 				});
-			} else this.pictures.set(message.key, message.bitmap);
-			for (const listener of this.listeners) listener();
+			} else {
+				const existing = this.pictures.get(message.key);
+				if (existing && existing !== message.bitmap) existing.close();
+				this.pictures.delete(message.key);
+				this.pictures.set(message.key, message.bitmap);
+				while (this.pictures.size > THUMBNAIL_CACHE_LIMIT) {
+					const oldestKey = this.pictures.keys().next().value;
+					if (oldestKey === undefined) break;
+					this.pictures.get(oldestKey)?.close();
+					this.pictures.delete(oldestKey);
+				}
+			}
+			this.scheduleNotify();
 		};
 		this.post({ type: 'open', file, height });
+	}
+
+	private scheduleNotify() {
+		if (this.notifyFrame) return;
+		this.notifyFrame = requestAnimationFrame(() => {
+			this.notifyFrame = 0;
+			for (const listener of this.listeners) listener();
+		});
 	}
 
 	/** Asks for pictures at these times; times already answered cost nothing. */
@@ -46,10 +69,20 @@ export class Thumbnails {
 	/** The picture shown at a time asked for, once it arrived. */
 	picture(time: number): ImageBitmap | null {
 		const key = this.keyOf.get(time);
-		return key === undefined ? null : (this.pictures.get(key) ?? null);
+		if (key === undefined) return null;
+		const bitmap = this.pictures.get(key);
+		if (!bitmap) return null;
+		// Refresh LRU order on hit.
+		this.pictures.delete(key);
+		this.pictures.set(key, bitmap);
+		return bitmap;
 	}
 
 	dispose() {
+		if (this.notifyFrame) {
+			cancelAnimationFrame(this.notifyFrame);
+			this.notifyFrame = 0;
+		}
 		this.worker.terminate();
 		for (const bitmap of this.pictures.values()) bitmap.close();
 		this.pictures.clear();

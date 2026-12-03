@@ -181,10 +181,16 @@ async function exportPalette(options: ExportGifOptions, frames: readonly OutputF
 		// gifski merges a frame the same as the one before: the last delay is then theirs together.
 		if (format === 'gif' && last && readGifInfo(bytes)?.delays.length === frames.length)
 			setLastDelay(bytes, last.duration * 1000);
-		return new Blob([bytes.slice()], { type: FORMAT_FILES[format].mime });
+		return new Blob([blobBytes(bytes)], { type: FORMAT_FILES[format].mime });
 	} finally {
 		signal.removeEventListener('abort', stop);
 	}
+}
+
+function blobBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+	return bytes.buffer instanceof ArrayBuffer
+		? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+		: bytes.slice();
 }
 
 /**
@@ -220,7 +226,7 @@ async function exportWebp(options: ExportGifOptions, frames: readonly OutputFram
 	}
 	options.onProgress(null);
 	const bytes = assembleWebp(stills, size.width, size.height, settings.repeat);
-	return new Blob([bytes.slice()], { type: 'image/webp' });
+	return new Blob([blobBytes(bytes)], { type: 'image/webp' });
 }
 
 /** How long a scratch file backing an exported Blob stays on disk before being cleaned up. */
@@ -336,7 +342,7 @@ async function exportGif(options: ExportGifOptions): Promise<Blob> {
 	if (settings.mode === 'copy' && copyBlocker(doc, settings, source, isGif) === null) {
 		options.onProgress(null);
 		const bytes = await trimGif(file, doc.trim.start, doc.trim.end, settings.repeat);
-		return new Blob([bytes.slice()], { type: 'image/gif' });
+		return new Blob([blobBytes(bytes)], { type: 'image/gif' });
 	}
 	const frames = outputFrames(options.doc, options.source.timing);
 	const format = options.settings.format;

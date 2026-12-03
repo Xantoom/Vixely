@@ -74,30 +74,24 @@ async function renderPicture(
 	size: Size,
 	opaque: boolean,
 	sampling: Sampling = 'smooth',
-	drawn = false,
-): Promise<{ canvas: OffscreenCanvas; rgba: Uint8Array }> {
+): Promise<Uint8Array> {
 	const canvas = new OffscreenCanvas(size.width, size.height);
 	const renderer = new ImageRenderer(canvas);
 	const region = effectiveCrop(doc, source);
 	renderer.setSource(source);
 	try {
-		if (doc.overlays.length === 0) {
-			// Read straight from WebGL: exact values, even for see-through pixels.
-			renderer.render(doc, { region, opaque, flipY: true, sampling });
-			const rgba = await renderer.readPixelsAsync().catch(() => renderer.readPixels());
-			// The canvas the right way up only for whoever draws it.
-			if (drawn) renderer.render(doc, { region, opaque, sampling });
-			return { canvas, rgba };
+		const hasPainted = doc.overlays.some((overlay) => overlay.kind !== 'zone');
+		if (hasPainted) {
+			await loadOverlayAssets(doc.overlays);
+			const overlayCanvas = new OffscreenCanvas(size.width, size.height);
+			const context = overlayCanvas.getContext('2d');
+			if (!context) throw new Error('No 2D canvas');
+			drawOverlays(context, doc.overlays, size);
+			renderer.setOverlay(overlayCanvas);
 		}
-		renderer.render(doc, { region, opaque, sampling });
-		const composite = new OffscreenCanvas(size.width, size.height);
-		const context = composite.getContext('2d');
-		if (!context) throw new Error('No 2D canvas');
-		context.drawImage(canvas, 0, 0);
-		await loadOverlayAssets(doc.overlays);
-		drawOverlays(context, doc.overlays, size);
-		const rgba = new Uint8Array(context.getImageData(0, 0, size.width, size.height).data.buffer);
-		return { canvas: composite, rgba };
+		// Read straight from WebGL asynchronously: avoids main-thread GPU->CPU stalls even with overlays.
+		renderer.render(doc, { region, opaque, flipY: true, sampling });
+		return await renderer.readPixelsAsync().catch(() => renderer.readPixels());
 	} finally {
 		renderer.dispose();
 	}
@@ -107,6 +101,12 @@ async function renderPicture(
  * Renders the document at export size, then encodes it: jpegli, PNG, WebP, AVIF and JPEG XL in the
  * codec worker, BMP, TIFF and ICO here.
  */
+function blobBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+	return bytes.buffer instanceof ArrayBuffer
+		? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+		: bytes.slice();
+}
+
 export async function exportImage(
 	source: ImageBitmap,
 	doc: ImageDoc,
@@ -121,10 +121,10 @@ export async function exportImage(
 	const info = FORMAT_INFO[settings.format];
 	if (settings.format === 'ico') return exportIco(source, doc, size, settings.sampling);
 
-	const { rgba } = await renderPicture(source, doc, size, !info.alpha, settings.sampling);
+	const rgba = await renderPicture(source, doc, size, !info.alpha, settings.sampling);
 	signal?.throwIfAborted();
-	if (settings.format === 'bmp') return new Blob([encodeBmp(rgba, width, height).slice()], { type: info.mime });
-	if (settings.format === 'tiff') return new Blob([encodeTiff(rgba, width, height).slice()], { type: info.mime });
+	if (settings.format === 'bmp') return new Blob([blobBytes(encodeBmp(rgba, width, height))], { type: info.mime });
+	if (settings.format === 'tiff') return new Blob([blobBytes(encodeTiff(rgba, width, height))], { type: info.mime });
 
 	const exif = exifFor(settings, photo);
 	const encode = async (quality: number, last: boolean): Promise<Blob> => {
@@ -140,7 +140,7 @@ export async function exportImage(
 					: settings.format === 'jxl'
 						? encodeImage({ ...base, format: 'jxl', effort: JXL_EFFORT })
 						: encodeImage({ ...base, format: 'jpeg' }));
-		return new Blob([new Uint8Array(bytes)], { type: info.mime });
+		return new Blob([blobBytes(bytes)], { type: info.mime });
 	};
 	if (settings.maxKb === null || !usesQuality(settings)) return encode(settings.quality, true);
 	// Never above the quality the file would have without a limit: a ceiling doesn't inflate it.
@@ -189,34 +189,53 @@ async function exportIco(source: ImageBitmap, doc: ImageDoc, size: Size, samplin
 	const largest = Math.min(256, Math.max(size.width, size.height));
 	const sizes = ICO_SIZES.filter((side) => side <= largest);
 	if (sizes.length === 0) sizes.push(largest);
+	const hasPainted = doc.overlays.some((overlay) => overlay.kind !== 'zone');
+	if (hasPainted) await loadOverlayAssets(doc.overlays);
+	const canvas = new OffscreenCanvas(largest, largest);
+	const renderer = new ImageRenderer(canvas);
+	const region = effectiveCrop(doc, source);
+	renderer.setSource(source);
 	const pictures: { size: number; png: Uint8Array }[] = [];
-	for (const side of sizes) {
-		// A picture that isn't square is fitted in the middle, on transparency.
-		const scale = side / Math.max(size.width, size.height);
-		const inner = {
-			width: Math.max(1, Math.round(size.width * scale)),
-			height: Math.max(1, Math.round(size.height * scale)),
-		};
-		// Sequential on purpose: one picture and one encoder call at a time.
-		const picture = await renderPicture(source, doc, inner, false, sampling, true);
-		const square = new OffscreenCanvas(side, side);
-		const context = square.getContext('2d');
-		if (!context) throw new Error('No 2D canvas');
-		context.drawImage(picture.canvas, Math.round((side - inner.width) / 2), Math.round((side - inner.height) / 2));
-		const rgba = new Uint8Array(context.getImageData(0, 0, side, side).data.buffer);
-		const png = await encodeImage({
-			op: 'encode',
-			format: 'png',
-			lossless: true,
-			rgba,
-			width: side,
-			height: side,
-			quality: 100,
-			exif: new Uint8Array(),
-		});
-		pictures.push({ size: side, png: new Uint8Array(png) });
+	try {
+		for (const side of sizes) {
+			// A picture that isn't square is fitted in the middle, on transparency.
+			const scale = side / Math.max(size.width, size.height);
+			const inner = {
+				width: Math.max(1, Math.round(size.width * scale)),
+				height: Math.max(1, Math.round(size.height * scale)),
+			};
+			if (canvas.width !== inner.width) canvas.width = inner.width;
+			if (canvas.height !== inner.height) canvas.height = inner.height;
+			if (hasPainted) {
+				const overlayCanvas = new OffscreenCanvas(inner.width, inner.height);
+				const overlayContext = overlayCanvas.getContext('2d');
+				if (overlayContext) {
+					drawOverlays(overlayContext, doc.overlays, inner);
+					renderer.setOverlay(overlayCanvas);
+				}
+			}
+			renderer.render(doc, { region, opaque: false, sampling });
+			const square = new OffscreenCanvas(side, side);
+			const context = square.getContext('2d', { willReadFrequently: true });
+			if (!context) throw new Error('No 2D canvas');
+			context.drawImage(canvas, Math.round((side - inner.width) / 2), Math.round((side - inner.height) / 2));
+			const rgba = new Uint8Array(context.getImageData(0, 0, side, side).data.buffer);
+			const png = await encodeImage({
+				op: 'encode',
+				format: 'png',
+				lossless: true,
+				rgba,
+				width: side,
+				height: side,
+				quality: 100,
+				exif: new Uint8Array(),
+			});
+			pictures.push({ size: side, png });
+		}
+	} finally {
+		renderer.dispose();
 	}
-	return new Blob([packIco(pictures).slice()], { type: FORMAT_INFO.ico.mime });
+	return new Blob([blobBytes(packIco(pictures))], { type: FORMAT_INFO.ico.mime });
 }
 
 export function exportName(original: string, format: ImageFormat): string {

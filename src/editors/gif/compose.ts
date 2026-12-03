@@ -56,6 +56,9 @@ export interface ComposeOptions {
 export class FrameComposer {
 	private readonly canvas = new OffscreenCanvas(1, 1);
 	private readonly renderer: ImageRenderer;
+	private lastPicture: TexImageSource | null = null;
+	private lastSourceWidth = 0;
+	private lastSourceHeight = 0;
 
 	constructor() {
 		this.renderer = new ImageRenderer(this.canvas);
@@ -85,7 +88,16 @@ export class FrameComposer {
 		};
 		if (this.canvas.width !== box.width) this.canvas.width = box.width;
 		if (this.canvas.height !== box.height) this.canvas.height = box.height;
-		this.renderer.setFrame(picture, source, 0);
+		if (
+			this.lastPicture !== picture ||
+			this.lastSourceWidth !== source.width ||
+			this.lastSourceHeight !== source.height
+		) {
+			this.renderer.setFrame(picture, source, 0);
+			this.lastPicture = picture;
+			this.lastSourceWidth = source.width;
+			this.lastSourceHeight = source.height;
+		}
 		this.renderer.render(zonesInPicture(doc.picture, box, { width, height }), {
 			region: effectiveCrop(doc.picture, source),
 			original,

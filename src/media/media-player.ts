@@ -251,7 +251,7 @@ export class MediaPlayer {
 			this.clockPlaying = false;
 			this.onStateChange(false);
 		}
-		this.showStill(this.position);
+		if (!this.hasDrawnFrame) this.showStill(this.position);
 	}
 
 	seek(time: number) {
@@ -371,7 +371,10 @@ export class MediaPlayer {
 		return this.ranges ?? [{ start: 0, end: this.duration }];
 	}
 
+	private hasDrawnFrame = false;
+
 	private draw(sample: VideoSample) {
+		this.hasDrawnFrame = true;
 		if (this.painter) {
 			this.painter(sample);
 			return;

@@ -52,12 +52,19 @@ async function writing<T>(work: Promise<T>): Promise<T> {
 	}
 }
 
+/** Zero-copy view over an ArrayBuffer-backed Uint8Array; copies only if backed by a SharedArrayBuffer. */
+export function writableBytes(data: Uint8Array): Uint8Array<ArrayBuffer> {
+	return data.buffer instanceof ArrayBuffer
+		? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+		: data.slice();
+}
+
 /** Writes to a file the user chose, in place. `remove` deletes it if the export is thrown away. */
 async function fileTarget(handle: FileSystemFileHandle, remove?: () => Promise<void>): Promise<SaveTarget> {
 	const writable = await handle.createWritable();
 	return {
 		target: new StreamTarget(forwardWrites(writable), { chunked: true, chunkSize: CHUNK_SIZE }),
-		append: async (data) => writing(writable.write(data.slice())),
+		append: async (data) => writing(writable.write(writableBytes(data))),
 		writeChunk: async (chunk) => writing(writable.write(chunk)),
 		commit: async () => writable.close(),
 		discard: async () => {
@@ -81,7 +88,7 @@ export async function downloadTarget(name: string, type: SaveType): Promise<Save
 		const writable = await handle.createWritable();
 		return {
 			target: new StreamTarget(forwardWrites(writable), { chunked: true, chunkSize: CHUNK_SIZE }),
-			append: async (data) => writing(writable.write(data.slice())),
+			append: async (data) => writing(writable.write(writableBytes(data))),
 			writeChunk: async (chunk) => writing(writable.write(chunk)),
 			commit: async () => {
 				await writable.close();
@@ -150,7 +157,7 @@ export async function openScratchFile(name: string, type = ''): Promise<ScratchF
 		let closed = false;
 		return {
 			target: new StreamTarget(forwardWrites(writable), { chunked: true, chunkSize: CHUNK_SIZE }),
-			append: async (data) => writing(writable.write(data.slice())),
+			append: async (data) => writing(writable.write(writableBytes(data))),
 			file: async () => {
 				if (!closed) await writable.close();
 				closed = true;

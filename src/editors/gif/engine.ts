@@ -143,8 +143,10 @@ export function useGifEngine(opened: OpenedFile | null, batchKey: object | null)
 			else {
 				load(batchKey ?? file, doc, !batchKey && !isVideo && format === 'gif');
 				// A GIF made to play once, or a few times, is saved the same way unless changed.
+				// NETSCAPE2.0 loop block sits in the file header, so read only the leading 64 KB.
 				if (!batchKey && format === 'gif')
 					void file
+						.slice(0, 65_536)
 						.arrayBuffer()
 						.then((buffer) => readGifInfo(new Uint8Array(buffer)))
 						.then((info) => {

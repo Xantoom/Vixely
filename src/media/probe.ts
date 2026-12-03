@@ -126,6 +126,9 @@ export async function decodeStill(file: File, format: string): Promise<ImageBitm
 	}
 }
 
+/** Formats that never carry EXIF camera metadata: skip reading the entire file into WASM. */
+const NO_EXIF_FORMATS = new Set(['gif', 'bmp', 'ico', 'svg']);
+
 /** Reads what the editors need to know about a file, without decoding more than the first frame. */
 export async function probe(file: File, kind: MediaKind, format: string): Promise<Probe> {
 	const base: MediaInfo = {
@@ -144,7 +147,10 @@ export async function probe(file: File, kind: MediaKind, format: string): Promis
 	if (kind === 'video' || kind === 'audio') return probeTimed(file, base);
 	if (kind === 'subtitles') return { info: { ...base, cues: await readCues(file, format) }, poster: null };
 
-	const [poster, photo] = await Promise.all([decodeStill(file, format), readPhotoMetadata(file)]);
+	const [poster, photo] = await Promise.all([
+		decodeStill(file, format),
+		NO_EXIF_FORMATS.has(format.toLowerCase()) ? Promise.resolve(null) : readPhotoMetadata(file),
+	]);
 	if (!poster) return { info: { ...base, photo }, poster: null };
 	return { info: { ...base, photo, dimensions: { width: poster.width, height: poster.height } }, poster };
 }
@@ -268,7 +274,13 @@ async function pickPoster(
 	duration: number,
 	hardwareAcceleration?: 'prefer-software',
 ): Promise<ImageBitmap | null> {
-	const sink = new CanvasSink(track, { poolSize: 1, decoderOptions: { hardwareAcceleration } });
+	// Cap poster size to 640px wide so 4K/8K videos don't decode multi-megapixel bitmaps just for ambient/thumbnails.
+	const sink = new CanvasSink(track, {
+		width: 640,
+		fit: 'contain',
+		poolSize: 1,
+		decoderOptions: { hardwareAcceleration },
+	});
 	const start = await track.getFirstTimestamp();
 	let best: { bitmap: ImageBitmap; light: number } | null = null;
 	for (const fraction of [0.1, 0.25, 0.5]) {

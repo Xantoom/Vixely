@@ -448,6 +448,8 @@ export class ImageRenderer {
 	private targets: { width: number; height: number; pair: [Target, Target] } | null = null;
 	/** Intermediate pictures in half floats where the GPU can draw them, to keep smooth gradients. */
 	private readonly floatTargets: boolean;
+	/** Whether mipmaps need to be generated before the next downscaled/zoned draw. */
+	private mipmapsDirty = false;
 	/** Size of the picture the document's coordinates refer to: a video's once turned upright. */
 	private sourceSize: Size | null = null;
 	/** Maps the upright picture to the texture, for videos stored turned (phones). */
@@ -456,7 +458,7 @@ export class ImageRenderer {
 	constructor(private readonly canvas: HTMLCanvasElement | OffscreenCanvas) {
 		const gl = canvas.getContext('webgl2', {
 			premultipliedAlpha: false,
-			preserveDrawingBuffer: true,
+			preserveDrawingBuffer: !(canvas instanceof OffscreenCanvas),
 			antialias: false,
 		});
 		if (!gl) throw new Error('WebGL 2 is not available');
@@ -570,9 +572,9 @@ export class ImageRenderer {
 			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
 			this.textureSize = size;
 		}
-		// Mipmaps give clean downscaling when the preview or the export is smaller than the source.
-		gl.generateMipmap(gl.TEXTURE_2D);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+		// Mipmaps are generated lazily in render() only when downscaling or blurring zones.
+		this.mipmapsDirty = true;
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -668,7 +670,18 @@ export class ImageRenderer {
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, this.texture);
 		const pixel = sampling === 'pixel';
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, pixel ? gl.NEAREST : gl.LINEAR_MIPMAP_LINEAR);
+		const hasZones = !original && doc.overlays.some((overlay) => overlay.kind === 'zone');
+		const downscaled = region.width > width * 1.05 || region.height > height * 1.05;
+		const useMipmaps = !pixel && (downscaled || hasZones);
+		if (useMipmaps && this.mipmapsDirty) {
+			gl.generateMipmap(gl.TEXTURE_2D);
+			this.mipmapsDirty = false;
+		}
+		gl.texParameteri(
+			gl.TEXTURE_2D,
+			gl.TEXTURE_MIN_FILTER,
+			pixel ? gl.NEAREST : useMipmaps ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR,
+		);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, pixel ? gl.NEAREST : gl.LINEAR);
 		gl.uniform1i(color.at('uSource'), 0);
 		this.setZones(doc, original, time);
@@ -779,7 +792,7 @@ export class ImageRenderer {
 		}
 	}
 
-	dispose(): void {
+	dispose(releaseContext = this.canvas instanceof OffscreenCanvas): void {
 		if (this.texture) this.gl.deleteTexture(this.texture);
 		if (this.overlayTexture) this.gl.deleteTexture(this.overlayTexture);
 		this.releaseTargets();
@@ -791,5 +804,7 @@ export class ImageRenderer {
 		this.overlayTexture = null;
 		this.overlaySize = null;
 		this.hasOverlay = false;
+		this.mipmapsDirty = false;
+		if (releaseContext) this.gl.getExtension('WEBGL_lose_context')?.loseContext();
 	}
 }

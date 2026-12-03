@@ -11,9 +11,27 @@ export type ExportStatus = 'idle' | 'saving' | 'saved' | 'failed';
  */
 export function useExportRunner(onRunning?: (running: boolean) => void) {
 	const [status, setStatus] = useState<ExportStatus>('idle');
-	const [progress, setProgress] = useState<number | null>(0);
+	const [progress, setProgressState] = useState<number | null>(0);
 	const [error, setError] = useState<string | null>(null);
 	const controller = useRef<AbortController | null>(null);
+	const lastProgressAt = useRef(0);
+	const lastProgressVal = useRef<number | null>(0);
+
+	const setProgress = (next: number | null) => {
+		const now = performance.now();
+		if (
+			next === null ||
+			next <= 0 ||
+			next >= 1 ||
+			lastProgressVal.current === null ||
+			now - lastProgressAt.current >= 50 ||
+			Math.abs(next - lastProgressVal.current) >= 0.005
+		) {
+			lastProgressAt.current = now;
+			lastProgressVal.current = next;
+			setProgressState(next);
+		}
+	};
 
 	useEffect(() => {
 		if (status !== 'saved') return;

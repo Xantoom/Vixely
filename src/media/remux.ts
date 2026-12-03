@@ -76,6 +76,10 @@ export async function remux(
 			let total = 0;
 			let written = 0;
 			let writing = Promise.resolve();
+			let queued = 0;
+			const requestNext = () => {
+				if (!signal.aborted) worker.postMessage({ type: 'next' } satisfies RemuxRequest);
+			};
 			signal.addEventListener('abort', () => {
 				reject(new DOMException('Stopped.', 'AbortError'));
 			});
@@ -85,15 +89,18 @@ export async function remux(
 					onProgress(message.share * 0.1);
 				} else if (message.type === 'size') {
 					total = message.total;
-					worker.postMessage({ type: 'next' } satisfies RemuxRequest);
+					// Overlap worker reads with main-thread disk writes (2 chunks in flight).
+					requestNext();
+					requestNext();
 				} else if (message.type === 'chunk') {
-					// One chunk in flight: the next is asked for once this one is on disk.
+					queued += 1;
 					writing = writing
 						.then(async () => save.append(message.data))
 						.then(() => {
+							queued -= 1;
 							written += message.data.length;
 							onProgress(0.1 + 0.9 * (written / Math.max(total, 1)));
-							if (!signal.aborted) worker.postMessage({ type: 'next' } satisfies RemuxRequest);
+							if (queued < 2) requestNext();
 						}, reject);
 				} else if (message.type === 'done') {
 					writing.then(resolve, reject);
@@ -104,7 +111,13 @@ export async function remux(
 			worker.onerror = () => {
 				reject(new Error('The remuxer stopped.'));
 			};
-			worker.postMessage({ type: 'start', job } satisfies RemuxRequest);
+			const transfers = new Set<ArrayBuffer>();
+			for (const stream of job.streams) {
+				for (const view of [stream.private, stream.starts, stream.durations, stream.offsets, stream.data]) {
+					if (view.buffer instanceof ArrayBuffer) transfers.add(view.buffer);
+				}
+			}
+			worker.postMessage({ type: 'start', job } satisfies RemuxRequest, [...transfers]);
 		});
 	} finally {
 		worker.terminate();

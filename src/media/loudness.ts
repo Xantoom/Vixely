@@ -1,5 +1,5 @@
-import { type GainPoint, gainAt } from '@/document/gain-curve';
-import { type Range, toOutput } from '@/document/timemap';
+import type { GainPoint } from '@/document/gain-curve';
+import type { Range } from '@/document/timemap';
 import { LOUDNESS_STEP } from './peaks-protocol';
 
 /** Integrated loudness and true peak of some audio. */
@@ -61,30 +61,64 @@ export class Loudness {
 	 * counts when its middle is kept; its loudness moves by the gain at that moment.
 	 */
 	measure(ranges: readonly Range[], curve: readonly GainPoint[]): LoudnessReading | null {
-		const blocks: number[] = [];
+		const total = this.momentary.length;
+		const energies = new Float64Array(total);
+		let count = 0;
+		let ungatedSum = 0;
 		let peak = 0;
-		for (let k = 0; k < this.momentary.length; k++) {
-			const value = this.momentary[k] ?? Number.NaN;
-			if (Number.isNaN(value)) continue;
-			// Block k reads the 400 ms ending at (k + 1) steps; its middle is 200 ms earlier.
-			const middle = this.start + (k + 1) * LOUDNESS_STEP - 0.2;
-			const range = ranges.find((kept) => middle >= kept.start && middle < kept.end);
-			if (!range) continue;
-			const gain = curve.length > 0 ? gainAt(curve, toOutput(ranges, middle)) : 1;
-			if (gain <= 0) continue;
-			peak = Math.max(peak, (this.peaks[k] ?? 0) * gain);
-			const level = value + 20 * Math.log10(gain);
-			if (level > ABSOLUTE_GATE) blocks.push(level);
+		let outputBase = 0;
+		let curveIndex = 0;
+		const hasCurve = curve.length > 0;
+		const gainAtMonotonic = (outTime: number): number => {
+			while (curveIndex + 1 < curve.length && (curve[curveIndex + 1]?.time ?? 0) <= outTime) curveIndex += 1;
+			const first = curve[0];
+			if (!first || outTime <= first.time) return first?.gain ?? 1;
+			const a = curve[curveIndex];
+			const b = curve[curveIndex + 1];
+			if (!a || !b) return curve.at(-1)?.gain ?? 1;
+			const span = b.time - a.time;
+			return span <= 0 ? b.gain : a.gain + ((outTime - a.time) / span) * (b.gain - a.gain);
+		};
+		for (const range of ranges) {
+			if (range.end <= range.start) continue;
+			// Block k has middle = this.start + (k + 1) * LOUDNESS_STEP - 0.2.
+			// Find k in [0, total) such that range.start <= middle < range.end.
+			const kStart = Math.max(0, Math.ceil((range.start + 0.2 - this.start) / LOUDNESS_STEP - 1));
+			const kEnd = Math.min(total, Math.ceil((range.end + 0.2 - this.start) / LOUDNESS_STEP - 1));
+			for (let k = kStart; k < kEnd; k++) {
+				const value = this.momentary[k] ?? Number.NaN;
+				if (Number.isNaN(value)) continue;
+				const middle = this.start + (k + 1) * LOUDNESS_STEP - 0.2;
+				if (middle < range.start || middle >= range.end) continue;
+				const gain = hasCurve ? gainAtMonotonic(outputBase + (middle - range.start)) : 1;
+				if (gain <= 0) continue;
+				const blockPeak = (this.peaks[k] ?? 0) * gain;
+				if (blockPeak > peak) peak = blockPeak;
+				const level = value + 20 * Math.log10(gain);
+				if (level > ABSOLUTE_GATE) {
+					const e = energy(level);
+					energies[count++] = e;
+					ungatedSum += e;
+				}
+			}
+			outputBase += range.end - range.start;
 		}
-		if (blocks.length === 0) {
+		if (count === 0) {
 			return peak > 0 || this.momentary.some((value) => !Number.isNaN(value))
 				? { integrated: Number.NEGATIVE_INFINITY, truePeak: 20 * Math.log10(peak) }
 				: null;
 		}
-		const ungated = blocks.reduce((sum, level) => sum + energy(level), 0) / blocks.length;
-		const threshold = lufs(ungated) + RELATIVE_GATE;
-		const kept = blocks.filter((level) => level > threshold);
-		const integrated = lufs(kept.reduce((sum, level) => sum + energy(level), 0) / kept.length);
+		const thresholdEnergy = energy(lufs(ungatedSum / count) + RELATIVE_GATE);
+		let keptSum = 0;
+		let keptCount = 0;
+		for (let i = 0; i < count; i++) {
+			const e = energies[i] ?? 0;
+			if (e > thresholdEnergy) {
+				keptSum += e;
+				keptCount += 1;
+			}
+		}
+		const integrated = lufs(keptSum / keptCount);
 		return { integrated, truePeak: 20 * Math.log10(peak) };
 	}
 

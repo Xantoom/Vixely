@@ -68,24 +68,43 @@ export async function woffToSfnt(woff: Uint8Array): Promise<Uint8Array | null> {
 
 // ── ASS ──
 
+const asciiDecoder = new TextDecoder('ascii');
+
 /** A font as the `[Fonts]` section of an ASS script stores it: its name, then its bytes in text. */
 export function assFontEntry(font: FontAttachment): string {
 	const { bytes } = font;
-	let text = '';
-	const char = (value: number) => String.fromCharCode(value + 33);
+	const fullGroups = Math.floor(bytes.length / 3);
+	const left = bytes.length - fullGroups * 3;
+	const chars = fullGroups * 4 + (left > 0 ? left + 1 : 0);
+	const lines = chars > 0 ? Math.ceil(chars / 80) : 0;
+	const out = new Uint8Array(chars + Math.max(0, lines - 1));
+	let write = 0;
+	let col = 0;
+	const push = (code: number) => {
+		if (col === 80) {
+			out[write++] = 10;
+			col = 0;
+		}
+		out[write++] = code;
+		col += 1;
+	};
 	let index = 0;
 	for (; index + 3 <= bytes.length; index += 3) {
 		const value = ((bytes[index] ?? 0) << 16) | ((bytes[index + 1] ?? 0) << 8) | (bytes[index + 2] ?? 0);
-		text += char(value >> 18) + char((value >> 12) & 63) + char((value >> 6) & 63) + char(value & 63);
+		push((value >> 18) + 33);
+		push(((value >> 12) & 63) + 33);
+		push(((value >> 6) & 63) + 33);
+		push((value & 63) + 33);
 	}
 	// One or two bytes left are written as two or three characters.
-	const left = bytes.length - index;
 	if (left > 0) {
 		const value = ((bytes[index] ?? 0) << 16) | (left > 1 ? (bytes[index + 1] ?? 0) << 8 : 0);
-		text += char(value >> 18) + char((value >> 12) & 63) + (left > 1 ? char((value >> 6) & 63) : '');
+		push((value >> 18) + 33);
+		push(((value >> 12) & 63) + 33);
+		if (left > 1) push(((value >> 6) & 63) + 33);
 	}
-	const lines = text.match(/.{1,80}/g) ?? [];
-	return [`fontname: ${font.name}`, ...lines].join('\n');
+	const body = asciiDecoder.decode(out.subarray(0, write));
+	return body ? `fontname: ${font.name}\n${body}` : `fontname: ${font.name}`;
 }
 
 /** `script` with `fonts` in its `[Fonts]` section, made before the events when it has none. */

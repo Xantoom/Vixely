@@ -197,7 +197,20 @@ export function readPeaks(
 		settle = { resolve, reject };
 	});
 
+	let updateFrame = 0;
+	const scheduleUpdate = () => {
+		if (updateFrame) return;
+		updateFrame = requestAnimationFrame(() => {
+			updateFrame = 0;
+			onUpdate();
+		});
+	};
+
 	const fail = () => {
+		if (updateFrame) {
+			cancelAnimationFrame(updateFrame);
+			updateFrame = 0;
+		}
 		for (const worker of workers) worker.terminate();
 		settle?.reject(new Error('The audio track could not be decoded.'));
 	};
@@ -226,7 +239,7 @@ export function readPeaks(
 			} else {
 				fail();
 			}
-			onUpdate();
+			scheduleUpdate();
 		};
 		worker.onerror = fail;
 		worker.postMessage(request);

@@ -90,11 +90,16 @@ export function assembleWebp(frames: readonly WebpFrame[], width: number, height
 		payload.set(picture, 16);
 		parts.push(chunk('ANMF', payload));
 	}
-	const body = concat(parts);
-	const file = new Uint8Array(12 + body.length);
+	let bodyLength = 0;
+	for (const part of parts) bodyLength += part.length;
+	const file = new Uint8Array(12 + bodyLength);
 	file.set([0x52, 0x49, 0x46, 0x46], 0);
-	new DataView(file.buffer).setUint32(4, 4 + body.length, true);
+	new DataView(file.buffer).setUint32(4, 4 + bodyLength, true);
 	file.set([0x57, 0x45, 0x42, 0x50], 8);
-	file.set(body, 12);
+	let offset = 12;
+	for (const part of parts) {
+		file.set(part, offset);
+		offset += part.length;
+	}
 	return file;
 }

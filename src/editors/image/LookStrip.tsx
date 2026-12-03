@@ -26,6 +26,20 @@ export function LookStrip({ editing }: { editing: PictureEditing }) {
 		[stats],
 	);
 	const canvases = useRef(new Map<string, HTMLCanvasElement>());
+	const glState = useRef<{
+		canvas: OffscreenCanvas;
+		renderer: ImageRenderer;
+		uploaded: ImageBitmap | null;
+		scale: number;
+	} | null>(null);
+
+	useEffect(
+		() => () => {
+			glState.current?.renderer.dispose();
+			glState.current = null;
+		},
+		[],
+	);
 
 	// The thumbnails follow the crop and turns, not the adjustments: those are what the looks replace.
 	const crop = effectiveCrop(doc, size);
@@ -33,16 +47,36 @@ export function LookStrip({ editing }: { editing: PictureEditing }) {
 	useEffect(() => {
 		if (!still) return;
 		const pixels = Math.round(TILE * Math.min(3, window.devicePixelRatio || 1));
-		const canvas = new OffscreenCanvas(pixels, pixels);
-		let renderer: ImageRenderer;
-		try {
-			renderer = new ImageRenderer(canvas);
-		} catch {
-			return;
+		if (!glState.current) {
+			const canvas = new OffscreenCanvas(pixels, pixels);
+			try {
+				glState.current = { canvas, renderer: new ImageRenderer(canvas), uploaded: null, scale: 1 };
+			} catch {
+				return;
+			}
 		}
-		renderer.setSource(still);
-		// The still may be smaller than the picture the document measures: scale the crop to it.
-		const k = still.width / size.width;
+		const state = glState.current;
+		if (state.canvas.width !== pixels) state.canvas.width = pixels;
+		if (state.canvas.height !== pixels) state.canvas.height = pixels;
+		if (state.uploaded !== still) {
+			// Upload a downscaled proxy (<= 384px) once per still instead of a 12-50 MP texture on every crop/turn.
+			const maxDim = Math.max(still.width, still.height);
+			const proxyScale = maxDim > 384 ? 384 / maxDim : 1;
+			if (proxyScale < 1) {
+				const proxy = new OffscreenCanvas(
+					Math.max(1, Math.round(still.width * proxyScale)),
+					Math.max(1, Math.round(still.height * proxyScale)),
+				);
+				proxy.getContext('2d')?.drawImage(still, 0, 0, proxy.width, proxy.height);
+				state.renderer.setFrame(proxy, { width: proxy.width, height: proxy.height }, 0);
+				state.scale = proxy.width / size.width;
+			} else {
+				state.renderer.setSource(still);
+				state.scale = still.width / size.width;
+			}
+			state.uploaded = still;
+		}
+		const k = state.scale;
 		const side = Math.min(crop.width, crop.height);
 		const region: Rect = {
 			x: (crop.x + (crop.width - side) / 2) * k,
@@ -54,12 +88,14 @@ export function LookStrip({ editing }: { editing: PictureEditing }) {
 			const target = canvases.current.get(tile.id);
 			const context = target?.getContext('2d');
 			if (!target || !context) continue;
-			renderer.render({ rotation, flipX, flipY, crop: null, adjust: tile.values, overlays: [] }, { region });
-			target.width = pixels;
-			target.height = pixels;
-			context.drawImage(canvas, 0, 0);
+			state.renderer.render(
+				{ rotation, flipX, flipY, crop: null, adjust: tile.values, overlays: [] },
+				{ region },
+			);
+			if (target.width !== pixels) target.width = pixels;
+			if (target.height !== pixels) target.height = pixels;
+			context.drawImage(state.canvas, 0, 0);
 		}
-		renderer.dispose();
 	}, [still, tiles, rotation, flipX, flipY, crop.x, crop.y, crop.width, crop.height, size.width, size.height]);
 
 	const choose = (values: Adjustments) => {

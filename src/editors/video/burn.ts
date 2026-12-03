@@ -43,22 +43,53 @@ export interface BurnJob {
 	fonts: readonly Uint8Array[];
 }
 
+const ANIMATED_ASS_TAG = /\\(?:t|move|fad|fade|k|K|kf|ko)\b|\\(?:t|move|fad|fade)\(/;
+
+/** Sorted boundaries where a static (non-animated) subtitle document can change appearance, in seconds. */
+function staticBoundaries(doc: SubtitleDoc): number[] | null {
+	for (const cue of doc.cues) {
+		if (!cue.comment && ANIMATED_ASS_TAG.test(cue.text)) return null;
+	}
+	const points = new Set<number>();
+	for (const cue of doc.cues) {
+		if (cue.comment) continue;
+		points.add(cue.start / 1000);
+		points.add(cue.end / 1000);
+	}
+	return [...points].sort((a, b) => a - b);
+}
+
 export async function createBurner(job: BurnJob, video: Size, box: Box): Promise<SubtitleBurner> {
 	if (job.doc.format === 'pgs') return pgsBurner(job.doc, box);
 	// The fonts the preview draws with, found the same way.
 	const { script, fonts } = await scriptFonts(toAssScript(job.doc, job.title, video), job.fonts);
-	return textBurner(script, fonts, box);
+	return textBurner(script, fonts, box, staticBoundaries(job.doc));
 }
 
 function pgsBurner(doc: SubtitleDoc, box: Box): SubtitleBurner {
 	const size = doc.pgsSize ?? { width: 1920, height: 1080 };
 	const sx = box.width / size.width;
 	const sy = box.height / size.height;
+	const cues = doc.cues
+		.filter(
+			(cue): cue is typeof cue & { picture: NonNullable<typeof cue.picture> } =>
+				!cue.comment && Boolean(cue.picture),
+		)
+		.sort((a, b) => a.start - b.start || a.end - b.end);
+	let cursor = 0;
 	let lastPicture: NonNullable<ReturnType<typeof cuesAt>[number]['picture']> | null | undefined;
 	let current: { bitmap: ImageBitmap; x: number; y: number; width: number; height: number } | null = null;
 	const prepare = async (time: number) => {
+		const ms = time * 1000;
+		if (cursor > 0 && (cues[cursor - 1]?.start ?? 0) > ms) cursor = 0;
+		while (cursor < cues.length && (cues[cursor]?.end ?? 0) <= ms) cursor += 1;
 		// The last line starting wins: PGS shows one composition at a time.
-		const picture = cuesAt(doc, time * 1000).findLast((line) => line.picture)?.picture ?? null;
+		let picture: NonNullable<ReturnType<typeof cuesAt>[number]['picture']> | null = null;
+		for (let i = cursor; i < cues.length; i++) {
+			const cue = cues[i];
+			if (!cue || cue.start > ms) break;
+			if (ms < cue.end) picture = cue.picture;
+		}
 		if (picture === lastPicture) return { changed: false, empty: current === null };
 		lastPicture = picture;
 		if (!picture) {
@@ -97,7 +128,12 @@ function pgsBurner(doc: SubtitleDoc, box: Box): SubtitleBurner {
 	};
 }
 
-async function textBurner(script: string, fonts: readonly (Uint8Array | string)[], box: Box): Promise<SubtitleBurner> {
+async function textBurner(
+	script: string,
+	fonts: readonly (Uint8Array | string)[],
+	box: Box,
+	boundaries: number[] | null,
+): Promise<SubtitleBurner> {
 	const { default: JASSUB } = await import('jassub');
 	JASSUB._test();
 	const worker = new Worker(new URL('../../workers/burn.worker.ts', import.meta.url), {
@@ -154,7 +190,26 @@ async function textBurner(script: string, fonts: readonly (Uint8Array | string)[
 
 	let shown: ImageBitmap | null = null;
 	let initialized = false;
+	let intervalIndex = -2;
+	const findInterval = (time: number): number => {
+		if (!boundaries) return -1;
+		let lo = 0;
+		let hi = boundaries.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			if ((boundaries[mid] ?? 0) <= time) lo = mid + 1;
+			else hi = mid;
+		}
+		return lo;
+	};
 	const prepare = async (time: number) => {
+		if (boundaries && initialized) {
+			const nextInterval = findInterval(time);
+			if (nextInterval === intervalIndex) return { changed: false, empty: shown === null };
+			intervalIndex = nextInterval;
+		} else if (boundaries) {
+			intervalIndex = findInterval(time);
+		}
 		const id = next++;
 		if (broken) throw broken;
 		const response = await new Promise<Rendered>((resolve, reject) => {
