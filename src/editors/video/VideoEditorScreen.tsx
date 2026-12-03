@@ -230,7 +230,7 @@ export function VideoEditorScreen({ initialTool }: { initialTool?: ToolId }) {
 		[],
 	);
 
-	useExportSource(ready ? opened : null, size);
+	useExportSource(ready ? opened : null, size, tool === 'export');
 	useHeardSounds(ready ? opened.file : null);
 	useCopiedRanges(ready ? opened.file : null, tool === 'export' && !batch);
 	useVideoShortcuts();

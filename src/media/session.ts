@@ -251,6 +251,31 @@ export const useSession = create<SessionState>((set, get) => ({
 			current: opened,
 			...(batchLeft ? { batch: null, batchKind: null, batchKey: null } : {}),
 		});
+		if (opened.info?.video) {
+			const targetFile = opened.file;
+			const targetKind = opened.kind;
+			void import('./probe')
+				.then(async ({ enrichVideoProbe }) => enrichVideoProbe(targetFile))
+				.then((extra) => {
+					if (!extra) return;
+					const state = get();
+					const existing = state.opened[targetKind];
+					if (existing?.file !== targetFile || !existing.info?.video) {
+						extra.poster?.close();
+						return;
+					}
+					const updated: OpenedFile = {
+						...existing,
+						info: { ...existing.info, video: { ...existing.info.video, ...extra.rate } },
+						poster: extra.poster ?? existing.poster,
+					};
+					set({
+						opened: withOpened(state.opened, targetKind, updated),
+						...(state.current === existing ? { current: updated } : {}),
+					});
+				})
+				.catch(() => undefined);
+		}
 		return opened.kind;
 	},
 

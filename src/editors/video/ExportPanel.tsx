@@ -52,7 +52,7 @@ import { useVideoDoc, useVideoEditor } from './store';
 import { SoundTracks, SubtitleTracks, TrackPages } from './Tracks';
 
 /** Reads what the export starts from, once per file: the source's codec, bitrate and rate. */
-export function useExportSource(opened: OpenedFile | null, upright: Size | null) {
+export function useExportSource(opened: OpenedFile | null, upright: Size | null, eager = true) {
 	const owner = useVideoEditor((state) => state.owner);
 	const adoptSource = useVideoEditor((state) => state.adoptSource);
 	const width = upright?.width ?? 0;
@@ -61,19 +61,32 @@ export function useExportSource(opened: OpenedFile | null, upright: Size | null)
 		if (!opened || width === 0 || owner !== opened.file) return;
 		if (useVideoEditor.getState().exportSource?.owner === opened.file) return;
 		let alive = true;
-		void Promise.all([
-			readVideoSource(opened.file, opened.format),
-			videoEncoders({ width, height }),
-			detectGpu(),
-		]).then(([source, encoders, gpu]) => {
-			if (alive && source) {
-				adoptSource({ owner: opened.file, source, encoders, gpu, shortSide: Math.min(width, height) });
-			}
-		});
+		const run = () => {
+			if (!alive) return;
+			void Promise.all([
+				readVideoSource(opened.file, opened.format),
+				videoEncoders({ width, height }),
+				detectGpu(),
+			]).then(([source, encoders, gpu]) => {
+				if (alive && source) {
+					adoptSource({ owner: opened.file, source, encoders, gpu, shortSide: Math.min(width, height) });
+				}
+			});
+		};
+		if (eager) {
+			run();
+			return () => {
+				alive = false;
+			};
+		}
+		// Defer export probing while the user is on Info/Edit so it doesn't compete with first-frame
+		// decode, timeline thumbnails, and waveform peaks on large multi-track videos.
+		const timer = setTimeout(run, 1500);
 		return () => {
 			alive = false;
+			clearTimeout(timer);
 		};
-	}, [opened, width, height, owner, adoptSource]);
+	}, [opened, width, height, owner, adoptSource, eager]);
 }
 
 /** Why the video can't be written as it is, without encoding it again; null when it can. */

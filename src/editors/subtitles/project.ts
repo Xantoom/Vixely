@@ -3,7 +3,7 @@ import { createHistory, type History } from '@/document/history';
 import { probeMediaTracks } from '@/media/media-tracks';
 import { usePlayback } from '@/media/playback';
 import { outputName } from '@/media/save';
-import type { OpenedFile } from '@/media/session';
+import { onFilesClosed, type OpenedFile } from '@/media/session';
 import { type MediaTrackInfo, SubtitleSource, type SubtitleTrackInfo } from '@/media/subtitle-source';
 import type { SubtitleDoc } from './document';
 import { parseSubtitles } from './formats';
@@ -217,6 +217,16 @@ const left = new WeakMap<File, Left>();
 
 /** Incremented for every file opened: answers for an older one are dropped. */
 let run = 0;
+/** Wakes an idle subtitle reader loop when another track is chosen or a new file opens. */
+let wakeDemand: (() => void) | null = null;
+/** True once `whenRead()` asks for every track to be extracted (e.g. before exporting). */
+let readAllRequested = false;
+
+function notifyDemand() {
+	const wake = wakeDemand;
+	wakeDemand = null;
+	wake?.();
+}
 
 function showKey(key: TrackKey): string {
 	return `${run}:${key}`;
@@ -323,19 +333,21 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 					if (mine === run) unreadable(id);
 				}
 			};
-			/** The track to read next: the one asked for, the one shown, then the others in order. */
-			const nextTrack = (): number | null => {
+			/** The active or requested track if it still has unread batches; other tracks wait until chosen. */
+			const nextActiveTrack = (): number | null => {
 				const { tracks, wanted, current } = get();
 				const reading = tracks.filter((track) => track.reading && typeof track.key === 'number');
 				const pick =
 					reading.find((track) => track.key === wanted) ??
 					reading.find((track) => track.key === current) ??
-					reading[0];
+					(readAllRequested ? reading[0] : undefined);
 				return typeof pick?.key === 'number' ? pick.key : null;
 			};
 
+			const hasUnread = () => get().tracks.some((track) => track.reading && typeof track.key === 'number');
 			const isReading = (id: number) => get().tracks.some((track) => track.key === id && track.reading);
-			// The track shown: its first lines, then everything else in the background.
+			// The track shown: its first lines, then the rest of it in the background. Other tracks
+			// are read lazily on demand when selected, so multi-track MKVs open without scanning every track.
 			const preferred = preferredTrack(infos);
 			if (preferred && isReading(preferred.id)) {
 				await readBatch(preferred.id, (progress) => {
@@ -348,9 +360,16 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 			const shown = get().tracks.find((track) => track.key === preferred?.id && track.original);
 			ready(get().tracks, shown?.key ?? 'new', { fonts });
 
-			for (let id = nextTrack(); id !== null && mine === run; id = nextTrack()) {
-				// one batch at a time, the most wanted first
-				await readBatch(id);
+			while (mine === run && hasUnread()) {
+				const id = nextActiveTrack();
+				if (id !== null) {
+					// one batch at a time for the active or requested track
+					await readBatch(id);
+				} else {
+					await new Promise<void>((resolve) => {
+						wakeDemand = resolve;
+					});
+				}
 			}
 		} catch {
 			if (mine !== run) return;
@@ -400,6 +419,8 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 				});
 			}
 			const mine = ++run;
+			readAllRequested = false;
+			notifyDemand();
 			const { file, format } = opened;
 			const back = left.get(file);
 			if (back) {
@@ -464,7 +485,10 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 			const target = tracks.find((track) => track.key === key);
 			if (key === current) return;
 			if (!target?.original) {
-				if (target?.reading) set({ wanted: key });
+				if (target?.reading) {
+					set({ wanted: key });
+					notifyDemand();
+				}
 				return;
 			}
 			const editor = useSubtitleEditor.getState();
@@ -473,6 +497,7 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 				track.key === current ? { ...track, history: useSubtitleEditor.getState().history } : track,
 			);
 			set({ tracks: kept, current: key });
+			if (target.reading) notifyDemand();
 			editor.show(showKey(key), target.history ?? createHistory(target.original), editor.encoding);
 		},
 
@@ -591,6 +616,15 @@ export function useOrigin(): ReadonlyMap<number, string> | null {
 	);
 }
 
+onFilesClosed((isGone) => {
+	const current = useSubtitleProject.getState().file;
+	if (current && isGone(current)) {
+		run += 1;
+		readAllRequested = false;
+		notifyDemand();
+	}
+});
+
 /**
  * Resolves once every line of a track is read, or of every track when none is given: for work on
  * a whole track (an export, a shift, a search), which must not miss lines still being read.
@@ -601,6 +635,16 @@ export async function whenRead(key?: TrackKey | null): Promise<void> {
 			.getState()
 			.tracks.some((track) => track.reading && (key === undefined || key === null || track.key === key));
 	if (done()) return;
+	if (key === undefined || key === null) {
+		readAllRequested = true;
+		notifyDemand();
+	} else {
+		const target = useSubtitleProject.getState().tracks.find((track) => track.key === key);
+		if (target?.reading) {
+			useSubtitleProject.setState({ wanted: key });
+			notifyDemand();
+		}
+	}
 	await new Promise<void>((resolve) => {
 		const stop = useSubtitleProject.subscribe(() => {
 			if (!done()) return;

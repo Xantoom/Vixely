@@ -1,7 +1,8 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, Input, type InputVideoTrack } from 'mediabunny';
 import type { MediaKind } from '@/editors/registry';
 import { loadCore } from '@/wasm/core';
-import { canDecode } from './decoders';
+import { isAudioPlayable } from './audio-decoders';
+import { canDecodeVideo } from './decoders';
 
 export interface VideoStream {
 	codec: string | null;
@@ -176,22 +177,15 @@ async function readTimed(input: Input, base: MediaInfo): Promise<Probe> {
 	let video: VideoStream | null = null;
 	let poster: ImageBitmap | null = null;
 	if (videoTrack) {
-		const [rate, decodable, codec, width, height] = await Promise.all([
-			measureFrameRate(videoTrack),
-			canDecode(videoTrack),
+		// Header-only probe so large multi-track videos open immediately without scanning packets
+		// or decoding deep keyframes; frame rate and ambient poster are enriched in the background.
+		const [decodable, codec, width, height] = await Promise.all([
+			canDecodeVideo(videoTrack),
 			videoTrack.getCodec(),
 			videoTrack.getDisplayWidth(),
 			videoTrack.getDisplayHeight(),
 		]);
-		video = { codec, width, height, ...rate, decodable };
-		if (decodable) {
-			// Some graphics drivers fail on files the browser says it can decode: the CPU tries next,
-			// and without a picture the file still opens.
-			poster = await pickPoster(videoTrack, duration).catch(async (error: unknown) => {
-				console.error('[probe] poster decoding failed (default decoder)', error);
-				return pickPoster(videoTrack, duration, 'prefer-software').catch(() => null);
-			});
-		}
+		video = { codec, width, height, fps: null, variable: null, decodable };
 	}
 
 	let audio: AudioStream | null = null;
@@ -200,13 +194,13 @@ async function readTimed(input: Input, base: MediaInfo): Promise<Probe> {
 			audioTrack.getCodec(),
 			audioTrack.getSampleRate(),
 			audioTrack.getNumberOfChannels(),
-			canDecode(audioTrack),
+			isAudioPlayable(audioTrack),
 		]);
 		audio = { codec, sampleRate, channels, decodable };
 	}
 
 	// Audio files show their cover art where a video would show a frame.
-	if (!poster) {
+	if (!videoTrack && !poster) {
 		const images = metadata.images ?? [];
 		const cover = images.find((image) => image.kind === 'coverFront') ?? images[0];
 		if (cover) {
@@ -229,12 +223,40 @@ async function readTimed(input: Input, base: MediaInfo): Promise<Probe> {
 }
 
 /**
+ * Enriches a video probe in the background after the editor is already open: measures frame rate
+ * from a compact packet sample and decodes a small ambient poster frame.
+ */
+export async function enrichVideoProbe(
+	file: File,
+): Promise<{ rate: Pick<VideoStream, 'fps' | 'variable'>; poster: ImageBitmap | null } | null> {
+	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+	try {
+		const [duration, videoTrack] = await Promise.all([input.computeDuration(), input.getPrimaryVideoTrack()]);
+		if (!videoTrack) return null;
+		const decodable = await canDecodeVideo(videoTrack);
+		const [rate, poster] = await Promise.all([
+			measureFrameRate(videoTrack),
+			decodable
+				? pickPoster(videoTrack, duration).catch(async () =>
+						pickPoster(videoTrack, duration, 'prefer-software').catch(() => null),
+					)
+				: Promise.resolve(null),
+		]);
+		return { rate, poster };
+	} catch {
+		return null;
+	} finally {
+		input.dispose();
+	}
+}
+
+/**
  * The frame rate from the timestamps of the first pictures, fitted to the fraction a camera or
  * encoder used (23.976 stays distinct from 24); a variable rate also gives its range.
  */
 async function measureFrameRate(track: InputVideoTrack): Promise<Pick<VideoStream, 'fps' | 'variable'>> {
 	try {
-		const metrics = await track.computeFrameRateMetrics({ targetPacketCount: 300 });
+		const metrics = await track.computeFrameRateMetrics({ targetPacketCount: 60 });
 		if (!Number.isFinite(metrics.bestGuessFrameRate) || metrics.bestGuessFrameRate <= 0)
 			return { fps: null, variable: null };
 		return {
@@ -266,8 +288,8 @@ function luminance(source: CanvasImageSource): number {
 }
 
 /**
- * Chooses the frame that represents the video. Many files open on black, so a few moments are
- * tried and the first one that is not dark wins; the brightest candidate is the fallback.
+ * Chooses the frame that represents the video. Tries near the start first to avoid deep seeks on
+ * long files, then further in only if the opening is dark.
  */
 async function pickPoster(
 	track: InputVideoTrack,
@@ -282,10 +304,12 @@ async function pickPoster(
 		decoderOptions: { hardwareAcceleration },
 	});
 	const start = await track.getFirstTimestamp();
+	const span = Math.max(0, duration - start);
+	const candidates = span > 10 ? [start + 1, start + span * 0.1, start + span * 0.25] : [start + span * 0.1];
 	let best: { bitmap: ImageBitmap; light: number } | null = null;
-	for (const fraction of [0.1, 0.25, 0.5]) {
+	for (const at of candidates) {
 		// Sequential on purpose: stop decoding as soon as a usable frame is found.
-		const frame = await sink.getCanvas(start + (duration - start) * fraction);
+		const frame = await sink.getCanvas(at);
 		if (!frame) continue;
 		const light = luminance(frame.canvas);
 		if (best && light <= best.light) continue;

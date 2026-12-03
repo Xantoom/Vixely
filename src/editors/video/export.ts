@@ -98,13 +98,13 @@ export async function readVideoSource(file: File, format: string): Promise<Video
 			input.getMetadataTags().catch((): MetadataTags => ({})),
 		]);
 		if (!video) return null;
-		// A few hundred packets from the start: enough for a bitrate, quick even on a film.
+		// A compact packet sample from the start: enough for bitrate & rate without heavy I/O.
 		const [codec, videoStats, rate, audioCodec, audioStats, rotation, flip] = await Promise.all([
 			video.getCodec(),
-			video.computePacketStats(300).catch(() => null),
-			video.computeFrameRateMetrics({ targetPacketCount: 300 }).catch(() => null),
+			video.computePacketStats(120).catch(() => null),
+			video.computeFrameRateMetrics({ targetPacketCount: 120 }).catch(() => null),
 			audio ? audio.getCodec() : Promise.resolve(null),
-			audio ? audio.computePacketStats(300).catch(() => null) : Promise.resolve(null),
+			audio ? audio.computePacketStats(120).catch(() => null) : Promise.resolve(null),
 			video.getRotation(),
 			video.getFlip(),
 		]);

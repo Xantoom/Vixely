@@ -1,4 +1,4 @@
-import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
+import { ALL_FORMATS, AudioBufferSink, BlobSource, Input, type InputAudioTrack } from 'mediabunny';
 import { type GainPoint, gainAt } from '@/document/gain-curve';
 import { type Range, sameRanges, toOutput, toSource, totalLength } from '@/document/timemap';
 import { loadAudio } from '@/wasm/audio';
@@ -105,7 +105,7 @@ export class AudioPlayer {
 	onTime: (source: number) => void = () => {};
 	onStateChange: (playing: boolean) => void = () => {};
 
-	private input: Input;
+	private input: Input | null;
 	private sink: Promise<AudioBufferSink | null>;
 	private context: AudioContext | null = null;
 	private gain: GainNode | null = null;
@@ -125,12 +125,22 @@ export class AudioPlayer {
 	private disposed = false;
 	private dsp: AudioDspClient | null = null;
 
-	/** `track` is the ID of the audio track to play; null plays the file's main one. */
-	constructor(file: File, track: number | null = null) {
-		this.input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
-		this.sink = findAudioTrack(this.input, track)
-			.then(async (track) => (track && (await canDecodeAudio(track)) ? new AudioBufferSink(track) : null))
-			.catch(() => null);
+	/**
+	 * `source` is a File (with optional `track` ID) or an already-opened `InputAudioTrack` owned by
+	 * the caller (avoids re-parsing the container header when `MediaPlayer` already opened it).
+	 */
+	constructor(source: File | InputAudioTrack, track: number | null = null) {
+		if (source instanceof File) {
+			this.input = new Input({ source: new BlobSource(source), formats: ALL_FORMATS });
+			this.sink = findAudioTrack(this.input, track)
+				.then(async (found) => (found && (await canDecodeAudio(found)) ? new AudioBufferSink(found) : null))
+				.catch(() => null);
+		} else {
+			this.input = null;
+			this.sink = canDecodeAudio(source)
+				.then((ok) => (ok ? new AudioBufferSink(source) : null))
+				.catch(() => null);
+		}
 	}
 
 	/** Whether this browser can decode the track. */
@@ -206,7 +216,7 @@ export class AudioPlayer {
 		this.dsp?.dispose();
 		this.dsp = null;
 		void this.context?.close();
-		this.input.dispose();
+		this.input?.dispose();
 	}
 
 	private stop() {

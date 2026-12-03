@@ -1,4 +1,12 @@
-import { ALL_FORMATS, BlobSource, Input, type InputVideoTrack, type VideoSample, VideoSampleSink } from 'mediabunny';
+import {
+	ALL_FORMATS,
+	BlobSource,
+	Input,
+	type InputAudioTrack,
+	type InputVideoTrack,
+	type VideoSample,
+	VideoSampleSink,
+} from 'mediabunny';
 import type { GainPoint } from '@/document/gain-curve';
 import { type Range, toOutput, toSource, totalLength } from '@/document/timemap';
 import { AudioPlayer } from './audio-player';
@@ -55,8 +63,10 @@ export class MediaPlayer {
 	private firstPicture = 0;
 	private audio: AudioPlayer | null = null;
 	private audioTrackId: number | null = null;
-	/** The file's own audio tracks. */
+	private audioReady: Promise<void> = Promise.resolve();
+	/** The file's own audio tracks (metadata + already-opened InputAudioTracks). */
 	private ownTracks: AudioTrackInfo[] = [];
+	private ownAudioMap = new Map<number, InputAudioTrack>();
 	/** Sound from other files heard over the pictures, by negative ID, as tracks of the video. */
 	private added: ReadonlyMap<number, File> = new Map();
 	/** A track from another file asked for before it was given. */
@@ -93,8 +103,9 @@ export class MediaPlayer {
 	}
 
 	private async open(): Promise<MediaDetails> {
-		const [video, audioTracks, duration] = await Promise.all([
+		const [video, audioInputs, audioTracks, duration] = await Promise.all([
 			this.input.getPrimaryVideoTrack(),
+			this.input.getAudioTracks(),
 			listAudioTracks(this.input),
 			this.input.computeDuration(),
 		]);
@@ -111,9 +122,14 @@ export class MediaPlayer {
 			size = { width, height };
 			this.firstPicture = Math.max(0, first);
 		}
+		for (const track of audioInputs) this.ownAudioMap.set(track.containerId, track);
 		this.ownTracks = audioTracks;
 		const first = firstAudioTrack(audioTracks);
-		if (first) await this.useAudio(first.id);
+		// Initialize audio in the background so the first video frame renders without waiting for
+		// extension WASM decoders (AC-3/DTS/TrueHD) to download.
+		if (first) {
+			this.audioReady = this.useAudio(first.id).catch(() => undefined);
+		}
 		return { duration, video: size, audioTracks };
 	}
 
@@ -167,8 +183,17 @@ export class MediaPlayer {
 		this.audioTrackId = null;
 		const added = id !== null && id < 0 ? this.added.get(id) : undefined;
 		if (id !== null && (id >= 0 || added)) {
-			const audio = added ? new AudioPlayer(added) : new AudioPlayer(this.file, id);
+			const ownTrack = added ? undefined : this.ownAudioMap.get(id);
+			const audio = added
+				? new AudioPlayer(added)
+				: ownTrack
+					? new AudioPlayer(ownTrack)
+					: new AudioPlayer(this.file, id);
 			if (await audio.playable()) {
+				if (this.disposed) {
+					audio.dispose();
+					return;
+				}
 				audio.setPlan(this.plan(id));
 				audio.onTime = (time) => {
 					this.onTime(time);
@@ -222,6 +247,7 @@ export class MediaPlayer {
 
 	async play() {
 		await this.ready;
+		await this.audioReady;
 		if (this.disposed || this.playing) return;
 		// Without a sound output, the page clock plays the pictures in silence.
 		if (this.audio && !(await this.audio.play())) {
