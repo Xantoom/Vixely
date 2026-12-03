@@ -514,9 +514,9 @@ async function encodeAudio(options: ExportAudioOptions): Promise<void> {
 		return;
 	}
 	const writeChunk = save.writeChunk;
-	const worker = new Worker(new URL('../../workers/audio-export.worker.ts', import.meta.url), {
+	const worker = new Worker(new URL('../../workers/media.worker.ts', import.meta.url), {
 		type: 'module',
-		name: 'vixely-audio-export',
+		name: 'audio-export',
 	});
 	const post = (message: AudioExportRequest) => {
 		worker.postMessage(message);

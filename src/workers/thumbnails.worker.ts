@@ -145,7 +145,7 @@ async function want(run: number, times: number[]) {
 	}
 }
 
-self.onmessage = (event: MessageEvent<ThumbnailRequest>) => {
+function onMessage(event: MessageEvent<ThumbnailRequest>) {
 	const request = event.data;
 	if (request.type === 'open') {
 		const previous = opened;
@@ -169,4 +169,8 @@ self.onmessage = (event: MessageEvent<ThumbnailRequest>) => {
 			await want(request.generation, request.times);
 		})
 		.catch(() => undefined);
-};
+}
+
+export function attachThumbnailsWorker() {
+	self.addEventListener('message', onMessage);
+}

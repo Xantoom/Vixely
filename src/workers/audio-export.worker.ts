@@ -44,7 +44,7 @@ async function sendChunk(chunk: StreamTargetChunk): Promise<void> {
 	});
 }
 
-self.addEventListener('message', (event: MessageEvent<AudioExportRequest>) => {
+function onMessage(event: MessageEvent<AudioExportRequest>) {
 	const message = event.data;
 	if (message.type === 'ack') {
 		const waiting = pendingAcks.get(message.id);
@@ -91,4 +91,8 @@ self.addEventListener('message', (event: MessageEvent<AudioExportRequest>) => {
 			post({ type: 'error', message: error instanceof Error ? error.message : String(error), aborted });
 		},
 	);
-});
+}
+
+export function attachAudioExportWorker() {
+	self.addEventListener('message', onMessage);
+}

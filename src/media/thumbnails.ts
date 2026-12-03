@@ -22,7 +22,10 @@ export class Thumbnails {
 	private notifyFrame = 0;
 
 	constructor(file: File, height: number) {
-		this.worker = new Worker(new URL('../workers/thumbnails.worker.ts', import.meta.url), { type: 'module' });
+		this.worker = new Worker(new URL('../workers/media.worker.ts', import.meta.url), {
+			type: 'module',
+			name: 'thumbnails',
+		});
 		this.worker.onmessage = (event: MessageEvent<ThumbnailMessage>) => {
 			const message = event.data;
 			if (message.type === 'failed') this.failed = true;

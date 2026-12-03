@@ -216,7 +216,10 @@ export function readPeaks(
 	};
 
 	const launch = (request: PeaksRequest, segment: Segment | null, onStart?: (origin: PeaksOrigin) => Segment) => {
-		const worker = new Worker(new URL('../workers/peaks.worker.ts', import.meta.url), { type: 'module' });
+		const worker = new Worker(new URL('../workers/media.worker.ts', import.meta.url), {
+			type: 'module',
+			name: 'peaks',
+		});
 		workers.push(worker);
 		running += 1;
 		let part = segment;

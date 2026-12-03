@@ -233,8 +233,12 @@ async function read(request: PeaksRequest) {
 	}
 }
 
-self.onmessage = (event: MessageEvent<PeaksRequest | PeaksLimit>) => {
+function onMessage(event: MessageEvent<PeaksRequest | PeaksLimit>) {
 	const message = event.data;
 	if ('file' in message) void read(message);
 	else limit = message.toFrame;
-};
+}
+
+export function attachPeaksWorker() {
+	self.addEventListener('message', onMessage);
+}
