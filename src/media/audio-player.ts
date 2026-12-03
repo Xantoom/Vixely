@@ -2,10 +2,11 @@ import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
 import { type GainPoint, gainAt } from '@/document/gain-curve';
 import { type Range, sameRanges, toOutput, toSource, totalLength } from '@/document/timemap';
 import { loadAudio } from '@/wasm/audio';
+import type { AudioDspRequest, AudioDspResponse } from '@/workers/audio-dsp.worker';
 import { canDecodeAudio } from './audio-decoders';
 import { findAudioTrack } from './audio-tracks';
 import { DECODER_PREROLL } from './decoder';
-import { sameCompressor } from './dynamics';
+import { type CompressorSettings, sameCompressor } from './dynamics';
 import { listeningGain, useListening } from './listening';
 import { EQ_BANDS, EQ_Q, type Planar, type SoundChanges, SoundProcessor } from './sound';
 import { SpeedPitch } from './stretch';
@@ -42,6 +43,63 @@ async function sleep(ms: number) {
 /** How long the sound output may take to start before playing goes on without it, in ms. */
 const OUTPUT_WAIT = 1500;
 
+/** Reusable off-thread DSP bridge for `AudioPlayer`: runs RNNoise, compressor and WSOLA in a worker. */
+class AudioDspClient {
+	private worker: Worker;
+	private pending = new Map<number, { resolve: (chunk: Planar) => void; reject: (error: Error) => void }>();
+	private nextId = 1;
+
+	constructor() {
+		this.worker = new Worker(new URL('../workers/audio-dsp.worker.ts', import.meta.url), { type: 'module' });
+		this.worker.addEventListener('message', (event: MessageEvent<AudioDspResponse>) => {
+			const message = event.data;
+			const waiting = this.pending.get(message.id);
+			if (!waiting) return;
+			this.pending.delete(message.id);
+			if (message.type === 'chunk') waiting.resolve({ data: message.data, frames: message.frames });
+			else waiting.reject(new Error(message.message));
+		});
+		this.worker.addEventListener('error', (event) => {
+			this.rejectAll(new Error(event.message || 'Audio DSP worker failed'));
+		});
+	}
+
+	private rejectAll(error: Error) {
+		for (const waiting of this.pending.values()) waiting.reject(error);
+		this.pending.clear();
+	}
+
+	init(config: {
+		run: number;
+		channels: number;
+		sampleRate: number;
+		denoise: number;
+		compressor: CompressorSettings | null;
+		speed: number;
+		pitch: number;
+	}) {
+		this.worker.postMessage({ type: 'init', ...config } satisfies AudioDspRequest);
+	}
+
+	async push(run: number, data: Float32Array, frames: number): Promise<Planar> {
+		const id = this.nextId++;
+		return new Promise<Planar>((resolve, reject) => {
+			this.pending.set(id, { resolve, reject });
+			this.worker.postMessage({ type: 'push', id, run, data, frames } satisfies AudioDspRequest, [data.buffer]);
+		});
+	}
+
+	reset() {
+		this.rejectAll(new DOMException('Stopped', 'AbortError'));
+		this.worker.postMessage({ type: 'reset' } satisfies AudioDspRequest);
+	}
+
+	dispose() {
+		this.rejectAll(new DOMException('Stopped', 'AbortError'));
+		this.worker.terminate();
+	}
+}
+
 export class AudioPlayer {
 	/** Called on every animation frame while playing, and when playback stops by itself. */
 	onTime: (source: number) => void = () => {};
@@ -65,6 +123,7 @@ export class AudioPlayer {
 	private position = 0;
 	private frame = 0;
 	private disposed = false;
+	private dsp: AudioDspClient | null = null;
 
 	/** `track` is the ID of the audio track to play; null plays the file's main one. */
 	constructor(file: File, track: number | null = null) {
@@ -144,12 +203,15 @@ export class AudioPlayer {
 		this.disposed = true;
 		this.stopListening?.();
 		this.stop();
+		this.dsp?.dispose();
+		this.dsp = null;
 		void this.context?.close();
 		this.input.dispose();
 	}
 
 	private stop() {
 		this.run += 1;
+		this.dsp?.reset();
 		cancelAnimationFrame(this.frame);
 		this.frame = 0;
 		for (const node of this.nodes) {
@@ -267,7 +329,8 @@ export class AudioPlayer {
 		const pitch = this.plan.pitch ?? 0;
 		const processing = denoise > 0 || compressor !== null;
 		const shaping = speed !== 1 || pitch !== 0;
-		if (processing || shaping) {
+		const useWorker = (processing || shaping) && typeof Worker !== 'undefined';
+		if ((processing || shaping) && !useWorker) {
 			await loadAudio();
 			if (run !== this.run) return;
 		}
@@ -275,6 +338,7 @@ export class AudioPlayer {
 		// plays from where the run starts, a little behind the decoding.
 		let reducer: Promise<SoundProcessor> | null = null;
 		let shaper: SpeedPitch | null = null;
+		let workerInit = false;
 		let emitted = 0;
 		// A buffer that arrives late plays from where the clock already is.
 		const play = (buffer: AudioBuffer, when: number, offset: number, length: number) => {
@@ -298,15 +362,25 @@ export class AudioPlayer {
 			const decoded = new Float32Array(frames * channels);
 			for (let c = 0; c < channels; c++)
 				buffer.copyFromChannel(decoded.subarray(c * frames, (c + 1) * frames), c, first);
-			let chunk: Planar = { data: decoded, frames };
-			if (processing) {
-				// The equalizer runs on the filters after this, as it does without processing.
-				reducer ??= SoundProcessor.create({ eq: [], denoise, compressor }, channels, sampleRate);
-				chunk = (await reducer).push(chunk);
-			}
-			if (shaping) {
-				shaper ??= new SpeedPitch(channels, sampleRate, speed, pitch);
-				chunk = shaper.push(chunk);
+			let chunk: Planar;
+			if (useWorker) {
+				this.dsp ??= new AudioDspClient();
+				if (!workerInit) {
+					workerInit = true;
+					this.dsp.init({ run, channels, sampleRate, denoise, compressor, speed, pitch });
+				}
+				chunk = await this.dsp.push(run, decoded, frames);
+			} else {
+				chunk = { data: decoded, frames };
+				if (processing) {
+					// The equalizer runs on the filters after this, as it does without processing.
+					reducer ??= SoundProcessor.create({ eq: [], denoise, compressor }, channels, sampleRate);
+					chunk = (await reducer).push(chunk);
+				}
+				if (shaping) {
+					shaper ??= new SpeedPitch(channels, sampleRate, speed, pitch);
+					chunk = shaper.push(chunk);
+				}
 			}
 			if (chunk.frames === 0 || run !== this.run) return;
 			const shaped = context.createBuffer(channels, chunk.frames, sampleRate);
