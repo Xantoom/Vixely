@@ -392,6 +392,7 @@ class Program<U extends string> {
 		names: U[],
 	) {
 		const program = gl.createProgram();
+		if (!program) throw new Error('WebGL program allocation failed');
 		const shaders = [compile(gl, gl.VERTEX_SHADER, vertex), compile(gl, gl.FRAGMENT_SHADER, fragment)];
 		for (const shader of shaders) gl.attachShader(program, shader);
 		// Both programs read the same quad at the same place.
@@ -660,6 +661,7 @@ export class ImageRenderer {
 		const { width, height } = this.canvas;
 		const radius = (adjust.blur / 100) * BLUR_SHARE * Math.min(width, height);
 		const blurred = radius >= 0.5;
+		if (!blurred && this.targets) this.releaseTargets();
 		const pair = blurred ? this.blurTargets(width, height) : null;
 
 		// Colours, straight to the canvas, or to the first picture of the blur.

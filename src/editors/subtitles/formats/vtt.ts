@@ -18,6 +18,7 @@ export function parseVtt(text: string): SubtitleDoc | null {
 		const lines = block.split('\n');
 		while (lines[0] === '') lines.shift();
 		if (lines.length === 0) continue;
+		if (/^NOTE(?:[ \t]|$)/.test(lines[0] ?? '')) continue;
 		const timingAt = lines.findIndex((line) => line.includes('-->'));
 		if (timingAt === -1 || timingAt > 1) {
 			// Style and region blocks only count before the first cue; notes are comments.

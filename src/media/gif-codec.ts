@@ -186,9 +186,11 @@ export class WebpStillEncoder {
 				this.pending.get(message.id)?.resolve(message.bytes);
 				this.pending.delete(message.id);
 			} else if (message.type === 'error') {
-				for (const { reject } of this.pending.values()) reject(new Error(message.message));
-				this.pending.clear();
+				this.failAll(new Error(message.message));
 			}
+		};
+		this.worker.onerror = () => {
+			this.failAll(new Error('The WebP encoder stopped.'));
 		};
 	}
 
@@ -204,6 +206,12 @@ export class WebpStillEncoder {
 
 	close() {
 		this.worker.terminate();
+		this.failAll(new DOMException('The encoder was closed.', 'AbortError'));
+	}
+
+	private failAll(error: Error) {
+		for (const { reject } of this.pending.values()) reject(error);
+		this.pending.clear();
 	}
 }
 

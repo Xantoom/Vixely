@@ -92,6 +92,7 @@ export function AssOverlay({
 	// Debounce rapid script edits (typing / cue dragging) so libass isn't re-parsed on every keystroke.
 	useEffect(() => {
 		if (!renderer || loadedScriptRef.current === script) return;
+		let alive = true;
 		const timer = setTimeout(() => {
 			loadedScriptRef.current = script;
 			const mediaTime = assTime(time ?? usePlayback.getState().time);
@@ -102,11 +103,17 @@ export function AssOverlay({
 				expectedDisplayTime: performance.now(),
 			};
 			void (async () => {
-				await renderer.renderer.setTrack(script);
-				await renderer.manualRender(frame, true);
+				try {
+					await renderer.renderer.setTrack(script);
+					if (!alive) return;
+					await renderer.manualRender(frame, true);
+				} catch {
+					// Renderer was destroyed while an edit render was in flight.
+				}
 			})();
 		}, 80);
 		return () => {
+			alive = false;
 			clearTimeout(timer);
 		};
 		// The time is read lazily when flushing; playback updates are handled by the effect below.
@@ -116,22 +123,23 @@ export function AssOverlay({
 	useEffect(() => {
 		if (!renderer) return;
 		if (time !== undefined) {
-			void renderer.manualRender({
-				mediaTime: assTime(time),
-				width,
-				height,
-				expectedDisplayTime: performance.now(),
-			});
+			void renderer
+				.manualRender({ mediaTime: assTime(time), width, height, expectedDisplayTime: performance.now() })
+				.catch(() => undefined);
 			return;
 		}
 		let last = assTime(usePlayback.getState().time);
-		void renderer.manualRender({ mediaTime: last, width, height, expectedDisplayTime: performance.now() });
+		void renderer
+			.manualRender({ mediaTime: last, width, height, expectedDisplayTime: performance.now() })
+			.catch(() => undefined);
 		return usePlayback.subscribe((state, prev) => {
 			if (state.time === prev.time) return;
 			const next = assTime(state.time);
 			if (next === last) return;
 			last = next;
-			void renderer.manualRender({ mediaTime: next, width, height, expectedDisplayTime: performance.now() });
+			void renderer
+				.manualRender({ mediaTime: next, width, height, expectedDisplayTime: performance.now() })
+				.catch(() => undefined);
 		});
 	}, [renderer, time, width, height]);
 
@@ -150,7 +158,7 @@ export function AssOverlay({
 			if (frame) return;
 			frame = requestAnimationFrame(() => {
 				frame = 0;
-				void renderer.resize(true);
+				void renderer.resize(true).catch(() => undefined);
 			});
 		};
 		const observer = new ResizeObserver(schedule);

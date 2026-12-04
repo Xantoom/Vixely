@@ -88,13 +88,16 @@ export class FrameComposer {
 		};
 		if (this.canvas.width !== box.width) this.canvas.width = box.width;
 		if (this.canvas.height !== box.height) this.canvas.height = box.height;
+		// Only immutable ImageBitmap frames can be cached by reference; pooled CanvasSink canvases mutate in place.
+		const immutable = typeof ImageBitmap !== 'undefined' && picture instanceof ImageBitmap;
 		if (
+			!immutable ||
 			this.lastPicture !== picture ||
 			this.lastSourceWidth !== source.width ||
 			this.lastSourceHeight !== source.height
 		) {
 			this.renderer.setFrame(picture, source, 0);
-			this.lastPicture = picture;
+			this.lastPicture = immutable ? picture : null;
 			this.lastSourceWidth = source.width;
 			this.lastSourceHeight = source.height;
 		}

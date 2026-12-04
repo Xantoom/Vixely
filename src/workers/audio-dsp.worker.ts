@@ -43,17 +43,19 @@ async function setup(config: Extract<AudioDspRequest, { type: 'init' }>) {
 	activeRun = config.run;
 	await loadAudio();
 	if (activeRun !== config.run) return;
+	let nextReducer: SoundProcessor | null = null;
 	if (config.denoise > 0 || config.compressor !== null) {
-		reducer = await SoundProcessor.create(
+		nextReducer = await SoundProcessor.create(
 			{ eq: [], denoise: config.denoise, compressor: config.compressor },
 			config.channels,
 			config.sampleRate,
 		);
 	}
 	if (activeRun !== config.run) {
-		disposeChain();
+		nextReducer?.dispose();
 		return;
 	}
+	reducer = nextReducer;
 	if (config.speed !== 1 || config.pitch !== 0) {
 		shaper = new SpeedPitch(config.channels, config.sampleRate, config.speed, config.pitch);
 	}
@@ -85,7 +87,9 @@ self.addEventListener('message', (event: MessageEvent<AudioDspRequest>) => {
 		return;
 	}
 	if (message.type === 'init') {
-		ready = setup(message);
+		const pending = setup(message);
+		pending.catch(() => undefined);
+		ready = pending;
 		return;
 	}
 	void handlePush(message).catch((error: unknown) => {

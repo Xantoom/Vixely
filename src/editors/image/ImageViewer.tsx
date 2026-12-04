@@ -54,13 +54,27 @@ function Picture({
 	useEffect(() => {
 		const canvas = canvasRef.current;
 		if (!canvas) return;
-		const renderer = new ImageRenderer(canvas);
-		renderer.setSource(source);
-		rendererRef.current = renderer;
+		const onLost = (event: Event) => {
+			event.preventDefault();
+		};
+		canvas.addEventListener('webglcontextlost', onLost);
+		let renderer: ImageRenderer | null = null;
+		try {
+			renderer = new ImageRenderer(canvas);
+			rendererRef.current = renderer;
+		} catch {
+			rendererRef.current = null;
+		}
 		return () => {
-			renderer.dispose();
+			canvas.removeEventListener('webglcontextlost', onLost);
+			renderer?.dispose();
 			rendererRef.current = null;
 		};
+	}, []);
+
+	useEffect(() => {
+		rendererRef.current?.setSource(source);
+		drawn.current = [];
 	}, [source]);
 
 	// What the picture was last drawn from: a render for anything else (the export settings but

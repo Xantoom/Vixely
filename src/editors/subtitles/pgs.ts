@@ -2,8 +2,8 @@
 import { loadSubs } from '@/wasm/subs';
 import { type Picture, shownCues, type SubtitleDoc } from './document';
 
-/** Bounded LRU cache of decoded PGS bitmaps so long Blu-ray tracks do not leak hundreds of MB of VRAM. */
-const PGS_CACHE_LIMIT = 24;
+/** Bounded LRU cache of decoded PGS bitmaps (larger than visible grid rows so visible bitmaps aren't evicted). */
+const PGS_CACHE_LIMIT = 96;
 const decoded = new Map<Uint8Array, Promise<ImageBitmap | null>>();
 
 /** The picture of a PGS line, ready to draw at its place in the video frame. */
@@ -14,25 +14,33 @@ export async function pictureBitmap(picture: Picture): Promise<ImageBitmap | nul
 		decoded.set(picture.set, bitmap);
 		return bitmap;
 	}
-	bitmap = loadSubs().then(async (subs) => {
-		const image = subs.pgs_decode(picture.set);
-		if (!image) return null;
-		const raw = image.pixels();
-		const clamped =
-			raw.buffer instanceof ArrayBuffer
-				? new Uint8ClampedArray(raw.buffer, raw.byteOffset, raw.byteLength)
-				: new Uint8ClampedArray(raw);
-		const pixels = new ImageData(clamped, image.width, image.height);
-		image.free();
-		return createImageBitmap(pixels);
-	});
+	const pending = loadSubs()
+		.then(async (subs) => {
+			const image = subs.pgs_decode(picture.set);
+			if (!image) return null;
+			try {
+				const raw = image.pixels();
+				const clamped =
+					raw.buffer instanceof ArrayBuffer
+						? new Uint8ClampedArray(raw.buffer, raw.byteOffset, raw.byteLength)
+						: new Uint8ClampedArray(raw);
+				const pixels = new ImageData(clamped, image.width, image.height);
+				return await createImageBitmap(pixels);
+			} finally {
+				image.free();
+			}
+		})
+		.catch((error: unknown) => {
+			if (decoded.get(picture.set) === pending) decoded.delete(picture.set);
+			throw error;
+		});
+	bitmap = pending;
 	decoded.set(picture.set, bitmap);
 	if (decoded.size > PGS_CACHE_LIMIT) {
 		const oldest = decoded.keys().next().value;
 		if (oldest) {
-			const evicted = decoded.get(oldest);
+			// Drop from the cache and let GC reclaim the bitmap once any in-flight draw finishes.
 			decoded.delete(oldest);
-			void evicted?.then((bmp) => bmp?.close());
 		}
 	}
 	return bitmap;

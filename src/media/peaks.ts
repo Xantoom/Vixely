@@ -284,6 +284,10 @@ export function readPeaks(
 		loudness,
 		done,
 		cancel: () => {
+			if (updateFrame) {
+				cancelAnimationFrame(updateFrame);
+				updateFrame = 0;
+			}
 			for (const worker of workers) worker.terminate();
 			// Whoever waits for the end hears of the stop, rather than waiting forever.
 			if (!peaks.complete) settle?.reject(new DOMException('The reading was stopped.', 'AbortError'));

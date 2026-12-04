@@ -66,21 +66,28 @@ export async function captureShown(file: File, time: number, shown: ShownPicture
 	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 	const size = outputSize(picture, upright, null);
 	let processor: PictureProcessor | null = null;
-	const burner = subtitles ? await createBurner(subtitles, upright, burnBox(picture, upright, size)) : null;
+	let burner: Awaited<ReturnType<typeof createBurner>> | null = null;
 	try {
+		burner = subtitles ? await createBurner(subtitles, upright, burnBox(picture, upright, size)) : null;
 		const track = await input.getPrimaryVideoTrack();
 		if (!track) throw new Error('No video track');
 		if (picture.overlays.length > 0) await loadOverlayAssets(picture.overlays);
 		const sample = await new VideoSampleSink(track).getSample(Math.max(time, await track.getFirstTimestamp()));
 		if (!sample) throw new Error('No picture at this time');
-		processor = new PictureProcessor(picture, upright, size, burner);
-		const drawn = await processor.draw(sample, 0, time, 0, level);
 		const canvas = new OffscreenCanvas(size.width, size.height);
-		const context = canvas.getContext('2d');
-		if (!context) throw new Error('No 2D context');
-		drawn.draw(context, 0, 0, size.width, size.height);
-		drawn.close();
-		sample.close();
+		try {
+			processor = new PictureProcessor(picture, upright, size, burner);
+			const drawn = await processor.draw(sample, 0, time, 0, level);
+			try {
+				const context = canvas.getContext('2d');
+				if (!context) throw new Error('No 2D context');
+				drawn.draw(context, 0, 0, size.width, size.height);
+			} finally {
+				drawn.close();
+			}
+		} finally {
+			sample.close();
+		}
 		return pngFile(await canvas.convertToBlob({ type: 'image/png' }), file, time);
 	} finally {
 		processor?.dispose();

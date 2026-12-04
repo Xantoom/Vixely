@@ -287,14 +287,16 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 	const openVideo = async (file: File, mine: number) => {
 		const newTrack: ProjectTrack = { key: 'new', info: null, original: emptyDoc(), history: null };
 		let source: SubtitleSource | null = null;
+		const readers = new Map<number, TrackReader>();
+		let fontsTask: Promise<void> | null = null;
 		try {
 			source = await (takePrepared(file) ?? SubtitleSource.open(file));
 			if (mine !== run) return;
 			const opened = source;
 			const infos = opened.tracks;
-			const readers = new Map(
-				infos.filter((info) => trackKind(info) !== null).map((info) => [info.id, new TrackReader(info)]),
-			);
+			for (const info of infos) {
+				if (trackKind(info) !== null) readers.set(info.id, new TrackReader(info));
+			}
 			/** Lines of each track read so far, and how many it has once known. */
 			const read = new Map<number, { next: number; total: number }>();
 			set({
@@ -360,7 +362,7 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 			// background so 15-50 MB of embedded fonts never delay showing subtitles.
 			ready(get().tracks, shown?.key ?? 'new', { fonts: [] });
 			if (infos.some((info) => trackKind(info) === 'ass')) {
-				void opened
+				fontsTask = opened
 					.fonts()
 					.then((fonts) => {
 						if (mine === run && fonts.length > 0) set({ fonts });
@@ -379,6 +381,8 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 					});
 				}
 			}
+			// Wait for attached ASS fonts before closing the SubtitleSource worker on short tracks.
+			if (mine === run && fontsTask) await fontsTask;
 		} catch {
 			if (mine !== run) return;
 			// A container vixely-subs doesn't read: its pictures and sound are still exported.
@@ -386,6 +390,7 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 			if (mine !== run) return;
 			ready([newTrack], 'new', { listFailed: true, media });
 		} finally {
+			for (const reader of readers.values()) reader.dispose();
 			source?.close();
 		}
 	};
@@ -629,6 +634,19 @@ onFilesClosed((isGone) => {
 	if (current && isGone(current)) {
 		run += 1;
 		readAllRequested = false;
+		useSubtitleProject.setState({
+			file: null,
+			source: null,
+			status: 'idle',
+			progress: 0,
+			listFailed: false,
+			tracks: [],
+			current: null,
+			fonts: [],
+			media: [],
+			bytes: null,
+			wanted: null,
+		});
 		notifyDemand();
 	}
 });

@@ -39,13 +39,20 @@ export class Thumbnails {
 				if (existing && existing !== message.bitmap) existing.close();
 				this.pictures.delete(message.key);
 				this.pictures.set(message.key, message.bitmap);
+				const evicted: number[] = [];
 				while (this.pictures.size > THUMBNAIL_CACHE_LIMIT) {
 					const oldestKey = this.pictures.keys().next().value;
 					if (oldestKey === undefined) break;
 					this.pictures.get(oldestKey)?.close();
 					this.pictures.delete(oldestKey);
+					evicted.push(oldestKey);
 				}
+				if (evicted.length > 0) this.post({ type: 'evicted', keys: evicted });
 			}
+			this.scheduleNotify();
+		};
+		this.worker.onerror = () => {
+			this.failed = true;
 			this.scheduleNotify();
 		};
 		this.post({ type: 'open', file, height });

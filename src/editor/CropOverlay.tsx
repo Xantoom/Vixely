@@ -1,4 +1,4 @@
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import { type PointerEvent as ReactPointerEvent, useEffect, useRef } from 'react';
 import { dragCrop, type Handle } from '@/editors/image/crop';
 import type { Rect, Size } from '@/editors/image/document';
 
@@ -80,6 +80,14 @@ interface CropOverlayProps {
  * handle to resize it. Shared by every editor that crops.
  */
 export function CropOverlay({ crop, scale, bounds, ratio, onChange, onEnd }: CropOverlayProps) {
+	const cancelDrag = useRef<(() => void) | null>(null);
+	useEffect(
+		() => () => {
+			cancelDrag.current?.();
+		},
+		[],
+	);
+
 	const start = (event: ReactPointerEvent<HTMLElement>, handle: Handle) => {
 		event.preventDefault();
 		event.stopPropagation();
@@ -94,11 +102,13 @@ export function CropOverlay({ crop, scale, bounds, ratio, onChange, onEnd }: Cro
 			onChange(next);
 		};
 		const end = () => {
+			cancelDrag.current = null;
 			target.removeEventListener('pointermove', move);
 			target.removeEventListener('pointerup', end);
 			target.removeEventListener('pointercancel', end);
 			onEnd();
 		};
+		cancelDrag.current = end;
 		target.addEventListener('pointermove', move);
 		target.addEventListener('pointerup', end);
 		target.addEventListener('pointercancel', end);

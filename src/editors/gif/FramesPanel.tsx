@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, ArrowRight, Copy, Download, ImagePlus, ImageUp, ListChecks, Trash2, Undo2 } from 'lucide-react';
 import { type MouseEvent, useDeferredValue, useEffect, useRef, useState } from 'react';
 import { PanelTitle } from '@/editor/EditorLayout';
+import { loadOverlayAssets } from '@/editor/overlays/draw';
 import { Section } from '@/editor/panel-parts';
 import { EDITORS } from '@/editors/registry';
 import { saveFile } from '@/media/save';
@@ -31,27 +32,40 @@ async function framePng(engine: GifEngine, frame: OutputFrame, index: number, na
 	if (!source) return null;
 	const doc = useGifEditor.getState().history.present;
 	const layout = frameLayout(doc, source, null);
-	const picture = await source.fetch(frame.source);
-	if (!(picture instanceof ImageBitmap || picture instanceof OffscreenCanvas || picture instanceof HTMLCanvasElement))
-		return null;
-	// A video's preview pictures are small: the frame is read again at full size for the file.
-	let full: TexImageSource = picture;
+	// A video's preview pictures are small: read directly at full size instead of decoding preview first.
+	let full: TexImageSource | null = null;
 	if (!source.timing) {
 		for await (const read of source.render([frame.source], 1)) {
 			full = read;
 			break;
 		}
+	} else {
+		const picture = await source.fetch(frame.source);
+		if (
+			picture instanceof ImageBitmap ||
+			picture instanceof OffscreenCanvas ||
+			picture instanceof HTMLCanvasElement
+		) {
+			full = picture;
+		}
+	}
+	if (!full) return null;
+	if (doc.picture.overlays.some((overlay) => overlay.kind !== 'zone')) {
+		await loadOverlayAssets(doc.picture.overlays);
 	}
 	const canvas = new OffscreenCanvas(layout.width, layout.height);
 	const context = canvas.getContext('2d');
 	if (!context) return null;
 	const composer = new FrameComposer();
-	composer.draw(context, full, source, doc, layout, {
-		time: frame.start,
-		source: frame.source,
-		length: engine.length,
-	});
-	composer.dispose();
+	try {
+		composer.draw(context, full, source, doc, layout, {
+			time: frame.start,
+			source: frame.source,
+			length: engine.length,
+		});
+	} finally {
+		composer.dispose();
+	}
 	const blob = await canvas.convertToBlob({ type: 'image/png' });
 	const base = name.replace(/\.[^.]+$/, '');
 	return new File([blob], `${base} frame ${index + 1}.png`, { type: 'image/png', lastModified: Date.now() });

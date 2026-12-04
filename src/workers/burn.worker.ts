@@ -71,33 +71,41 @@ self.onmessage = async ({ data }: MessageEvent<BurnRequest>) => {
 			if (!isInner(created)) throw new Error('libass did not start');
 			created._resizeCanvas(data.width, data.height, data.width, data.height);
 			renderer = created;
+			first = true;
 			post({ type: 'opened' });
 		} catch (error) {
 			post({ type: 'failed', message: error instanceof Error ? error.message : String(error) });
 		}
 		return;
 	}
-	if (!renderer || !canvas) return;
-	// Rounded to the hundredth like the script's times, so a line starting at 1.007 s (written 1.01)
-	// is on the picture at 1.007 s.
-	const view = renderer._wasm.rawRender(Math.round(data.time * 100) / 100, first ? 1 : 0);
-	first = false;
-	if (!view) {
-		post({ type: 'rendered', id: data.id, same: true, bitmap: null });
+	if (!renderer || !canvas) {
+		post({ type: 'failed', message: 'Subtitle renderer is not open' });
 		return;
 	}
-	if (view.length === 0) {
-		post({ type: 'rendered', id: data.id, same: false, bitmap: null });
-		return;
+	try {
+		// Rounded to the hundredth like the script's times, so a line starting at 1.007 s (written 1.01)
+		// is on the picture at 1.007 s.
+		const view = renderer._wasm.rawRender(Math.round(data.time * 100) / 100, first ? 1 : 0);
+		first = false;
+		if (!view) {
+			post({ type: 'rendered', id: data.id, same: true, bitmap: null });
+			return;
+		}
+		if (view.length === 0) {
+			post({ type: 'rendered', id: data.id, same: false, bitmap: null });
+			return;
+		}
+		// The WebAssembly memory, which the build shares on the worker's global. Without it nothing
+		// would be drawn: the export fails rather than coming out without its subtitles.
+		const heap: unknown = Reflect.get(self, 'HEAPU8RAW');
+		if (!(heap instanceof Uint8Array)) {
+			post({ type: 'failed', message: 'libass memory not found' });
+			return;
+		}
+		renderer._gpurender.render(readImages(view), heap);
+		const bitmap = canvas.transferToImageBitmap();
+		post({ type: 'rendered', id: data.id, same: false, bitmap }, [bitmap]);
+	} catch (error) {
+		post({ type: 'failed', message: error instanceof Error ? error.message : String(error) });
 	}
-	// The WebAssembly memory, which the build shares on the worker's global. Without it nothing
-	// would be drawn: the export fails rather than coming out without its subtitles.
-	const heap: unknown = Reflect.get(self, 'HEAPU8RAW');
-	if (!(heap instanceof Uint8Array)) {
-		post({ type: 'failed', message: 'libass memory not found' });
-		return;
-	}
-	renderer._gpurender.render(readImages(view), heap);
-	const bitmap = canvas.transferToImageBitmap();
-	post({ type: 'rendered', id: data.id, same: false, bitmap }, [bitmap]);
 };

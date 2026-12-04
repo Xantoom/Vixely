@@ -98,8 +98,8 @@ export async function downloadTarget(name: string, type: SaveType): Promise<Save
 				}, DOWNLOAD_TIME);
 			},
 			discard: async () => {
-				await writable.abort();
-				await root.removeEntry(entry);
+				await writable.abort().catch(() => undefined);
+				await root.removeEntry(entry).catch(() => undefined);
 			},
 		};
 	} catch {

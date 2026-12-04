@@ -139,21 +139,30 @@ interface Result {
 	height?: number;
 }
 
+/** Cap decoded HEIF dimensions to avoid multi-GB allocations from crafted headers (100 MP). */
+const MAX_HEIF_PIXELS = 100_000_000;
+
 async function decodeHeic(bytes: Uint8Array): Promise<Result> {
 	const lib = await loadLibHeif();
 	const images = new lib.HeifDecoder().decode(bytes);
-	const [primary] = images;
-	if (!primary) throw new Error('No image in this HEIF file');
-	const width = primary.get_width();
-	const height = primary.get_height();
-	const decoded = await new Promise<Uint8ClampedArray<ArrayBuffer>>((resolve, reject) => {
-		primary.display({ data: new Uint8ClampedArray(width * height * 4), width, height }, (result) => {
-			if (result) resolve(result.data);
-			else reject(new Error('HEIF decoding failed'));
+	try {
+		const [primary] = images;
+		if (!primary) throw new Error('No image in this HEIF file');
+		const width = primary.get_width();
+		const height = primary.get_height();
+		if (width <= 0 || height <= 0 || width * height > MAX_HEIF_PIXELS) {
+			throw new Error('HEIF image dimensions are invalid or too large');
+		}
+		const decoded = await new Promise<Uint8ClampedArray<ArrayBuffer>>((resolve, reject) => {
+			primary.display({ data: new Uint8ClampedArray(width * height * 4), width, height }, (result) => {
+				if (result) resolve(result.data);
+				else reject(new Error('HEIF decoding failed'));
+			});
 		});
-	});
-	for (const image of images) image.free();
-	return { bytes: new Uint8Array(decoded.buffer), width, height };
+		return { bytes: new Uint8Array(decoded.buffer), width, height };
+	} finally {
+		for (const image of images) image.free();
+	}
 }
 
 async function run(request: CodecRequest): Promise<Result> {

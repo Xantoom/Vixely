@@ -523,6 +523,7 @@ async function encodeAudio(options: ExportAudioOptions): Promise<void> {
 	};
 	return new Promise<void>((resolve, reject) => {
 		let settled = false;
+		let writing: Promise<void> = Promise.resolve();
 		const finish = (fn: () => void) => {
 			if (settled) return;
 			settled = true;
@@ -532,8 +533,9 @@ async function encodeAudio(options: ExportAudioOptions): Promise<void> {
 		};
 		const onAbort = () => {
 			post({ type: 'abort' });
-			void save
-				.discard()
+			void writing
+				.catch(() => undefined)
+				.then(async () => save.discard())
 				.catch(() => undefined)
 				.finally(() => {
 					finish(() => {
@@ -551,35 +553,38 @@ async function encodeAudio(options: ExportAudioOptions): Promise<void> {
 			if (message.type === 'progress') {
 				onProgress(message.fraction);
 			} else if (message.type === 'chunk') {
-				void writeChunk(message.chunk).then(
-					() => {
+				writing = writing.then(async () => {
+					if (settled) return;
+					try {
+						await writeChunk(message.chunk);
 						if (!settled) post({ type: 'ack', id: message.id });
-					},
-					(error: unknown) => {
+					} catch (error: unknown) {
 						if (!settled)
 							post({
 								type: 'ack',
 								id: message.id,
 								error: error instanceof Error ? error.message : String(error),
 							});
-					},
-				);
+					}
+				});
 			} else if (message.type === 'done') {
-				void save.commit().then(
-					() => {
-						finish(resolve);
-					},
-					(error: unknown) => {
-						void save
-							.discard()
-							.catch(() => undefined)
-							.finally(() => {
-								finish(() => {
-									reject(error instanceof Error ? error : new Error(String(error)));
+				void writing
+					.then(async () => save.commit())
+					.then(
+						() => {
+							finish(resolve);
+						},
+						(error: unknown) => {
+							void save
+								.discard()
+								.catch(() => undefined)
+								.finally(() => {
+									finish(() => {
+										reject(error instanceof Error ? error : new Error(String(error)));
+									});
 								});
-							});
-					},
-				);
+						},
+					);
 			} else {
 				void save
 					.discard()

@@ -179,6 +179,9 @@ export function SubtitleViewer({
 	const area = useBoxSize(areaRef);
 	const [rendererFailed, setRendererFailed] = useState(false);
 	const file = usePlayback((state) => state.file);
+	useEffect(() => {
+		setRendererFailed(false);
+	}, [doc, file, fonts]);
 	const fromVideo = useSubtitleProject((state) => state.source === 'video');
 	const picker = useMediaPicker();
 	const barRef = useRef<HTMLDivElement>(null);

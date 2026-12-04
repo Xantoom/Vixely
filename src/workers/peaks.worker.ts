@@ -173,35 +173,38 @@ async function read(request: PeaksRequest) {
 		const planes: Float32Array[] = [];
 
 		for await (const sample of new AudioSampleSink(track).samples(from)) {
-			if (!origin) {
-				origin = { start: sample.timestamp, rate: sample.sampleRate };
-				post({ type: 'start', ...origin });
-			}
-			const first = Math.round((sample.timestamp - origin.start) * origin.rate);
-			if (audio && !loudness) {
-				loudness = new LoudnessWriter(
-					new audio.LoudnessMeter(sample.numberOfChannels, origin.rate),
-					origin.rate,
-					request.fromFrame,
-				);
-			}
-			// The block in progress at the end of the part is finished here: the next worker skips it.
-			const meterEnd =
-				loudness && Number.isFinite(limit) ? loudness.boundary(loudness.blockOf(limit - 1) + 1) : limit;
-			if (first >= Math.max(limit, meterEnd)) {
+			let first = 0;
+			let meterEnd = limit;
+			let length = 0;
+			try {
+				if (!origin) {
+					origin = { start: sample.timestamp, rate: sample.sampleRate };
+					post({ type: 'start', ...origin });
+				}
+				first = Math.round((sample.timestamp - origin.start) * origin.rate);
+				if (audio && !loudness) {
+					loudness = new LoudnessWriter(
+						new audio.LoudnessMeter(sample.numberOfChannels, origin.rate),
+						origin.rate,
+						request.fromFrame,
+					);
+				}
+				// The block in progress at the end of the part is finished here: the next worker skips it.
+				meterEnd =
+					loudness && Number.isFinite(limit) ? loudness.boundary(loudness.blockOf(limit - 1) + 1) : limit;
+				if (first >= Math.max(limit, meterEnd)) break;
+				length = sample.numberOfFrames;
+				const channels = sample.numberOfChannels;
+				if (plane.length < length * channels) plane = new Float32Array(length * channels);
+				planes.length = 0;
+				for (let c = 0; c < channels; c++) {
+					const view = plane.subarray(c * length, (c + 1) * length);
+					sample.copyTo(view, { planeIndex: c, format: 'f32-planar' });
+					planes.push(view);
+				}
+			} finally {
 				sample.close();
-				break;
 			}
-			const length = sample.numberOfFrames;
-			const channels = sample.numberOfChannels;
-			if (plane.length < length * channels) plane = new Float32Array(length * channels);
-			planes.length = 0;
-			for (let c = 0; c < channels; c++) {
-				const view = plane.subarray(c * length, (c + 1) * length);
-				sample.copyTo(view, { planeIndex: c, format: 'f32-planar' });
-				planes.push(view);
-			}
-			sample.close();
 			loudness?.feed(planes, first, Math.max(0, -first), Math.min(length, meterEnd - first), limit);
 
 			const start = Math.max(0, request.fromFrame - first);

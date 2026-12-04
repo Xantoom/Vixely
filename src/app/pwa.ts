@@ -176,15 +176,25 @@ export function applyUpdate(href = location.href) {
 	if (reloading) return;
 	reloading = true;
 	allowLeave();
+	let done = false;
 	const go = () => {
+		if (done) return;
+		done = true;
+		clearTimeout(fallback);
+		navigator.serviceWorker.removeEventListener('controllerchange', go);
 		if (href === location.href) location.reload();
 		else location.assign(href);
 	};
 	const waiting = registration?.waiting;
 	if (!waiting || waiting.state === 'redundant') {
-		go();
+		if (href === location.href) location.reload();
+		else location.assign(href);
 		return;
 	}
+	const fallback = setTimeout(go, 3000);
+	waiting.addEventListener('statechange', () => {
+		if (waiting.state === 'redundant') go();
+	});
 	navigator.serviceWorker.addEventListener('controllerchange', go, { once: true });
 	waiting.postMessage({ type: 'update' });
 }
@@ -226,11 +236,18 @@ export async function takeSharedFiles(): Promise<File[]> {
 	const worker = (await navigator.serviceWorker?.ready)?.active;
 	if (!worker) return [];
 	return new Promise((resolve) => {
+		const finish = (files: File[]) => {
+			clearTimeout(timeout);
+			navigator.serviceWorker.removeEventListener('message', onMessage);
+			resolve(files);
+		};
 		const onMessage = (event: MessageEvent<{ type?: string; files?: File[] }>) => {
 			if (event.data?.type !== 'shared') return;
-			navigator.serviceWorker.removeEventListener('message', onMessage);
-			resolve(event.data.files ?? []);
+			finish(event.data.files ?? []);
 		};
+		const timeout = setTimeout(() => {
+			finish([]);
+		}, 5000);
 		navigator.serviceWorker.addEventListener('message', onMessage);
 		navigator.serviceWorker.startMessages();
 		worker.postMessage({ type: 'take-shared' });

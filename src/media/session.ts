@@ -166,6 +166,7 @@ export async function stillImages(files: readonly File[]): Promise<{ images: Sti
 
 /** Number of the latest drop: one started after another makes the first give way. */
 let latestOpen = 0;
+let latestSelect = 0;
 
 export const useSession = create<SessionState>((set, get) => ({
 	opened: {},
@@ -370,8 +371,9 @@ export const useSession = create<SessionState>((set, get) => ({
 	async select(item) {
 		const kind = get().batchKind;
 		if (!kind || get().opened[kind]?.file === item.file) return;
+		const ticket = ++latestSelect;
 		const opened = { ...(await read(item.file, kind, item.format)), kind };
-		if (!get().batch?.some((entry) => entry.id === item.id)) {
+		if (ticket !== latestSelect || !get().batch?.some((entry) => entry.id === item.id)) {
 			opened.poster?.close();
 			return;
 		}
@@ -405,7 +407,9 @@ export const useSession = create<SessionState>((set, get) => ({
 	},
 
 	async makeGif(files) {
+		const ticket = ++latestOpen;
 		const { images, others } = await stillImages(files);
+		if (ticket !== latestOpen) return false;
 		const [lead] = images;
 		if (!lead) {
 			set({ error: { reason: 'unknown' } });
@@ -417,6 +421,10 @@ export const useSession = create<SessionState>((set, get) => ({
 			format: 'images',
 			images,
 		};
+		if (ticket !== latestOpen) {
+			opened.poster?.close();
+			return false;
+		}
 		set({
 			opened: withOpened(get().opened, 'gif', opened),
 			current: opened,

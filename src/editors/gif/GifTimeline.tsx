@@ -97,6 +97,9 @@ export function GifTimeline({ engine }: { engine: GifEngine }) {
 	const { width } = useBoxSize(stripRef);
 	const { source, frames } = engine;
 	const [zoom, setZoom] = useState<Range | null>(null);
+	useEffect(() => {
+		setZoom(null);
+	}, [source]);
 	const view = clampView(zoom ?? { start: 0, end: doc.duration }, doc.duration);
 	const span = view.end - view.start;
 	const comparable = useStageZoom((state) => state.comparable);

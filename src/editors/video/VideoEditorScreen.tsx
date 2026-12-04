@@ -55,7 +55,8 @@ const SLIDER_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
 function useVideoShortcuts() {
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
+			if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target))
+				return;
 			if (isSlider(event.target) && SLIDER_KEYS.has(event.key)) return;
 			const state = useVideoEditor.getState();
 			const playback = usePlayback.getState();
@@ -302,7 +303,9 @@ export function VideoEditorScreen({ initialTool }: { initialTool?: ToolId }) {
 						subtitles={subtitles}
 						onEditText={() => {
 							setTool('layers');
-							textRef.current?.focus();
+							requestAnimationFrame(() => {
+								textRef.current?.focus();
+							});
 						}}
 					/>
 				) : (

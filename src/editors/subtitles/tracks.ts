@@ -269,6 +269,20 @@ export class TrackReader {
 		return null;
 	}
 
+	/** Releases any WASM PictureStream if reading stops before the final batch. */
+	dispose() {
+		const pending = this.pictures;
+		this.pictures = null;
+		if (pending) {
+			void pending.then(
+				(stream) => {
+					stream.free();
+				},
+				() => undefined,
+			);
+		}
+	}
+
 	/**
 	 * The lines of a batch. `after` is the start of the line after it, in milliseconds (NaN when
 	 * unknown); `last` says the track ends with it. Pictures are given once their end is known,
@@ -277,11 +291,17 @@ export class TrackReader {
 	async lines(track: ExtractedTrack, after: number, last: boolean): Promise<BatchLines> {
 		if (this.pictures) {
 			const stream = await this.pictures;
-			const { cues, size } = pictureCues(
-				stream.push(track.starts, track.durations, track.offsets, track.data, last),
-			);
-			if (last) stream.free();
-			return { cues, pgsSize: size };
+			try {
+				const { cues, size } = pictureCues(
+					stream.push(track.starts, track.durations, track.offsets, track.data, last),
+				);
+				return { cues, pgsSize: size };
+			} finally {
+				if (last) {
+					this.pictures = null;
+					stream.free();
+				}
+			}
 		}
 		if (this.kind === 'ass') {
 			const ordered = assLines(this.names, track, after);

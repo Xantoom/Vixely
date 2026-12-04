@@ -419,135 +419,139 @@ export async function convertVideoCore(
 ): Promise<void> {
 	const { doc, settings } = job;
 	const input = new Input({ source: new BlobSource(job.file), formats: ALL_FORMATS });
-	// A batch comes here without the file having been opened: its decoders load now.
-	const tracks = (await input.getTracks()).filter((track) => track.isVideoTrack() || track.isAudioTrack());
-	await Promise.all(tracks.map(canDecode));
-	const output = new Output({ format: CONTAINERS[settings.container].create(job.fastStart), target });
-	const ranges = keptRanges(doc);
-	const cuts = doc.cuts.length > 0;
-	// Burned subtitles are drawn over the pictures, which then go through the renderer too.
-	const burner =
-		job.burn && settings.mode === 'encode' && hooks?.loadBurner
-			? await (
-					await hooks.loadBurner()
-				).createBurner(
-					job.burn,
-					job.upright,
-					burnBox(doc.picture, job.upright, outputSize(doc.picture, job.upright, settings.height)),
-				)
-			: null;
-	const change = pictureChange(doc.picture);
-	const speed = speedOf(doc);
-	const fade = fadeOf(doc);
-	const fading = fade.in > 0 || fade.out > 0;
-	const shaped = timeShaped(doc);
-	// The output's length, for the fade out: what is kept, at its new pace.
-	const length = totalLength(ranges) / speed;
-	const drawn = change !== 'none' || burner !== null || fading;
-	// Text and stickers are drawn with their fonts and pictures, loaded before the first frame.
-	let paintOverlays: OverlayPainter | null = null;
-	if (hooks?.loadOverlays && doc.picture.overlays.some((overlay) => overlay.kind !== 'zone')) {
-		const overlays = await hooks.loadOverlays();
-		await overlays.loadOverlayAssets(doc.picture.overlays);
-		paintOverlays = overlays.drawOverlays;
-	}
-	const size = outputSize(doc.picture, job.upright, settings.height);
-	// Conversion times start at the trim; the edit's ranges are in source time.
-	const offset = isShortened(doc) ? doc.trim.start : 0;
+	let burner: Awaited<
+		ReturnType<Awaited<ReturnType<NonNullable<ConvertHooks['loadBurner']>>>['createBurner']>
+	> | null = null;
 	let processor: PictureProcessor | null = null;
-	// Played faster, pictures come closer together: kept at the source's rate, the extra ones go.
-	let sourceRate: number | undefined;
-	if (speed !== 1 && settings.frameRate === null) {
-		const stats = await (await input.getPrimaryVideoTrack())?.computePacketStats(120);
-		sourceRate = stats ? Math.round(stats.averagePacketRate * 1000) / 1000 : undefined;
-	}
-
-	const video = (track: InputVideoTrack): ConversionVideoOptions => {
-		if (track.number > 1) return { discard: true };
-		const options: ConversionVideoOptions = {
-			codec: settings.codec,
-			quality: videoQuality(settings, job.strict ?? false),
-			hardwareAcceleration: settings.encoder === 'gpu' ? 'prefer-hardware' : 'prefer-software',
-			frameRate: settings.frameRate ?? sourceRate,
-			keyFrameInterval: settings.keyframes ?? undefined,
-			bitDepth: job.bitDepth === 10 && DEEP_CODECS.has(settings.codec) ? 10 : undefined,
-			forceTranscode: true,
-		};
-		if (!drawn && !cuts && speed === 1) return { ...options, width: size.width, height: size.height, fit: 'fill' };
-		if (drawn) {
-			processor = new PictureProcessor(doc.picture, job.upright, size, burner, paintOverlays);
-			options.processedWidth = size.width;
-			options.processedHeight = size.height;
-			// The renderer turns the pictures itself; the file carries no rotation.
-			options.allowTransformationMetadata = false;
-		} else {
-			options.width = size.width;
-			options.height = size.height;
-			options.fit = 'fill';
-		}
-		options.process = async (sample) => {
-			const time = sample.timestamp + offset;
-			if (cuts && !isKept(ranges, time)) return null;
-			const timestamp = (cuts ? toOutput(ranges, time) : sample.timestamp) / speed;
-			if (processor) {
-				return processor.draw(
-					sample,
-					timestamp,
-					time,
-					sample.duration / speed,
-					fadeLevel(fade, timestamp, length),
-				);
-			}
-			const moved = sample.clone();
-			moved.setTimestamp(timestamp);
-			return moved;
-		};
-		return options;
-	};
-
-	const placed = placeRanges(ranges);
 	const audioResources: { dispose: () => void }[] = [];
-	const audio = (track: InputAudioTrack): ConversionAudioOptions => {
-		const edit = job.audioTracks.get(track.containerId);
-		if (edit === undefined) return { discard: true };
-		// Removed passages and sound changes are made on decoded sound: it is then encoded again.
-		const copy = settings.audio === 'copy' && !cuts && !soundChanges(edit) && !shaped;
-		const options: ConversionAudioOptions = copy
-			? {}
-			: edit.encode
-				? { codec: edit.encode.codec, quality: new Quality({ bitrate: edit.encode.bitrate * 1000 }) }
-				: {
-						codec:
-							settings.audio === 'copy'
-								? settings.container === 'webm'
-									? 'opus'
-									: 'aac'
-								: settings.audio,
-						quality: new Quality({ bitrate: settings.audioBitrate * 1000 }),
-					};
-		const gain = gainOf(edit.decibels);
-		const placing = cuts || gain !== 1;
-		const shaper = shaped ? new AudioShaper(speed, fade, length) : null;
-		const sound = edit.sound && changesSound(edit.sound) ? new PieceSound(edit.sound) : null;
-		if (shaper) audioResources.push(shaper);
-		if (sound) audioResources.push(sound);
-		if (placing || shaper || sound) {
-			options.process = (sample) => {
-				const pieces = placing ? placeAudio(sample, placed, offset, gain) : [sample];
-				return shaper ? shaper.shape(pieces, sample, sound) : sound ? sound.apply(pieces, sample) : pieces;
-			};
+	try {
+		// A batch comes here without the file having been opened: its decoders load now.
+		const tracks = (await input.getTracks()).filter((track) => track.isVideoTrack() || track.isAudioTrack());
+		await Promise.all(tracks.map(canDecode));
+		const output = new Output({ format: CONTAINERS[settings.container].create(job.fastStart), target });
+		const ranges = keptRanges(doc);
+		const cuts = doc.cuts.length > 0;
+		// Burned subtitles are drawn over the pictures, which then go through the renderer too.
+		burner =
+			job.burn && settings.mode === 'encode' && hooks?.loadBurner
+				? await (
+						await hooks.loadBurner()
+					).createBurner(
+						job.burn,
+						job.upright,
+						burnBox(doc.picture, job.upright, outputSize(doc.picture, job.upright, settings.height)),
+					)
+				: null;
+		const change = pictureChange(doc.picture);
+		const speed = speedOf(doc);
+		const fade = fadeOf(doc);
+		const fading = fade.in > 0 || fade.out > 0;
+		const shaped = timeShaped(doc);
+		// The output's length, for the fade out: what is kept, at its new pace.
+		const length = totalLength(ranges) / speed;
+		const drawn = change !== 'none' || burner !== null || fading;
+		// Text and stickers are drawn with their fonts and pictures, loaded before the first frame.
+		let paintOverlays: OverlayPainter | null = null;
+		if (hooks?.loadOverlays && doc.picture.overlays.some((overlay) => overlay.kind !== 'zone')) {
+			const overlays = await hooks.loadOverlays();
+			await overlays.loadOverlayAssets(doc.picture.overlays);
+			paintOverlays = overlays.drawOverlays;
 		}
-		return options;
-	};
+		const size = outputSize(doc.picture, job.upright, settings.height);
+		// Conversion times start at the trim; the edit's ranges are in source time.
+		const offset = isShortened(doc) ? doc.trim.start : 0;
+		// Played faster, pictures come closer together: kept at the source's rate, the extra ones go.
+		let sourceRate: number | undefined;
+		if (speed !== 1 && settings.frameRate === null) {
+			const stats = await (await input.getPrimaryVideoTrack())?.computePacketStats(120);
+			sourceRate = stats ? Math.round(stats.averagePacketRate * 1000) / 1000 : undefined;
+		}
 
-	if (settings.mode === 'copy') {
-		// Packets copied as they are: only the trim applies. MP4 starts exactly at it, an edit list
-		// hiding the pictures before. Turns and mirrors are written for players to apply.
-		const turn = change === 'turn' ? editTurn(doc.picture) : null;
-		const copy = (track: InputAudioTrack) => (job.audioTracks.has(track.containerId) ? {} : { discard: true });
-		// The pictures are copied as they are: so is what the container says of their HDR.
-		const hdr = await containerHdr(job.file).catch(() => undefined);
-		try {
+		const video = (track: InputVideoTrack): ConversionVideoOptions => {
+			if (track.number > 1) return { discard: true };
+			const options: ConversionVideoOptions = {
+				codec: settings.codec,
+				quality: videoQuality(settings, job.strict ?? false),
+				hardwareAcceleration: settings.encoder === 'gpu' ? 'prefer-hardware' : 'prefer-software',
+				frameRate: settings.frameRate ?? sourceRate,
+				keyFrameInterval: settings.keyframes ?? undefined,
+				bitDepth: job.bitDepth === 10 && DEEP_CODECS.has(settings.codec) ? 10 : undefined,
+				forceTranscode: true,
+			};
+			if (!drawn && !cuts && speed === 1)
+				return { ...options, width: size.width, height: size.height, fit: 'fill' };
+			if (drawn) {
+				processor = new PictureProcessor(doc.picture, job.upright, size, burner, paintOverlays);
+				options.processedWidth = size.width;
+				options.processedHeight = size.height;
+				// The renderer turns the pictures itself; the file carries no rotation.
+				options.allowTransformationMetadata = false;
+			} else {
+				options.width = size.width;
+				options.height = size.height;
+				options.fit = 'fill';
+			}
+			options.process = async (sample) => {
+				const time = sample.timestamp + offset;
+				if (cuts && !isKept(ranges, time)) return null;
+				const timestamp = (cuts ? toOutput(ranges, time) : sample.timestamp) / speed;
+				if (processor) {
+					return processor.draw(
+						sample,
+						timestamp,
+						time,
+						sample.duration / speed,
+						fadeLevel(fade, timestamp, length),
+					);
+				}
+				const moved = sample.clone();
+				moved.setTimestamp(timestamp);
+				return moved;
+			};
+			return options;
+		};
+
+		const placed = placeRanges(ranges);
+		const audio = (track: InputAudioTrack): ConversionAudioOptions => {
+			const edit = job.audioTracks.get(track.containerId);
+			if (edit === undefined) return { discard: true };
+			// Removed passages and sound changes are made on decoded sound: it is then encoded again.
+			const copy = settings.audio === 'copy' && !cuts && !soundChanges(edit) && !shaped;
+			const options: ConversionAudioOptions = copy
+				? {}
+				: edit.encode
+					? { codec: edit.encode.codec, quality: new Quality({ bitrate: edit.encode.bitrate * 1000 }) }
+					: {
+							codec:
+								settings.audio === 'copy'
+									? settings.container === 'webm'
+										? 'opus'
+										: 'aac'
+									: settings.audio,
+							quality: new Quality({ bitrate: settings.audioBitrate * 1000 }),
+						};
+			const gain = gainOf(edit.decibels);
+			const placing = cuts || gain !== 1;
+			const shaper = shaped ? new AudioShaper(speed, fade, length) : null;
+			const sound = edit.sound && changesSound(edit.sound) ? new PieceSound(edit.sound) : null;
+			if (shaper) audioResources.push(shaper);
+			if (sound) audioResources.push(sound);
+			if (placing || shaper || sound) {
+				options.process = (sample) => {
+					const pieces = placing ? placeAudio(sample, placed, offset, gain) : [sample];
+					return shaper ? shaper.shape(pieces, sample, sound) : sound ? sound.apply(pieces, sample) : pieces;
+				};
+			}
+			return options;
+		};
+
+		if (settings.mode === 'copy') {
+			// Packets copied as they are: only the trim applies. MP4 starts exactly at it, an edit list
+			// hiding the pictures before. Turns and mirrors are written for players to apply.
+			const turn = change === 'turn' ? editTurn(doc.picture) : null;
+			const copy = (track: InputAudioTrack) => (job.audioTracks.has(track.containerId) ? {} : { discard: true });
+			// The pictures are copied as they are: so is what the container says of their HDR.
+			const hdr = await containerHdr(job.file).catch(() => undefined);
 			const conversion = await Conversion.init({
 				input,
 				output,
@@ -563,21 +567,17 @@ export async function convertVideoCore(
 				copy: { mode: 'forced', shiftTolerance: Number.POSITIVE_INFINITY },
 			});
 			await run(conversion, onProgress, signal);
-		} finally {
-			input.dispose();
+			return;
 		}
-		return;
-	}
 
-	try {
 		// Browsers without their own AAC encoder (Chromium) get the WebAssembly one.
-		const tracks = [...job.audioTracks.values()];
-		if (shaped || tracks.some((track) => track.sound !== null && changesSound(track.sound))) {
+		const keptTracks = [...job.audioTracks.values()];
+		if (shaped || keptTracks.some((track) => track.sound !== null && changesSound(track.sound))) {
 			await loadAudio();
 		}
 		if (
-			encodesAac(settings, cuts || shaped || tracks.some(soundChanges)) ||
-			tracks.some((track) => track.encode?.codec === 'aac')
+			encodesAac(settings, cuts || shaped || keptTracks.some(soundChanges)) ||
+			keptTracks.some((track) => track.encode?.codec === 'aac')
 		) {
 			await ensureEncoder('aac', { numberOfChannels: 2, sampleRate: 48_000 });
 		}

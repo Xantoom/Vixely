@@ -149,6 +149,10 @@ async function want(run: number, times: number[]) {
 
 function onMessage(event: MessageEvent<ThumbnailRequest>) {
 	const request = event.data;
+	if (request.type === 'evicted') {
+		for (const key of request.keys) sent.delete(key);
+		return;
+	}
 	if (request.type === 'open') {
 		const previous = opened;
 		if (previous)
@@ -157,6 +161,8 @@ function onMessage(event: MessageEvent<ThumbnailRequest>) {
 					entry.input.dispose();
 				})
 				.catch(() => undefined);
+		sent.clear();
+		replaced.clear();
 		opened = open(request.file, request.height);
 		opened.catch(() => {
 			post({ type: 'failed' });

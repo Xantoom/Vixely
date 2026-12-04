@@ -7,6 +7,7 @@ import {
 	type VideoCodec,
 	WebMOutputFormat,
 } from 'mediabunny';
+import { loadOverlayAssets } from '@/editor/overlays/draw';
 import { effectiveCrop, type Size } from '@/editors/image/document';
 import { createStreamingZip } from '@/media/file-destination';
 import { GifEncoder, trimGif, WebpStillEncoder } from '@/media/gif-codec';
@@ -116,6 +117,9 @@ async function drawFrames(
 	add: (frame: OutputFrame, canvas: OffscreenCanvas, pixels: () => ImageData) => Promise<void> | void,
 	reads = true,
 ) {
+	if (doc.picture.overlays.some((overlay) => overlay.kind !== 'zone')) {
+		await loadOverlayAssets(doc.picture.overlays);
+	}
 	const composer = new FrameComposer();
 	const canvas = new OffscreenCanvas(layout.width, layout.height);
 	const context = canvas.getContext('2d', { willReadFrequently: reads });

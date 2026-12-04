@@ -554,11 +554,16 @@ function useZoomShortcuts() {
 		const onKeyUp = (event: KeyboardEvent) => {
 			if (event.key === 'c' || event.key === 'C') useStageZoom.getState().setHolding(false);
 		};
+		const onBlur = () => {
+			useStageZoom.getState().setHolding(false);
+		};
 		window.addEventListener('keydown', onKeyDown);
 		window.addEventListener('keyup', onKeyUp);
+		window.addEventListener('blur', onBlur);
 		return () => {
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
+			window.removeEventListener('blur', onBlur);
 		};
 	}, []);
 }

@@ -284,9 +284,13 @@ async function measureFrameRate(track: InputVideoTrack): Promise<Pick<VideoStrea
 /** Below this average luminance (0 to 1) a frame reads as black: fades, intros, title cards. */
 const DARK_FRAME = 0.07;
 
+let lumaCanvas: OffscreenCanvas | null = null;
+let lumaContext: OffscreenCanvasRenderingContext2D | null = null;
+
 function luminance(source: CanvasImageSource): number {
-	const probe = new OffscreenCanvas(16, 9);
-	const context = probe.getContext('2d', { willReadFrequently: true });
+	lumaCanvas ??= new OffscreenCanvas(16, 9);
+	lumaContext ??= lumaCanvas.getContext('2d', { willReadFrequently: true });
+	const context = lumaContext;
 	if (!context) return 1;
 	context.drawImage(source, 0, 0, 16, 9);
 	const { data } = context.getImageData(0, 0, 16, 9);
@@ -317,17 +321,22 @@ async function pickPoster(
 	const span = Math.max(0, duration - start);
 	const candidates = span > 10 ? [start + 1, start + span * 0.1, start + span * 0.25] : [start + span * 0.1];
 	let best: { bitmap: ImageBitmap; light: number } | null = null;
-	for (const at of candidates) {
-		// Sequential on purpose: stop decoding as soon as a usable frame is found.
-		const frame = await sink.getCanvas(at);
-		if (!frame) continue;
-		const light = luminance(frame.canvas);
-		if (best && light <= best.light) continue;
+	try {
+		for (const at of candidates) {
+			// Sequential on purpose: stop decoding as soon as a usable frame is found.
+			const frame = await sink.getCanvas(at);
+			if (!frame) continue;
+			const light = luminance(frame.canvas);
+			if (best && light <= best.light) continue;
+			best?.bitmap.close();
+			best = { bitmap: await createImageBitmap(frame.canvas), light };
+			if (light >= DARK_FRAME) break;
+		}
+		return best?.bitmap ?? null;
+	} catch (error) {
 		best?.bitmap.close();
-		best = { bitmap: await createImageBitmap(frame.canvas), light };
-		if (light >= DARK_FRAME) break;
+		throw error;
 	}
-	return best?.bitmap ?? null;
 }
 
 function shortContainerName(name: string): string | null {

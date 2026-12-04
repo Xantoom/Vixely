@@ -443,23 +443,38 @@ function key(time: number): number {
 /** Opens the video track of a file. Pictures are read on demand and the preview's are kept. */
 export async function openVideo(file: File, fps: number | null): Promise<FrameSource> {
 	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
-	const track: InputVideoTrack | null = await input.getPrimaryVideoTrack();
-	if (!track || !(await canDecode(track))) throw new Error('No video track.');
-	const [duration, start, width, height] = await Promise.all([
-		input.computeDuration(),
-		track.getFirstTimestamp(),
-		track.getDisplayWidth(),
-		track.getDisplayHeight(),
-	]);
+	let track: InputVideoTrack | null;
+	let duration: number;
+	let start: number;
+	let width: number;
+	let height: number;
+	try {
+		track = await input.getPrimaryVideoTrack();
+		if (!track || !(await canDecode(track))) throw new Error('No video track.');
+		[duration, start, width, height] = await Promise.all([
+			input.computeDuration(),
+			track.getFirstTimestamp(),
+			track.getDisplayWidth(),
+			track.getDisplayHeight(),
+		]);
+	} catch (error) {
+		input.dispose();
+		throw error;
+	}
 	const scale = Math.min(1, PREVIEW_SIZE / Math.max(width, height));
 	const preview = new CanvasSink(track, { width: Math.round(width * scale), poolSize: 0 });
 	const cache = new Map<number, ImageBitmap>();
 	const pictureBytes = Math.max(1, Math.round(width * scale) * Math.round(height * scale) * 4);
 	const limit = Math.max(30, Math.min(CACHE_LIMIT, Math.floor(cacheBudget() / pictureBytes)));
 	let prefetchRun = 0;
+	let disposed = false;
 
 	const remember = async (time: number, canvas: HTMLCanvasElement | OffscreenCanvas) => {
 		const bitmap = await createImageBitmap(canvas);
+		if (disposed) {
+			bitmap.close();
+			return null;
+		}
 		cache.get(key(time))?.close();
 		cache.set(key(time), bitmap);
 		// Oldest pictures go first when the cache is full.
@@ -545,6 +560,7 @@ export async function openVideo(file: File, fps: number | null): Promise<FrameSo
 			}
 		},
 		dispose() {
+			disposed = true;
 			prefetchRun += 1;
 			for (const bitmap of cache.values()) bitmap.close();
 			cache.clear();

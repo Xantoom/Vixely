@@ -51,7 +51,7 @@ export async function exportBatch({
 			]);
 			if (!bitmap) throw new Error('Unreadable image');
 			const itemDoc = adaptDoc(doc, editedSize, bitmap, ratio);
-			const blob = await exportImage(bitmap, itemDoc, settings, photo).finally(() => {
+			const blob = await exportImage(bitmap, itemDoc, settings, photo, signal).finally(() => {
 				bitmap.close();
 			});
 			await destination.write(uniqueName(exportName(item.file.name, settings.format), taken), blob);

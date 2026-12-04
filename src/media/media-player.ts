@@ -63,6 +63,7 @@ export class MediaPlayer {
 	private firstPicture = 0;
 	private audio: AudioPlayer | null = null;
 	private audioTrackId: number | null = null;
+	private audioRun = 0;
 	private audioReady: Promise<void> = Promise.resolve();
 	/** The file's own audio tracks (metadata + already-opened InputAudioTracks). */
 	private ownTracks: AudioTrackInfo[] = [];
@@ -178,6 +179,7 @@ export class MediaPlayer {
 	}
 
 	private async useAudio(id: number | null) {
+		const run = (this.audioRun += 1);
 		this.audio?.dispose();
 		this.audio = null;
 		this.audioTrackId = null;
@@ -190,7 +192,7 @@ export class MediaPlayer {
 					? new AudioPlayer(ownTrack)
 					: new AudioPlayer(this.file, id);
 			if (await audio.playable()) {
-				if (this.disposed) {
+				if (this.disposed || run !== this.audioRun) {
 					audio.dispose();
 					return;
 				}
@@ -209,7 +211,7 @@ export class MediaPlayer {
 				audio.dispose();
 			}
 		}
-		this.onAudioTrack(this.audioTrackId);
+		if (run === this.audioRun) this.onAudioTrack(this.audioTrackId);
 	}
 
 	/**
@@ -460,8 +462,11 @@ export class MediaPlayer {
 					try {
 						const sample = await this.sink?.getSample(at);
 						if (sample) {
-							if (!this.playing) this.draw(sample);
-							sample.close();
+							try {
+								if (!this.playing) this.draw(sample);
+							} finally {
+								sample.close();
+							}
 						}
 					} catch (error) {
 						// Tried again with the CPU decoder, unless a newer request came meanwhile.

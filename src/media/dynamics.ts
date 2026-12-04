@@ -29,7 +29,10 @@ export function compressorFor(amount: number, reference: number): CompressorSett
 }
 
 export function sameCompressor(a: CompressorSettings | null, b: CompressorSettings | null): boolean {
-	return a === b || (a !== null && b !== null && a.threshold === b.threshold && a.ratio === b.ratio);
+	return (
+		a === b ||
+		(a !== null && b !== null && a.threshold === b.threshold && a.ratio === b.ratio && a.makeup === b.makeup)
+	);
 }
 
 /** Standalone linked-channel compressor backed by `vixely-audio` WebAssembly. */

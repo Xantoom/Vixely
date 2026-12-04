@@ -185,12 +185,12 @@ export class AudioPlayer {
 		this.plan = plan;
 		this.setFilters();
 		if (!this.playing) return;
-		if (restart) void this.start(time);
+		if (restart) void this.start(time).catch(() => undefined);
 		else this.scheduleEnvelope();
 	}
 
 	seek(source: number) {
-		if (this.playing) void this.start(source);
+		if (this.playing) void this.start(source).catch(() => undefined);
 		else this.position = source;
 	}
 
@@ -285,14 +285,20 @@ export class AudioPlayer {
 		// any sound output the context never starts: playing goes on without it.
 		if (context.state !== 'running') {
 			const started = await Promise.race([
-				context.resume().then(() => true),
+				context.resume().then(
+					() => true,
+					() => false,
+				),
 				new Promise<false>((resolve) => {
 					setTimeout(() => {
 						resolve(false);
 					}, OUTPUT_WAIT);
 				}),
 			]);
-			if (!started) return false;
+			if (!started) {
+				if (wasPlaying) this.onStateChange(false);
+				return false;
+			}
 		}
 		if (run !== this.run) return true;
 
@@ -402,9 +408,12 @@ export class AudioPlayer {
 		try {
 			await this.scheduleRanges(sink, run, from, ranges, processing || shaping ? process : play);
 		} finally {
-			void (reducer as Promise<SoundProcessor> | null)?.then((done) => {
-				done.dispose();
-			});
+			void (reducer as Promise<SoundProcessor> | null)?.then(
+				(done) => {
+					done.dispose();
+				},
+				() => undefined,
+			);
 			(shaper as SpeedPitch | null)?.dispose();
 		}
 	}

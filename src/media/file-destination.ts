@@ -62,8 +62,13 @@ async function folderDestination(startIn: 'pictures' | 'videos'): Promise<FileDe
 		async write(name, blob) {
 			const handle = await folder.getFileHandle(name, { create: true });
 			const writable = await handle.createWritable();
-			await writable.write(blob);
-			await writable.close();
+			try {
+				await writable.write(blob);
+				await writable.close();
+			} catch (error) {
+				await writable.abort().catch(() => undefined);
+				throw error;
+			}
 		},
 		finish: async () => Promise.resolve(),
 	};

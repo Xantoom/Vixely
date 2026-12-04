@@ -126,7 +126,11 @@ export class SubtitleSource {
 
 	/** Reads several tracks in one pass over the file; results come in the order asked. */
 	async extract(tracks: number[], onProgress: (share: number) => void): Promise<ExtractedTrack[]> {
-		const answer = await this.enqueue(async () => request(this.worker, { type: 'extract', tracks }, onProgress));
+		const answer = await this.enqueue(async () =>
+			request(this.worker, { type: 'extract', tracks }, onProgress, (reject) => {
+				this.rejectInFlight = reject;
+			}),
+		);
 		if (answer.type !== 'extracted') throw new Error('Unexpected answer.');
 		return answer.tracks;
 	}
@@ -141,7 +145,9 @@ export class SubtitleSource {
 		this.batchesAhead.delete(key);
 		if (early) return early;
 		const answer = await this.enqueue(async () =>
-			request(this.worker, { type: 'batch', track, from, count }, onProgress),
+			request(this.worker, { type: 'batch', track, from, count }, onProgress, (reject) => {
+				this.rejectInFlight = reject;
+			}),
 		);
 		if (answer.type !== 'batch') throw new Error('Unexpected answer.');
 		return answer;
@@ -154,7 +160,11 @@ export class SubtitleSource {
 		if (early) return early;
 		const indices = this.attachments.flatMap((attachment, index) => (isFont(attachment) ? [index] : []));
 		if (indices.length === 0) return [];
-		const answer = await this.enqueue(async () => request(this.worker, { type: 'attachments', indices }));
+		const answer = await this.enqueue(async () =>
+			request(this.worker, { type: 'attachments', indices }, undefined, (reject) => {
+				this.rejectInFlight = reject;
+			}),
+		);
 		return answer.type === 'attachments' ? answer.files : [];
 	}
 
@@ -176,11 +186,21 @@ export class SubtitleSource {
 	}
 
 	close() {
+		this.closed = true;
 		this.worker.terminate();
+		this.rejectInFlight?.(new DOMException('The subtitle reader was closed.', 'AbortError'));
+		this.rejectInFlight = null;
 	}
 
+	private closed = false;
+	private rejectInFlight: ((error: Error) => void) | null = null;
+
 	private async enqueue<T>(task: () => Promise<T>): Promise<T> {
-		const next = this.queue.then(task, task);
+		const run = async () => {
+			if (this.closed) throw new DOMException('The subtitle reader was closed.', 'AbortError');
+			return task();
+		};
+		const next = this.queue.then(run, run);
 		this.queue = next.catch(() => undefined);
 		return next;
 	}
@@ -190,19 +210,34 @@ async function request(
 	worker: Worker,
 	message: SubtitleSourceRequest,
 	onProgress?: (share: number) => void,
+	onReject?: (reject: ((error: Error) => void) | null) => void,
 ): Promise<SubtitleSourceResponse> {
 	return new Promise((resolve, reject) => {
+		onReject?.(reject);
+		const finish = (cb: () => void) => {
+			onReject?.(null);
+			cb();
+		};
 		worker.onmessage = (event: MessageEvent<SubtitleSourceResponse>) => {
 			const answer = event.data;
 			if (answer.type === 'progress') {
 				onProgress?.(answer.share);
 				return;
 			}
-			if (answer.type === 'error') reject(new Error(answer.message));
-			else resolve(answer);
+			if (answer.type === 'error') {
+				finish(() => {
+					reject(new Error(answer.message));
+				});
+			} else {
+				finish(() => {
+					resolve(answer);
+				});
+			}
 		};
 		worker.onerror = () => {
-			reject(new Error('The subtitle reader stopped.'));
+			finish(() => {
+				reject(new Error('The subtitle reader stopped.'));
+			});
 		};
 		worker.postMessage(message);
 	});

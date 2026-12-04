@@ -56,15 +56,17 @@ async function readRanges(
 }
 
 function packetsOf(packets: Packets, track: number): ExtractedTrack {
-	const extracted = {
-		starts: packets.starts(),
-		durations: packets.durations(),
-		offsets: packets.offsets(),
-		data: packets.data(),
-		codecPrivate: source?.codec_private(track) ?? new Uint8Array(),
-	};
-	packets.free();
-	return extracted;
+	try {
+		return {
+			starts: packets.starts(),
+			durations: packets.durations(),
+			offsets: packets.offsets(),
+			data: packets.data(),
+			codecPrivate: source?.codec_private(track) ?? new Uint8Array(),
+		};
+	} finally {
+		packets.free();
+	}
 }
 
 /** Packets `from..to` of a track read whole. */
@@ -161,6 +163,7 @@ async function handle(message: SubtitleSourceRequest) {
 		const read = (offset: number, length: number) =>
 			new Uint8Array(reader.readAsArrayBuffer(opened.slice(offset, offset + length)));
 		source?.free();
+		source = null;
 		whole.clear();
 		file = opened;
 		source = new subs.SubtitleSource(read, opened.size);

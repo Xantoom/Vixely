@@ -16,16 +16,23 @@ import { taskBySlug } from './tasks';
  */
 type DropHandler = (files: File[]) => Promise<boolean>;
 
-let handler: DropHandler | null = null;
+const handlers = new Set<DropHandler>();
+
+async function runDropHandlers(files: File[]): Promise<boolean> {
+	for (const candidate of handlers) {
+		if (await candidate(files)) return true;
+	}
+	return false;
+}
 
 export function useDropHandler(next: DropHandler) {
 	const ref = useRef(next);
 	ref.current = next;
 	useEffect(() => {
 		const own: DropHandler = async (files) => ref.current(files);
-		handler = own;
+		handlers.add(own);
 		return () => {
-			if (handler === own) handler = null;
+			handlers.delete(own);
 		};
 	}, []);
 }
@@ -72,11 +79,20 @@ export function GlobalDrop() {
 			if (kind) await navigate({ to: EDITORS[kind].path });
 		};
 		window.launchQueue?.setConsumer((params) => {
-			void Promise.all(params.files.map(async (handle) => handle.getFile())).then(openLaunched);
+			void Promise.allSettled(params.files.map(async (handle) => handle.getFile()))
+				.then((results) =>
+					results
+						.filter((entry): entry is PromiseFulfilledResult<File> => entry.status === 'fulfilled')
+						.map((entry) => entry.value),
+				)
+				.then(openLaunched)
+				.catch(() => undefined);
 		});
 		if (new URLSearchParams(location.search).has('shared')) {
 			history.replaceState(null, '', location.pathname);
-			void takeSharedFiles().then(openLaunched);
+			void takeSharedFiles()
+				.then(openLaunched)
+				.catch(() => undefined);
 		}
 	}, [open, navigate]);
 
@@ -98,21 +114,28 @@ export function GlobalDrop() {
 			event.preventDefault();
 			event.dataTransfer.dropEffect = 'copy';
 		};
-		const onDrop = (event: DragEvent) => {
+		const resetDrag = () => {
 			depth.current = 0;
 			setOver(false);
+		};
+		const onDrop = (event: DragEvent) => {
+			resetDrag();
 			if (!hasFiles(event) || !event.dataTransfer) return;
 			event.preventDefault();
-			void filesFromDrop(event.dataTransfer).then(async (files) => {
-				if (files.length === 0) return;
-				if (handler && (await handler(files))) return;
-				const kind = await open(files, editor);
-				if (kind && kind !== editor) await navigate({ to: EDITORS[kind].path });
-			});
+			void filesFromDrop(event.dataTransfer)
+				.then(async (files) => {
+					if (files.length === 0) return;
+					if (await runDropHandlers(files)) return;
+					const kind = await open(files, editor);
+					if (kind && kind !== editor) await navigate({ to: EDITORS[kind].path });
+				})
+				.catch(() => undefined);
 		};
 		window.addEventListener('dragenter', onDragEnter);
 		window.addEventListener('dragleave', onDragLeave);
 		window.addEventListener('dragover', onDragOver);
+		window.addEventListener('dragend', resetDrag);
+		window.addEventListener('blur', resetDrag);
 		// Pasted files (a copied picture) open like dropped ones; a pasted address is downloaded.
 		const onPaste = (event: ClipboardEvent) => {
 			if (isTyping(event.target) || !event.clipboardData) return;
@@ -122,7 +145,7 @@ export function GlobalDrop() {
 			event.preventDefault();
 			void (async () => {
 				const pasted = files.length > 0 ? files : [await fetchFile(text)];
-				if (handler && (await handler(pasted))) return;
+				if (await runDropHandlers(pasted)) return;
 				const kind = await open(pasted, editor);
 				if (kind && kind !== editor) await navigate({ to: EDITORS[kind].path });
 			})().catch((failure: unknown) => {
@@ -143,6 +166,8 @@ export function GlobalDrop() {
 			window.removeEventListener('dragenter', onDragEnter);
 			window.removeEventListener('dragleave', onDragLeave);
 			window.removeEventListener('dragover', onDragOver);
+			window.removeEventListener('dragend', resetDrag);
+			window.removeEventListener('blur', resetDrag);
 			window.removeEventListener('drop', onDrop);
 		};
 	}, [open, navigate, editor]);

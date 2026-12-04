@@ -29,8 +29,10 @@ export function isPickerCancel(error: unknown): boolean {
 export function uniqueName(name: string, taken: Set<string>): string {
 	let candidate = name;
 	const dot = name.lastIndexOf('.');
+	const stem = dot > 0 ? name.slice(0, dot) : name;
+	const ext = dot > 0 ? name.slice(dot) : '';
 	for (let n = 2; taken.has(candidate.toLowerCase()); n += 1) {
-		candidate = `${name.slice(0, dot)} (${n})${name.slice(dot)}`;
+		candidate = `${stem} (${n})${ext}`;
 	}
 	taken.add(candidate.toLowerCase());
 	return candidate;
@@ -48,8 +50,13 @@ export async function saveFile(blob: Blob, name: string): Promise<boolean> {
 				types: [{ description: blob.type, accept: { [blob.type]: [`.${name.split('.').pop() ?? ''}`] } }],
 			});
 			const writable = await handle.createWritable();
-			await writable.write(blob);
-			await writable.close();
+			try {
+				await writable.write(blob);
+				await writable.close();
+			} catch (error) {
+				await writable.abort().catch(() => undefined);
+				throw error;
+			}
 			return true;
 		} catch (error) {
 			if (isPickerCancel(error)) return false;

@@ -80,9 +80,21 @@ export async function remux(
 			const requestNext = () => {
 				if (!signal.aborted) worker.postMessage({ type: 'next' } satisfies RemuxRequest);
 			};
-			signal.addEventListener('abort', () => {
+			const onAbort = () => {
 				reject(new DOMException('Stopped.', 'AbortError'));
-			});
+			};
+			const cleanup = () => {
+				signal.removeEventListener('abort', onAbort);
+			};
+			const done = () => {
+				cleanup();
+				resolve();
+			};
+			const fail = (error: unknown) => {
+				cleanup();
+				reject(error instanceof Error ? error : new Error(String(error)));
+			};
+			signal.addEventListener('abort', onAbort, { once: true });
 			worker.onmessage = (event: MessageEvent<RemuxResponse>) => {
 				const message = event.data;
 				if (message.type === 'planning') {
@@ -101,21 +113,24 @@ export async function remux(
 							written += message.data.length;
 							onProgress(0.1 + 0.9 * (written / Math.max(total, 1)));
 							if (queued < 2) requestNext();
-						}, reject);
+						}, fail);
 				} else if (message.type === 'done') {
-					writing.then(resolve, reject);
+					writing.then(done, fail);
 				} else {
-					reject(new Error(message.message));
+					fail(new Error(message.message));
 				}
 			};
 			worker.onerror = () => {
-				reject(new Error('The remuxer stopped.'));
+				fail(new Error('The remuxer stopped.'));
 			};
 			const transfers = new Set<ArrayBuffer>();
 			for (const stream of job.streams) {
 				for (const view of [stream.private, stream.starts, stream.durations, stream.offsets, stream.data]) {
 					if (view.buffer instanceof ArrayBuffer) transfers.add(view.buffer);
 				}
+			}
+			for (const font of job.fonts ?? []) {
+				if (font.bytes.buffer instanceof ArrayBuffer) transfers.add(font.bytes.buffer);
 			}
 			worker.postMessage({ type: 'start', job } satisfies RemuxRequest, [...transfers]);
 		});

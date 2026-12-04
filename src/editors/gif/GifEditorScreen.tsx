@@ -32,7 +32,8 @@ function useGifShortcuts(engine: GifEngine) {
 	const { togglePlay, frames, seek } = engine;
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
+			if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target))
+				return;
 			// A focused trim handle or slider moves with the arrows itself.
 			const slider =
 				(event.target instanceof HTMLInputElement && event.target.type === 'range') ||
