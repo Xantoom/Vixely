@@ -75,6 +75,18 @@ function isFont(attachment: AttachmentInfo): boolean {
 	return /font|truetype|opentype|sfnt/i.test(attachment.mime) || /\.(ttf|otf|ttc|woff2?)$/i.test(attachment.name);
 }
 
+/** Header metadata cached per File so `mediaReport` never spawns a second `subs.worker.ts`. */
+const headerCache = new WeakMap<
+	File,
+	{ tracks: SubtitleTrackInfo[]; media: MediaTrackInfo[]; attachments: AttachmentInfo[] }
+>();
+
+export function cachedSubtitleHeader(
+	file: File,
+): { tracks: SubtitleTrackInfo[]; media: MediaTrackInfo[]; attachments: AttachmentInfo[] } | null {
+	return headerCache.get(file) ?? null;
+}
+
 export class SubtitleSource {
 	readonly tracks: SubtitleTrackInfo[];
 	/** Video and audio tracks of Matroska files; empty for MP4. */
@@ -104,6 +116,7 @@ export class SubtitleSource {
 		try {
 			const opened = await request(worker, { type: 'open', file });
 			if (opened.type !== 'opened') throw new Error('Unexpected answer.');
+			headerCache.set(file, { tracks: opened.tracks, media: opened.media, attachments: opened.attachments });
 			return new SubtitleSource(worker, opened.tracks, opened.media, opened.attachments);
 		} catch (error) {
 			worker.terminate();

@@ -118,20 +118,31 @@ function useAudioShortcuts(engine: AudioEngine, trimmable: boolean) {
 }
 
 /** Codec, bitrate and layout of the file's audio, read in the background once it opens. */
-function useSourceFormat(file: File | null, track: number | null): SourceFormat | null {
+function useSourceFormat(file: File | null, track: number | null, eager: boolean): SourceFormat | null {
 	const [format, setFormat] = useState<{ file: File; track: number | null; format: SourceFormat | null } | null>(
 		null,
 	);
 	useEffect(() => {
 		if (!file) return;
 		let active = true;
-		void readSourceFormat(file, track).then((result) => {
-			if (active) setFormat({ file, track, format: result });
-		});
+		const run = () => {
+			if (!active) return;
+			void readSourceFormat(file, track).then((result) => {
+				if (active) setFormat({ file, track, format: result });
+			});
+		};
+		if (eager) {
+			run();
+			return () => {
+				active = false;
+			};
+		}
+		const timer = setTimeout(run, 1500);
 		return () => {
 			active = false;
+			clearTimeout(timer);
 		};
-	}, [file, track]);
+	}, [file, track, eager]);
 	return format && format.file === file && format.track === track ? format.format : null;
 }
 
@@ -157,7 +168,7 @@ export function AudioEditorScreen({ initialTool }: { initialTool?: ToolId }) {
 	const tool = batch && chosenTool === 'trim' ? 'info' : chosenTool;
 	const audioTrack = useAudioEditor((state) => state.audioTrack);
 	const engine = useAudioEngine(editable ? opened.file : null, duration, audioTrack);
-	const sourceFormat = useSourceFormat(editable ? opened.file : null, audioTrack);
+	const sourceFormat = useSourceFormat(editable ? opened.file : null, audioTrack, tool === 'export');
 	const adoptSource = useAudioEditor((state) => state.adoptSource);
 
 	useEffect(() => {

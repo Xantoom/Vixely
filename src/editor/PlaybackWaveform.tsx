@@ -23,9 +23,16 @@ export function usePlaybackPeaks(): { peaks: Peaks | null; version: number } {
 			return;
 		}
 		// Read once per file and track, and kept when the editor is left and reopened.
-		const { reader, release } = sharedPeaks(added ?? file, duration, added ? null : track, () => {
-			setVersion((value) => value + 1);
-		});
+		// Video & subtitle timelines only need waveform peaks, not EBU R128 loudness filtering.
+		const { reader, release } = sharedPeaks(
+			added ?? file,
+			duration,
+			added ? null : track,
+			() => {
+				setVersion((value) => value + 1);
+			},
+			false,
+		);
 		setPeaks(reader.peaks);
 		return release;
 	}, [file, duration, track, added]);

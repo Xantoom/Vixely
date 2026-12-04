@@ -81,10 +81,22 @@ function cameraName(make: string | undefined, model: string | undefined): string
 	return `${make} ${model}`;
 }
 
-export async function readPhotoMetadata(file: File): Promise<PhotoMetadata | null> {
+/** Leading bytes read first for EXIF: JPEG/WebP/HEIC/AVIF store EXIF near the start. */
+const EXIF_HEAD_BYTES = 262_144;
+/** Formats where EXIF can sit after pixel data, requiring a full-file fallback if the head slice misses. */
+const TRAILING_EXIF_FORMATS = new Set(['png', 'tiff', 'tif', 'jxl']);
+
+export async function readPhotoMetadata(file: File, format = ''): Promise<PhotoMetadata | null> {
 	try {
 		const core = await loadCore();
-		const raw = core.read_metadata(new Uint8Array(await file.arrayBuffer()));
+		const lower = format.toLowerCase();
+		if (NO_EXIF_FORMATS.has(lower)) return null;
+		let raw = core.read_metadata(
+			new Uint8Array(await (file.size > EXIF_HEAD_BYTES ? file.slice(0, EXIF_HEAD_BYTES) : file).arrayBuffer()),
+		);
+		if (!raw && file.size > EXIF_HEAD_BYTES && TRAILING_EXIF_FORMATS.has(lower)) {
+			raw = core.read_metadata(new Uint8Array(await file.arrayBuffer()));
+		}
 		if (!raw) return null;
 		const metadata: PhotoMetadata = {
 			camera: cameraName(raw.make, raw.model),
@@ -148,12 +160,10 @@ export async function probe(file: File, kind: MediaKind, format: string): Promis
 	if (kind === 'video' || kind === 'audio') return probeTimed(file, base);
 	if (kind === 'subtitles') return { info: { ...base, cues: await readCues(file, format) }, poster: null };
 
-	const [poster, photo] = await Promise.all([
-		decodeStill(file, format),
-		NO_EXIF_FORMATS.has(format.toLowerCase()) ? Promise.resolve(null) : readPhotoMetadata(file),
-	]);
-	if (!poster) return { info: { ...base, photo }, poster: null };
-	return { info: { ...base, photo, dimensions: { width: poster.width, height: poster.height } }, poster };
+	// Open images immediately once pixels are decoded; EXIF is read in the background by session.ts.
+	const poster = await decodeStill(file, format);
+	if (!poster) return { info: base, poster: null };
+	return { info: { ...base, dimensions: { width: poster.width, height: poster.height } }, poster };
 }
 
 async function probeTimed(file: File, base: MediaInfo): Promise<Probe> {

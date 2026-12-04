@@ -187,6 +187,7 @@ export function readPeaks(
 	duration: number,
 	onUpdate: () => void,
 	track: number | null = null,
+	measureLoudness = true,
 ): PeaksReader {
 	const peaks = new Peaks();
 	const loudness = new Loudness();
@@ -249,30 +250,34 @@ export function readPeaks(
 		return worker;
 	};
 
-	const first = launch({ file, track, origin: null, fromFrame: 0, toFrame: null }, null, (origin) => {
-		peaks.setOrigin(origin, duration);
-		loudness.reserve(origin.start, duration);
-		const frames = Math.ceil((duration - origin.start) * origin.rate);
-		const parts = workerCount(duration);
-		// Boundaries fall on whole peaks, so no peak is shared by two workers.
-		const bounds = Array.from(
-			{ length: parts + 1 },
-			(_, k) => Math.round((k * frames) / parts / PEAK_FRAMES) * PEAK_FRAMES,
-		);
-		const lastPeak = Number.MAX_SAFE_INTEGER;
-		for (let k = 1; k < parts; k++) {
-			const from = bounds[k] ?? 0;
-			const to = k === parts - 1 ? null : (bounds[k + 1] ?? null);
-			const segment = peaks.addSegment(from / PEAK_FRAMES, to === null ? lastPeak : to / PEAK_FRAMES);
-			launch({ file, track, origin, fromFrame: from, toFrame: to }, segment);
-		}
-		const firstEnd = parts > 1 ? (bounds[1] ?? frames) : null;
-		if (firstEnd !== null) {
-			const limit: PeaksLimit = { type: 'limit', toFrame: firstEnd };
-			first.postMessage(limit);
-		}
-		return peaks.addSegment(0, firstEnd === null ? lastPeak : firstEnd / PEAK_FRAMES);
-	});
+	const first = launch(
+		{ file, track, origin: null, fromFrame: 0, toFrame: null, measureLoudness },
+		null,
+		(origin) => {
+			peaks.setOrigin(origin, duration);
+			if (measureLoudness) loudness.reserve(origin.start, duration);
+			const frames = Math.ceil((duration - origin.start) * origin.rate);
+			const parts = workerCount(duration);
+			// Boundaries fall on whole peaks, so no peak is shared by two workers.
+			const bounds = Array.from(
+				{ length: parts + 1 },
+				(_, k) => Math.round((k * frames) / parts / PEAK_FRAMES) * PEAK_FRAMES,
+			);
+			const lastPeak = Number.MAX_SAFE_INTEGER;
+			for (let k = 1; k < parts; k++) {
+				const from = bounds[k] ?? 0;
+				const to = k === parts - 1 ? null : (bounds[k + 1] ?? null);
+				const segment = peaks.addSegment(from / PEAK_FRAMES, to === null ? lastPeak : to / PEAK_FRAMES);
+				launch({ file, track, origin, fromFrame: from, toFrame: to, measureLoudness }, segment);
+			}
+			const firstEnd = parts > 1 ? (bounds[1] ?? frames) : null;
+			if (firstEnd !== null) {
+				const limit: PeaksLimit = { type: 'limit', toFrame: firstEnd };
+				first.postMessage(limit);
+			}
+			return peaks.addSegment(0, firstEnd === null ? lastPeak : firstEnd / PEAK_FRAMES);
+		},
+	);
 
 	return {
 		peaks,
@@ -289,6 +294,7 @@ export function readPeaks(
 interface SharedPeaks {
 	file: File;
 	track: number | null;
+	measureLoudness: boolean;
 	reader: PeaksReader;
 	listeners: Set<() => void>;
 }
@@ -315,8 +321,12 @@ export function sharedPeaks(
 	duration: number,
 	track: number | null,
 	onUpdate: () => void,
+	measureLoudness = true,
 ): { reader: PeaksReader; release: () => void } {
-	let entry = shared.find((candidate) => candidate.file === file && candidate.track === track);
+	let entry = shared.find(
+		(candidate) =>
+			candidate.file === file && candidate.track === track && (!measureLoudness || candidate.measureLoudness),
+	);
 	if (entry) {
 		shared.splice(shared.indexOf(entry), 1);
 	} else {
@@ -328,9 +338,10 @@ export function sharedPeaks(
 				for (const listener of listeners) listener();
 			},
 			track,
+			measureLoudness,
 		);
 		reader.done.catch(() => undefined);
-		entry = { file, track, reader, listeners };
+		entry = { file, track, measureLoudness, reader, listeners };
 		while (shared.length >= KEPT_WAVEFORMS) shared.shift()?.reader.cancel();
 	}
 	shared.push(entry);

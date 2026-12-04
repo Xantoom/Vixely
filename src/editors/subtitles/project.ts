@@ -354,11 +354,19 @@ export const useSubtitleProject = create<ProjectState>((set, get) => {
 					if (mine === run) set({ progress });
 				});
 			}
-			// ASS styles name fonts the video usually carries.
-			const fonts = infos.some((info) => trackKind(info) === 'ass') ? await opened.fonts() : [];
 			if (mine !== run) return;
 			const shown = get().tracks.find((track) => track.key === preferred?.id && track.original);
-			ready(get().tracks, shown?.key ?? 'new', { fonts });
+			// Mark ready immediately once the first lines arrive; extract attached ASS fonts in the
+			// background so 15-50 MB of embedded fonts never delay showing subtitles.
+			ready(get().tracks, shown?.key ?? 'new', { fonts: [] });
+			if (infos.some((info) => trackKind(info) === 'ass')) {
+				void opened
+					.fonts()
+					.then((fonts) => {
+						if (mine === run && fonts.length > 0) set({ fonts });
+					})
+					.catch(() => undefined);
+			}
 
 			while (mine === run && hasUnread()) {
 				const id = nextActiveTrack();

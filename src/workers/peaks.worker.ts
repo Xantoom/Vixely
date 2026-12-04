@@ -164,8 +164,8 @@ async function read(request: PeaksRequest) {
 			? Math.max(origin.start, origin.start + request.fromFrame / origin.rate - DECODER_PREROLL)
 			: undefined;
 		const writer = new ChunkWriter();
-		// Loudness is measured when the analysis module loads; the waveform doesn't depend on it.
-		const audio = await loadAudio().catch(() => null);
+		// Skip loading vixely-audio WASM and running 4x oversampled EBU R128 filtering when only the waveform is needed.
+		const audio = request.measureLoudness === false ? null : await loadAudio().catch(() => null);
 		let peak = -1;
 		let min = Number.POSITIVE_INFINITY;
 		let max = Number.NEGATIVE_INFINITY;

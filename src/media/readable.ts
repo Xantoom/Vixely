@@ -5,16 +5,41 @@
  * directly through Mediabunny via `src/media/alac.ts` without needing conversion.
  */
 import { loadAudio } from '@/wasm/audio';
+import type { AiffResponse } from '@/workers/aiff.worker';
 import { openScratchFile } from './save-target';
 
 const converted = new WeakMap<File, Promise<File>>();
+
+async function aiffToWavInWorker(file: File): Promise<File> {
+	if (typeof Worker === 'undefined') return aiffToWavInline(file);
+	return new Promise<File>((resolve, reject) => {
+		const worker = new Worker(new URL('../workers/aiff.worker.ts', import.meta.url), { type: 'module' });
+		const finish = (callback: () => void) => {
+			worker.terminate();
+			callback();
+		};
+		worker.addEventListener('message', (event: MessageEvent<AiffResponse>) => {
+			const response = event.data;
+			finish(() => {
+				if (response.ok) resolve(response.file);
+				else reject(new Error(response.message));
+			});
+		});
+		worker.addEventListener('error', (event) => {
+			finish(() => {
+				reject(new Error(event.message || 'AIFF worker failed'));
+			});
+		});
+		worker.postMessage(file);
+	});
+}
 
 /** The file as the editors can read it: itself, or a disk-backed WAV for AIFF. */
 export async function readableFile(file: File, format: string): Promise<File> {
 	if (format !== 'aiff') return file;
 	let pending = converted.get(file);
 	if (!pending) {
-		pending = aiffToWav(file).catch((error: unknown) => {
+		pending = aiffToWavInWorker(file).catch((error: unknown) => {
 			converted.delete(file);
 			throw error;
 		});
@@ -35,7 +60,7 @@ function ascii(data: Uint8Array, at: number): string {
  * AIFF: its sound data, byte-swapped a piece at a time, streamed into an OPFS scratch WAV file
  * so memory stays flat. Its ID3 tags (title, artist, cover) go along as the WAV's own.
  */
-async function aiffToWav(file: File): Promise<File> {
+export async function aiffToWavInline(file: File): Promise<File> {
 	const compressed = ascii(await bytes(file, 8, 12), 0) === 'AIFC';
 	let comm: Uint8Array | null = null;
 	let sound: { start: number; length: number } | null = null;

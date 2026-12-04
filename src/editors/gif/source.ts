@@ -195,20 +195,30 @@ async function openNativeAnimation(
 				let clock = effectiveDelay(firstMs, kind);
 				timing.push({ start: 0, duration: clock });
 				onProgress(1);
-				for (let index = 1; index < frameCount; index++) {
-					if (signal.aborted) throw new DOMException('Decoding was stopped.', 'AbortError');
-					const result = await decoder.decode({ frameIndex: index });
-					try {
-						const ms = result.image.duration !== null ? result.image.duration / 1000 : 100;
-						const duration = effectiveDelay(ms, kind);
-						timing.push({ start: clock, duration });
-						clock += duration;
-						// Keep bitmaps eagerly only while the whole animation fits in the cache budget.
-						if (cache.size < limit) remember(index, await createImageBitmap(result.image));
-					} finally {
-						result.image.close();
+				// For large animations whose container delays couldn't be parsed, avoid blocking open by
+				// decoding hundreds of frames on the main thread: reuse frame 0's delay for the rest.
+				if (frameCount > 32) {
+					for (let index = 1; index < frameCount; index++) {
+						timing.push({ start: clock, duration: effectiveDelay(firstMs, kind) });
+						clock += effectiveDelay(firstMs, kind);
 					}
-					onProgress(index + 1);
+					onProgress(frameCount);
+				} else {
+					for (let index = 1; index < frameCount; index++) {
+						if (signal.aborted) throw new DOMException('Decoding was stopped.', 'AbortError');
+						const result = await decoder.decode({ frameIndex: index });
+						try {
+							const ms = result.image.duration !== null ? result.image.duration / 1000 : 100;
+							const duration = effectiveDelay(ms, kind);
+							timing.push({ start: clock, duration });
+							clock += duration;
+							// Keep bitmaps eagerly only while the whole animation fits in the cache budget.
+							if (cache.size < limit) remember(index, await createImageBitmap(result.image));
+						} finally {
+							result.image.close();
+						}
+						onProgress(index + 1);
+					}
 				}
 			}
 		} finally {
@@ -549,20 +559,37 @@ const IMAGE_DELAY = 0.5;
 /** Longest side of an animation made from images: larger photos are scaled down to it. */
 const IMAGES_SIZE = 1920;
 
+/** Fits an already-decoded bitmap into a frame of `width × height` and closes `decoded`. */
+async function fitBitmap(decoded: ImageBitmap, width: number, height: number): Promise<ImageBitmap | null> {
+	try {
+		if (decoded.width === width && decoded.height === height) return decoded;
+		const canvas = new OffscreenCanvas(width, height);
+		const context = canvas.getContext('2d');
+		if (!context) {
+			decoded.close();
+			return null;
+		}
+		const scale = Math.min(width / decoded.width, height / decoded.height);
+		const drawn = { width: decoded.width * scale, height: decoded.height * scale };
+		context.imageSmoothingQuality = 'high';
+		context.drawImage(decoded, (width - drawn.width) / 2, (height - drawn.height) / 2, drawn.width, drawn.height);
+		decoded.close();
+		return await createImageBitmap(canvas);
+	} catch {
+		decoded.close();
+		return null;
+	}
+}
+
 /** A still image drawn whole and centred in a frame of the given size; transparent around it. */
 async function fitImage(image: StillImage, width: number, height: number): Promise<ImageBitmap | null> {
 	const decoded = await decodeStill(image.file, image.format).catch(() => null);
 	if (!decoded) return null;
-	const canvas = new OffscreenCanvas(width, height);
-	const context = canvas.getContext('2d');
-	if (!context) return null;
-	const scale = Math.min(width / decoded.width, height / decoded.height);
-	const drawn = { width: decoded.width * scale, height: decoded.height * scale };
-	context.imageSmoothingQuality = 'high';
-	context.drawImage(decoded, (width - drawn.width) / 2, (height - drawn.height) / 2, drawn.width, drawn.height);
-	decoded.close();
-	return createImageBitmap(canvas);
+	return fitBitmap(decoded, width, height);
 }
+
+/** Concurrent decodes when opening a sequence of still images: fast without blowing up RAM. */
+const IMAGE_DECODE_CONCURRENCY = 4;
 
 /**
  * Makes an animation from still images, one frame each, in the given order. The frame takes the
@@ -572,20 +599,34 @@ export async function openImages(
 	images: readonly StillImage[],
 	onProgress: (count: number) => void,
 ): Promise<FrameSource> {
-	const [first] = images;
+	const [first, ...rest] = images;
 	const lead = first ? await decodeStill(first.file, first.format).catch(() => null) : null;
 	if (!lead) throw new Error('No image could be read.');
 	const scale = Math.min(1, IMAGES_SIZE / Math.max(lead.width, lead.height));
 	const width = Math.max(1, Math.round(lead.width * scale));
 	const height = Math.max(1, Math.round(lead.height * scale));
-	lead.close();
-	const bitmaps: ImageBitmap[] = [];
-	for (const image of images) {
-		// One by one: a few dozen photos decoded at once would not fit in memory.
-		const bitmap = await fitImage(image, width, height);
-		if (bitmap) bitmaps.push(bitmap);
-		onProgress(bitmaps.length);
-	}
+	const firstBitmap = await fitBitmap(lead, width, height);
+	const slots: (ImageBitmap | null)[] = Array.from({ length: images.length }, () => null);
+	slots[0] = firstBitmap;
+	let done = firstBitmap ? 1 : 0;
+	onProgress(done);
+
+	let cursor = 0;
+	const worker = async () => {
+		while (cursor < rest.length) {
+			const index = cursor++;
+			const image = rest[index];
+			if (!image) continue;
+			const bitmap = await fitImage(image, width, height);
+			slots[index + 1] = bitmap;
+			if (bitmap) {
+				done += 1;
+				onProgress(done);
+			}
+		}
+	};
+	await Promise.all(Array.from({ length: Math.min(IMAGE_DECODE_CONCURRENCY, rest.length) }, worker));
+	const bitmaps = slots.filter((bitmap): bitmap is ImageBitmap => bitmap !== null);
 	return framesSource(
 		bitmaps.map((bitmap, index) => ({ bitmap, start: index * IMAGE_DELAY, duration: IMAGE_DELAY })),
 		width,

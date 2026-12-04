@@ -21,6 +21,8 @@ export interface PeaksRequest {
 	fromFrame: number;
 	/** Null reads to the end, until a `limit` command says otherwise. */
 	toFrame: number | null;
+	/** Whether to measure EBU R128 loudness in addition to waveform peaks (defaults to true). */
+	measureLoudness?: boolean;
 }
 
 /** Sent to the first worker once the others share the rest of the track. */

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { StillImage } from '@/editors/gif/source';
 import type { MediaKind } from '@/editors/registry';
 import { m } from '@/paraglide/messages.js';
+import { loadCore } from '@/wasm/core';
 import { identify } from './identify';
 import type { MediaInfo } from './probe';
 
@@ -85,6 +86,7 @@ function editorFor(kind: MediaKind, info: MediaInfo | null): MediaKind {
  * file dragged over the page): it is then ready when the file comes, rather than fetched after.
  */
 export function prepareOpening() {
+	void loadCore().catch(() => undefined);
 	void import('./probe').catch(() => undefined);
 }
 
@@ -196,18 +198,42 @@ export const useSession = create<SessionState>((set, get) => ({
 
 		if (files.length > 1) {
 			const kind = await batchKindOf(files, prefer);
-			const { items, skipped } = kind ? await identifyBatch(files, kind) : { items: [], skipped: files.length };
 			if (superseded()) return null;
-			const [lead] = items;
-			if (!kind || !lead) {
+			if (!kind) {
 				set({ reading: null, error: { reason: 'unknown' } });
 				return null;
 			}
-			const opened = { ...(await read(lead.file, kind, lead.format)), kind };
+			const accepted = BATCH_KINDS[kind] ?? [kind];
+			// Identify the first matching file immediately so `read(lead)` runs in parallel with the rest of the batch.
+			let lead: BatchFile | null = null;
+			let leadIndex = -1;
+			for (let i = 0; i < files.length; i++) {
+				const candidate = files[i];
+				if (!candidate) continue;
+				const checked = await identify(candidate);
+				if (superseded()) return null;
+				if (checked.ok && accepted.includes(checked.value.kind)) {
+					lead = { id: nextBatchId++, file: candidate, format: checked.value.format };
+					leadIndex = i;
+					break;
+				}
+			}
+			if (!lead) {
+				set({ reading: null, error: { reason: 'unknown' } });
+				return null;
+			}
+			const restFiles = files.slice(leadIndex + 1);
+			const [openedBase, restBatch] = await Promise.all([
+				read(lead.file, kind, lead.format),
+				restFiles.length > 0 ? identifyBatch(restFiles, kind) : Promise.resolve({ items: [], skipped: 0 }),
+			]);
+			const opened = { ...openedBase, kind };
 			if (superseded()) {
 				opened.poster?.close();
 				return null;
 			}
+			const items = [lead, ...restBatch.items];
+			const skipped = leadIndex + restBatch.skipped;
 			set({
 				reading: null,
 				opened: withOpened(get().opened, kind, opened),
@@ -254,23 +280,44 @@ export const useSession = create<SessionState>((set, get) => ({
 		if (opened.info?.video) {
 			const targetFile = opened.file;
 			const targetKind = opened.kind;
+			// Defer background fps/poster enrichment slightly so MediaPlayer gets full priority for frame 0.
+			setTimeout(() => {
+				if (get().opened[targetKind]?.file !== targetFile) return;
+				void import('./probe')
+					.then(async ({ enrichVideoProbe }) => enrichVideoProbe(targetFile))
+					.then((extra) => {
+						if (!extra) return;
+						const state = get();
+						const existing = state.opened[targetKind];
+						if (existing?.file !== targetFile || !existing.info?.video) {
+							extra.poster?.close();
+							return;
+						}
+						const updated: OpenedFile = {
+							...existing,
+							info: { ...existing.info, video: { ...existing.info.video, ...extra.rate } },
+							poster: extra.poster ?? existing.poster,
+						};
+						set({
+							opened: withOpened(state.opened, targetKind, updated),
+							...(state.current === existing ? { current: updated } : {}),
+						});
+					})
+					.catch(() => undefined);
+			}, 300);
+		} else if (opened.kind === 'image' && opened.info) {
+			const targetFile = opened.file;
+			const targetFormat = opened.format;
 			void import('./probe')
-				.then(async ({ enrichVideoProbe }) => enrichVideoProbe(targetFile))
-				.then((extra) => {
-					if (!extra) return;
+				.then(async ({ readPhotoMetadata }) => readPhotoMetadata(targetFile, targetFormat))
+				.then((photo) => {
+					if (!photo) return;
 					const state = get();
-					const existing = state.opened[targetKind];
-					if (existing?.file !== targetFile || !existing.info?.video) {
-						extra.poster?.close();
-						return;
-					}
-					const updated: OpenedFile = {
-						...existing,
-						info: { ...existing.info, video: { ...existing.info.video, ...extra.rate } },
-						poster: extra.poster ?? existing.poster,
-					};
+					const existing = state.opened.image;
+					if (existing?.file !== targetFile || !existing.info) return;
+					const updated: OpenedFile = { ...existing, info: { ...existing.info, photo } };
 					set({
-						opened: withOpened(state.opened, targetKind, updated),
+						opened: withOpened(state.opened, 'image', updated),
 						...(state.current === existing ? { current: updated } : {}),
 					});
 				})

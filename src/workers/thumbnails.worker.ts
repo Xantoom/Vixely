@@ -54,7 +54,7 @@ async function open(file: File, height: number): Promise<Opened> {
 }
 
 /** Key frames tried after a black one, at most. */
-const LATER_TRIES = 4;
+const LATER_TRIES = 2;
 
 const probe = new OffscreenCanvas(16, 9);
 const probeContext = probe.getContext('2d', { willReadFrequently: true });
@@ -100,14 +100,15 @@ async function want(run: number, times: number[]) {
 	// Zoomed in close, each slot shows its own picture; further out, the key frame before it,
 	// which takes one decoded picture per slot.
 	const exact = times.length > 0 && Math.max(...times) - Math.min(...times) <= EXACT_SPAN;
-	const keys: number[] = [];
-	for (const time of exact ? [] : times) {
-		// packet lookups are index reads, one after the other
-		const key = await packets.getKeyPacket(Math.max(start, time), { metadataOnly: true });
-		const found = key?.timestamp ?? start;
-		keys.push(replaced.get(found) ?? found);
-	}
-	if (exact) keys.push(...times.map((time) => Math.max(start, time)));
+	const keys: number[] = exact
+		? times.map((time) => Math.max(start, time))
+		: await Promise.all(
+				times.map(async (time) => {
+					const key = await packets.getKeyPacket(Math.max(start, time), { metadataOnly: true });
+					const found = key?.timestamp ?? start;
+					return replaced.get(found) ?? found;
+				}),
+			);
 	if (run !== generation) return;
 	post({ type: 'keys', generation: run, times, keys });
 	const missing = [...new Set(keys)].filter((key) => !sent.has(key)).toSorted((a, b) => a - b);
@@ -120,28 +121,29 @@ async function want(run: number, times: number[]) {
 			if (key !== undefined) reach.set(key, Math.max(reach.get(key) ?? 0, time + step));
 		});
 	}
-	// One picture per time asked, in the same order.
+	// Pass 1: emit all thumbnails immediately so the filmstrip fills fast, noting any black frames.
+	const darkKeys: number[] = [];
 	let index = 0;
 	for await (const frame of canvases.canvasesAtTimestamps(missing)) {
 		const key = missing[index];
 		index += 1;
 		if (run !== generation) return;
 		if (!frame || key === undefined) continue;
-		if (!exact && isBlack(frame.canvas)) {
-			// rarely more than the first slot
-			const later = await lighterFrame(packets, canvases, key, reach.get(key));
-			if (later) {
-				// Kept under its own time: zoomed in, the black picture still shows where it is.
-				replaced.set(key, later.timestamp);
-				sent.add(later.timestamp);
-				const moved = times.filter((_, at) => keys[at] === key);
-				post({ type: 'keys', generation: run, times: moved, keys: moved.map(() => later.timestamp) });
-				post({ type: 'picture', key: later.timestamp, bitmap: await createImageBitmap(later.canvas) });
-				continue;
-			}
-		}
+		if (!exact && isBlack(frame.canvas)) darkKeys.push(key);
 		sent.add(key);
 		post({ type: 'picture', key, bitmap: await createImageBitmap(frame.canvas) });
+	}
+	// Pass 2: replace any black key frames with a lighter key frame in the same slot without stalling pass 1.
+	for (const key of darkKeys) {
+		if (run !== generation) return;
+		const later = await lighterFrame(packets, canvases, key, reach.get(key));
+		if (run !== generation) return;
+		if (!later) continue;
+		replaced.set(key, later.timestamp);
+		sent.add(later.timestamp);
+		const moved = times.filter((_, at) => keys[at] === key);
+		post({ type: 'keys', generation: run, times: moved, keys: moved.map(() => later.timestamp) });
+		post({ type: 'picture', key: later.timestamp, bitmap: await createImageBitmap(later.canvas) });
 	}
 }
 

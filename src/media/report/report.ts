@@ -15,7 +15,6 @@ import {
 	type InputTrack,
 	type InputVideoTrack,
 } from 'mediabunny';
-import { audioBitrate } from '../audio-tracks';
 import type { AttachmentInfo } from '../subtitle-source';
 import { NO_STREAM_HDR, readAvcc, readHvcc, readPacketHdr, type CodedFormat, type StreamHdr } from './bitstream';
 import type { ContentLight, MasteringDisplay } from './bitstream';
@@ -147,25 +146,43 @@ async function countedBitrate(track: InputTrack, indexed: boolean): Promise<numb
 	return stats && stats.averageBitrate > 0 ? stats.averageBitrate : null;
 }
 
-/** Whether sound is coded at a constant bitrate: known for most codecs, measured for AAC and MP3. */
-async function bitrateMode(
+/**
+ * Measures average bitrate and CBR/VBR mode in a single metadata-only pass over the first
+ * `PACKETS_SAMPLED` packets of an already-opened track — avoids spawning extra `Input` instances.
+ */
+async function sampleAudioPackets(
 	track: InputAudioTrack,
 	codec: string | null,
 	profile: string | null,
-): Promise<AudioReport['bitrateMode']> {
-	if (!codec) return null;
-	if (codec.startsWith('pcm') || codec === 'ac3' || codec === 'eac3') return 'constant';
-	if (codec === 'dts') return profile ? 'variable' : 'constant';
-	if (codec !== 'aac' && codec !== 'mp3') return 'variable';
+	needBitrate: boolean,
+): Promise<{ bitrate: number | null; mode: AudioReport['bitrateMode'] }> {
+	const knownMode: AudioReport['bitrateMode'] | undefined = !codec
+		? null
+		: codec.startsWith('pcm') || codec === 'ac3' || codec === 'eac3'
+			? 'constant'
+			: codec === 'dts'
+				? profile
+					? 'variable'
+					: 'constant'
+				: codec !== 'aac' && codec !== 'mp3'
+					? 'variable'
+					: undefined;
+	if (!needBitrate && knownMode !== undefined) return { bitrate: null, mode: knownMode };
 	const sizes: number[] = [];
+	let totalBytes = 0;
+	let totalDuration = 0;
 	for await (const packet of new EncodedPacketSink(track).packets(undefined, undefined, { metadataOnly: true })) {
 		sizes.push(packet.byteLength);
+		totalBytes += packet.byteLength;
+		totalDuration += packet.duration;
 		if (sizes.length >= PACKETS_SAMPLED) break;
 	}
-	if (sizes.length < 2) return null;
+	const bitrate = needBitrate && totalDuration > 0 ? Math.round((totalBytes * 8) / totalDuration) : null;
+	if (knownMode !== undefined) return { bitrate, mode: knownMode };
+	if (sizes.length < 2) return { bitrate, mode: null };
 	// MP3 frames of a constant bitrate differ by a padding byte.
 	const spread = Math.max(...sizes) - Math.min(...sizes);
-	return spread <= (codec === 'mp3' ? 1 : 0) ? 'constant' : 'variable';
+	return { bitrate, mode: spread <= (codec === 'mp3' ? 1 : 0) ? 'constant' : 'variable' };
 }
 
 const asBytes = (description: AllowSharedBufferSource | undefined): Uint8Array | undefined =>
@@ -266,7 +283,6 @@ async function describeVideo(
 }
 
 async function describeAudio(
-	file: File,
 	track: InputAudioTrack,
 	container: ContainerFacts,
 	indexed: boolean,
@@ -292,12 +308,12 @@ async function describeAudio(
 		if (codec === 'truehd') bitDepth = 24;
 	}
 	if (codec === 'eac3' && eac3Atmos(description)) profile = 'Atmos';
-	const measured =
-		extra?.bitrate ??
-		average ??
-		bitrate ??
-		(await countedBitrate(track, indexed)) ??
-		((await audioBitrate(file, track.containerId)) ?? 0) * 1000;
+	const knownBitrate = extra?.bitrate ?? average ?? bitrate ?? (await countedBitrate(track, indexed));
+	const sampled = await sampleAudioPackets(track, codec, profile, knownBitrate === null).catch(() => ({
+		bitrate: null,
+		mode: null,
+	}));
+	const measured = knownBitrate ?? sampled.bitrate ?? 0;
 	return {
 		...base,
 		codec,
@@ -306,7 +322,7 @@ async function describeAudio(
 		sampleRate,
 		bitDepth,
 		bitrate: measured || null,
-		bitrateMode: await bitrateMode(track, codec, profile).catch(() => null),
+		bitrateMode: sampled.mode,
 	};
 }
 
@@ -315,13 +331,15 @@ async function readSubtitles(
 	file: File,
 	container: Promise<ContainerFacts>,
 ): Promise<{ subtitles: SubtitleReport[]; attachments: AttachmentInfo[] }> {
-	const { SubtitleSource } = await import('../subtitle-source');
-	const source = await SubtitleSource.open(file).catch(() => null);
-	if (!source) return { subtitles: [], attachments: [] };
+	const { cachedSubtitleHeader, SubtitleSource } = await import('../subtitle-source');
+	const cached = cachedSubtitleHeader(file);
+	const source = cached ? null : await SubtitleSource.open(file).catch(() => null);
+	const header = cached ?? (source ? { tracks: source.tracks, attachments: source.attachments } : null);
+	if (!header) return { subtitles: [], attachments: [] };
 	const { tracks } = await container;
 	try {
 		return {
-			subtitles: source.tracks.map((track) => ({
+			subtitles: header.tracks.map((track) => ({
 				id: track.id,
 				codec: track.codec,
 				language: track.language,
@@ -333,10 +351,10 @@ async function readSubtitles(
 				described: tracks.get(track.id)?.described ?? false,
 				duration: tracks.get(track.id)?.duration ?? null,
 			})),
-			attachments: source.attachments,
+			attachments: header.attachments,
 		};
 	} finally {
-		source.close();
+		source?.close();
 	}
 }
 
@@ -372,7 +390,7 @@ async function read(file: File): Promise<MediaReport> {
 		const indexed = format instanceof Mp4InputFormat || format instanceof QuickTimeInputFormat;
 		const [video, audio] = await Promise.all([
 			Promise.all(videoTracks.map(async (track) => describeVideo(track, container, indexed))),
-			Promise.all(audioTracks.map(async (track) => describeAudio(file, track, container, indexed))),
+			Promise.all(audioTracks.map(async (track) => describeAudio(track, container, indexed))),
 		]);
 		estimateVideoBitrate(file.size, video, audio);
 		return {
