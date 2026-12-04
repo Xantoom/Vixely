@@ -654,7 +654,7 @@ export async function encodeAudioInline({
 		depth === 16 &&
 		info.bitDepth &&
 		(doc.gain !== 0 || doc.fadeIn > 0 || doc.fadeOut > 0 || changesSound(changes) || shaped);
-	const wasm = changesSound(changes) || shaped || dither ? await loadAudio() : null;
+	if (changesSound(changes) || shaped) await loadAudio();
 	await ensureEncoder(codec, { numberOfChannels: channels, sampleRate: rate, bitrate });
 
 	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
@@ -690,10 +690,28 @@ export async function encodeAudioInline({
 		let curved = 0;
 		let written = 0;
 
-		/** Hands audio to the encoder, dithered in WebAssembly when needed. */
+		/** Applies 16-bit triangular PDF dither in place (zero WASM copy). */
+		const applyTpdfDither = (samples: Float32Array, seed: number): number => {
+			let state = seed >>> 0 || 0x6d2b79f5;
+			const scale = (1 / 4_294_967_296) * (1 / 32_768);
+			for (let i = 0; i < samples.length; i++) {
+				state ^= state << 13;
+				state ^= state >>> 17;
+				state ^= state << 5;
+				const r1 = state >>> 0;
+				state ^= state << 13;
+				state ^= state >>> 17;
+				state ^= state << 5;
+				const r2 = state >>> 0;
+				samples[i] = (samples[i] ?? 0) + (r1 - r2) * scale;
+			}
+			return state >>> 0;
+		};
+
+		/** Hands audio to the encoder, dithered in place when needed. */
 		const send = async ({ data, frames }: Planar) => {
 			if (frames === 0) return;
-			if (dither && wasm) ditherSeed = wasm.apply_tpdf_dither(data, ditherSeed);
+			if (dither) ditherSeed = applyTpdfDither(data, ditherSeed);
 			const edited = new AudioSample({
 				data,
 				format: 'f32-planar',

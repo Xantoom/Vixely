@@ -1,5 +1,5 @@
-import { isMediaKind, type MediaKind } from '@/editors/registry';
-import { loadCore } from '@/wasm/core';
+import type { MediaKind } from '@/editors/registry';
+import { sniffBytes } from './sniff';
 
 interface Identified {
 	kind: MediaKind;
@@ -38,13 +38,10 @@ export async function identify(file: File): Promise<IdentifyResult> {
 		return { ok: false, reason: 'read' };
 	}
 
-	const core = await loadCore();
-	const sniffed = core.sniff(head);
+	const sniffed = sniffBytes(head);
 	let found: Identified | undefined;
 	if (sniffed) {
-		const { kind, format } = sniffed;
-		sniffed.free();
-		if (isMediaKind(kind)) found = { kind, format };
+		found = sniffed;
 	} else {
 		const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
 		found = EXTENSION_FALLBACK[extension];
