@@ -296,6 +296,13 @@ pub struct TimeStretcher {
 
 impl TimeStretcher {
 	pub fn new(channels: usize, sample_rate: f64, speed: f64) -> Self {
+		let channels = channels.max(1);
+		let sample_rate = if sample_rate.is_finite() && sample_rate > 0.0 {
+			sample_rate
+		} else {
+			48_000.0
+		};
+		let speed = if speed.is_finite() && speed > 0.0 { speed } else { 1.0 };
 		let size = ((WSOLA_WINDOW * sample_rate).round() as usize & !1).max(64);
 		let hop = size / 2;
 		let tolerance = (WSOLA_TOLERANCE * sample_rate).round() as usize;

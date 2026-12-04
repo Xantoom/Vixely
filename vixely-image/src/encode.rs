@@ -17,7 +17,10 @@ fn fail(error: impl std::fmt::Display) -> EncodeError {
 }
 
 fn check_size(rgba: &[u8], width: u32, height: u32) -> Result<(), EncodeError> {
-	if width == 0 || height == 0 || rgba.len() != width as usize * height as usize * 4 {
+	let expected = (width as usize)
+		.checked_mul(height as usize)
+		.and_then(|pixels| pixels.checked_mul(4));
+	if width == 0 || height == 0 || expected != Some(rgba.len()) {
 		return Err(EncodeError(format!(
 			"expected {width}×{height} RGBA pixels, got {} bytes",
 			rgba.len()
@@ -54,9 +57,13 @@ fn embed_jpeg_exif(jpeg: Vec<u8>, exif: &[u8]) -> Vec<u8> {
 		return jpeg;
 	}
 	let mut at = 2;
-	if jpeg.get(2..4) == Some(&[0xFF, 0xE0]) {
+	if jpeg.len() >= 6 && jpeg.get(2..4) == Some(&[0xFF, 0xE0]) {
 		let length = u16::from_be_bytes([jpeg[4], jpeg[5]]) as usize;
-		at = 4 + length;
+		if let Some(end) = 4usize.checked_add(length)
+			&& end <= jpeg.len()
+		{
+			at = end;
+		}
 	}
 	let mut segment = vec![0xFF, 0xE1];
 	segment.extend_from_slice(&((exif.len() + 8) as u16).to_be_bytes());

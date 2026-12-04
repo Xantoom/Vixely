@@ -190,7 +190,10 @@ impl LoudnessMeter {
 	}
 
 	fn add_planar(&mut self, planar: &[f32], frames: usize) -> Result<(), String> {
-		if planar.len() < frames * self.channels {
+		let needed = frames
+			.checked_mul(self.channels)
+			.ok_or_else(|| "Sample count overflow.".to_owned())?;
+		if planar.len() < needed {
 			return Err("Fewer samples than announced.".to_owned());
 		}
 		let planes: Vec<&[f32]> = (0..self.channels)

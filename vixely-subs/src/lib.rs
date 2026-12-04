@@ -771,9 +771,8 @@ pub fn attachments_element(read: Function, size: f64) -> Result<Option<Vec<u8>>,
 	let Some((start, end)) = file.attachments_at else {
 		return Ok(None);
 	};
-	let mut content = vec![0u8; (end - start) as usize];
 	source.seek(SeekFrom::Start(start)).map_err(error)?;
-	source.read_exact(&mut content).map_err(error)?;
+	let content = ebml::read_bytes(&mut source, end.saturating_sub(start)).map_err(error)?;
 	Ok(Some(mux::attachments(&content)))
 }
 

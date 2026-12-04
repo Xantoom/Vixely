@@ -25,7 +25,10 @@ fn js_error(error: CodecError) -> JsError {
 }
 
 fn check_size(rgba: &[u8], width: u32, height: u32) -> Result<(), CodecError> {
-	if width == 0 || height == 0 || rgba.len() != width as usize * height as usize * 4 {
+	let expected = (width as usize)
+		.checked_mul(height as usize)
+		.and_then(|pixels| pixels.checked_mul(4));
+	if width == 0 || height == 0 || expected != Some(rgba.len()) {
 		return Err(CodecError(format!(
 			"expected {width}×{height} RGBA pixels, got {} bytes",
 			rgba.len()
@@ -138,6 +141,9 @@ pub struct Decoded {
 	pub rgba: Vec<u8>,
 }
 
+/// Cap decoded JXL pixel count to avoid OOM from crafted headers (100 MP).
+const MAX_JXL_PIXELS: usize = 100_000_000;
+
 /// JPEG XL through jxl-oxide, converted to sRGB. Only the first frame of an animation is read.
 pub fn decode_jxl_bytes(bytes: &[u8]) -> Result<Decoded, CodecError> {
 	use jxl_oxide::{EnumColourEncoding, JxlImage, RenderingIntent};
@@ -146,16 +152,28 @@ pub fn decode_jxl_bytes(bytes: &[u8]) -> Result<Decoded, CodecError> {
 	let render = image.render_frame(0).map_err(fail)?;
 	let mut stream = render.stream();
 	let (width, height, channels) = (stream.width(), stream.height(), stream.channels() as usize);
-	let pixel_count = width as usize * height as usize;
+	if width == 0 || height == 0 || channels == 0 {
+		return Err(CodecError("invalid JXL dimensions or channel count".into()));
+	}
+	let pixel_count = (width as usize)
+		.checked_mul(height as usize)
+		.filter(|&p| p <= MAX_JXL_PIXELS)
+		.ok_or_else(|| CodecError("JXL image is too large".into()))?;
+	let byte_count = pixel_count
+		.checked_mul(4)
+		.ok_or_else(|| CodecError("JXL image size overflow".into()))?;
 	if channels == 4 {
 		// Stream u8 directly into the output RGBA buffer (5x less peak WASM memory than Vec<f32>).
-		let mut rgba = vec![0u8; pixel_count * 4];
+		let mut rgba = vec![0u8; byte_count];
 		stream.write_to_buffer(&mut rgba);
 		return Ok(Decoded { width, height, rgba });
 	}
-	let mut rgba = Vec::with_capacity(pixel_count * 4);
-	let mut row = vec![0u8; width as usize * channels];
-	while rgba.len() < pixel_count * 4 {
+	let row_len = (width as usize)
+		.checked_mul(channels)
+		.ok_or_else(|| CodecError("JXL row size overflow".into()))?;
+	let mut rgba = Vec::with_capacity(byte_count);
+	let mut row = vec![0u8; row_len];
+	while rgba.len() < byte_count {
 		let written = stream.write_to_buffer(&mut row);
 		if written == 0 {
 			break;

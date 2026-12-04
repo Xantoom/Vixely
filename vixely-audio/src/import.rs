@@ -93,16 +93,21 @@ pub fn aiff_format(comm: &[u8], compressed: bool) -> Result<AiffFormat, String> 
 /// A WAV header for `data_length` bytes of sound data, followed by `trailing` bytes of other
 /// chunks (padding included).
 pub fn wav_header(channels: u16, rate: u32, bits: u16, tag: u16, data_length: u32, trailing: u32) -> Vec<u8> {
-	let block = channels * bits.div_ceil(8);
+	let block = channels.saturating_mul(bits.div_ceil(8));
+	let riff_size = 36u32
+		.saturating_add(data_length)
+		.saturating_add(data_length % 2)
+		.saturating_add(trailing);
+	let byte_rate = rate.saturating_mul(u32::from(block));
 	let mut out = Vec::with_capacity(44);
 	out.extend(b"RIFF");
-	out.extend((36 + data_length + data_length % 2 + trailing).to_le_bytes());
+	out.extend(riff_size.to_le_bytes());
 	out.extend(b"WAVEfmt ");
 	out.extend(16u32.to_le_bytes());
 	out.extend(tag.to_le_bytes());
 	out.extend(channels.to_le_bytes());
 	out.extend(rate.to_le_bytes());
-	out.extend((rate * u32::from(block)).to_le_bytes());
+	out.extend(byte_rate.to_le_bytes());
 	out.extend(block.to_le_bytes());
 	out.extend(bits.to_le_bytes());
 	out.extend(b"data");

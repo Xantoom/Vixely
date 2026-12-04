@@ -149,7 +149,9 @@ pub fn probe<R: Read + Seek>(r: &mut R, file_size: u64) -> io::Result<Mp4> {
 			moov = Some(content);
 			break;
 		}
-		position += size;
+		position = position
+			.checked_add(size)
+			.ok_or_else(|| invalid("MP4 box offset overflow"))?;
 	}
 	let moov = moov.ok_or_else(|| invalid("no moov box"))?;
 	let movie_timescale = find(&moov, b"mvhd")
@@ -301,32 +303,53 @@ fn edit_delay(trak: &[u8], movie_timescale: u32, timescale: u32) -> f64 {
 	delay
 }
 
+/// Cap MP4 subtitle sample table entries to avoid OOM on crafted `stsz` boxes.
+const MAX_MP4_SAMPLES: usize = 4_000_000;
+
 /// Where each sample is and when it plays, from the sample tables.
 fn sample_table(stbl: &[u8]) -> Option<Vec<Sample>> {
 	let stsz = find(stbl, b"stsz")?;
 	let fixed = u32_at(stsz, 4)?;
 	let count = u32_at(stsz, 8)? as usize;
+	if count > MAX_MP4_SAMPLES {
+		return None;
+	}
 	let sizes: Vec<u32> = if fixed != 0 {
 		vec![fixed; count]
 	} else {
+		if count.checked_mul(4)?.checked_add(12)? > stsz.len() {
+			return None;
+		}
 		(0..count).map(|k| u32_at(stsz, 12 + k * 4)).collect::<Option<_>>()?
 	};
 	let chunks: Vec<u64> = if let Some(stco) = find(stbl, b"stco") {
-		(0..u32_at(stco, 4)? as usize)
-			.map(|k| u32_at(stco, 8 + k * 4).map(u64::from))
-			.collect::<Option<_>>()?
+		let n = u32_at(stco, 4)? as usize;
+		if n.checked_mul(4)?.checked_add(8)? > stco.len() {
+			return None;
+		}
+		(0..n).map(|k| u32_at(stco, 8 + k * 4).map(u64::from)).collect::<Option<_>>()?
 	} else {
 		let co64 = find(stbl, b"co64")?;
-		(0..u32_at(co64, 4)? as usize)
-			.map(|k| u64_at(co64, 8 + k * 8))
-			.collect::<Option<_>>()?
+		let n = u32_at(co64, 4)? as usize;
+		if n.checked_mul(8)?.checked_add(8)? > co64.len() {
+			return None;
+		}
+		(0..n).map(|k| u64_at(co64, 8 + k * 8)).collect::<Option<_>>()?
 	};
 	let stsc = find(stbl, b"stsc")?;
-	let runs: Vec<(u32, u32)> = (0..u32_at(stsc, 4)? as usize)
+	let stsc_n = u32_at(stsc, 4)? as usize;
+	if stsc_n.checked_mul(12)?.checked_add(8)? > stsc.len() {
+		return None;
+	}
+	let runs: Vec<(u32, u32)> = (0..stsc_n)
 		.map(|k| Some((u32_at(stsc, 8 + k * 12)?, u32_at(stsc, 12 + k * 12)?)))
 		.collect::<Option<_>>()?;
 	let stts = find(stbl, b"stts")?;
-	let deltas: Vec<(u32, u32)> = (0..u32_at(stts, 4)? as usize)
+	let stts_n = u32_at(stts, 4)? as usize;
+	if stts_n.checked_mul(8)?.checked_add(8)? > stts.len() {
+		return None;
+	}
+	let deltas: Vec<(u32, u32)> = (0..stts_n)
 		.map(|k| Some((u32_at(stts, 8 + k * 8)?, u32_at(stts, 12 + k * 8)?)))
 		.collect::<Option<_>>()?;
 
@@ -352,19 +375,20 @@ fn sample_table(stbl: &[u8]) -> Option<Vec<Sample>> {
 				start: 0,
 				duration: 0,
 			});
-			offset += size as u64;
+			offset = offset.saturating_add(size as u64);
 			index += 1;
 		}
 	}
 	let mut time = 0u64;
 	let mut k = 0usize;
-	for (run, delta) in deltas {
+	'deltas: for (run, delta) in deltas {
 		for _ in 0..run {
-			if let Some(sample) = samples.get_mut(k) {
-				sample.start = time;
-				sample.duration = delta;
-			}
-			time += delta as u64;
+			let Some(sample) = samples.get_mut(k) else {
+				break 'deltas;
+			};
+			sample.start = time;
+			sample.duration = delta;
+			time = time.saturating_add(delta as u64);
 			k += 1;
 		}
 	}

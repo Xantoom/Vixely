@@ -12,19 +12,23 @@ const NAME_TABLE = 0x6e616d65; // 'name'
 
 /** Family (1) and typographic family (16): the second groups more weights under one name. */
 const FAMILY_IDS = new Set([1, 16]);
+const MAX_TTC_FONTS = 256;
+const MAX_NAME_RECORDS = 1024;
+const utf16be = new TextDecoder('utf-16be');
+const latin1 = new TextDecoder('latin1');
 
 export function fontFamilies(bytes: Uint8Array): string[] {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	if (bytes.byteLength < 12) return [];
 	const tag = view.getUint32(0);
-	const offsets: number[] = [];
+	const offsets = new Set<number>();
 	if (tag === COLLECTION) {
-		const count = view.getUint32(8);
+		const count = Math.min(view.getUint32(8), MAX_TTC_FONTS);
 		for (let index = 0; index < count && 12 + index * 4 + 4 <= bytes.byteLength; index++) {
-			offsets.push(view.getUint32(12 + index * 4));
+			offsets.add(view.getUint32(12 + index * 4));
 		}
 	} else if (tag === TRUETYPE || tag === OPENTYPE || tag === TRUE) {
-		offsets.push(0);
+		offsets.add(0);
 	}
 	const names = new Set<string>();
 	for (const offset of offsets) {
@@ -48,7 +52,7 @@ function fontNames(view: DataView, font: number): string[] {
 }
 
 function nameTable(view: DataView, table: number): string[] {
-	const count = view.getUint16(table + 2);
+	const count = Math.min(view.getUint16(table + 2), MAX_NAME_RECORDS);
 	const strings = table + view.getUint16(table + 4);
 	const names: string[] = [];
 	for (let index = 0; index < count; index++) {
@@ -59,13 +63,14 @@ function nameTable(view: DataView, table: number): string[] {
 		if (!FAMILY_IDS.has(id)) continue;
 		const length = view.getUint16(record + 8);
 		const start = strings + view.getUint16(record + 10);
+		if (start < 0 || start + length > view.byteLength) continue;
 		const bytes = new Uint8Array(view.buffer, view.byteOffset + start, length);
 		// Windows and Unicode names are UTF-16; Mac Roman ones are close enough to Latin-1 for names.
 		const text =
 			platform === 3 || platform === 0
-				? new TextDecoder('utf-16be').decode(bytes)
+				? utf16be.decode(bytes)
 				: platform === 1 && encoding === 0
-					? new TextDecoder('latin1').decode(bytes)
+					? latin1.decode(bytes)
 					: '';
 		const name = text.replace(/\0/g, '').trim();
 		if (name) names.push(name);

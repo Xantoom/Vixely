@@ -115,10 +115,12 @@ function boxes(data: Uint8Array, from: number, to: number): Box[] {
 /** Size of a visual sample entry's fields before its child boxes. */
 const VISUAL_ENTRY = 78;
 
+const MAX_ISO_TOP_BOXES = 1024;
+
 /** The `moov` box, wherever it lies, read whole up to 64 MB. */
 async function readMoov(file: Blob): Promise<Uint8Array | null> {
 	let at = 0;
-	while (at + 8 <= file.size) {
+	for (let seen = 0; at + 8 <= file.size && seen < MAX_ISO_TOP_BOXES; seen += 1) {
 		// Each box header says where the next one starts.
 		const head = await bytes(file, at, 16);
 		const view = new DataView(head.buffer);
@@ -126,7 +128,7 @@ async function readMoov(file: Blob): Promise<Uint8Array | null> {
 		const type = String.fromCharCode(...head.subarray(4, 8));
 		if (size === 1) size = Number(view.getBigUint64(8));
 		else if (size === 0) size = file.size - at;
-		if (size < 8) return null;
+		if (size < 8 || !Number.isFinite(size)) return null;
 		if (type === 'moov') return size > 64 << 20 ? null : bytes(file, at, size);
 		at += size;
 	}

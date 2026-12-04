@@ -1,8 +1,22 @@
+/** Strips path separators, control characters, and Windows-reserved symbols from a filename. */
+export function sanitizeFileName(raw: string, fallback = 'file'): string {
+	const base = raw.split(/[\\/]/).pop() ?? '';
+	let cleaned = '';
+	for (const char of base) {
+		const code = char.codePointAt(0) ?? 0;
+		if (code < 0x20 || code === 0x7f || '<>:"|?*'.includes(char)) continue;
+		cleaned += char;
+	}
+	cleaned = cleaned.trim().replace(/^\.+/, '');
+	return cleaned || fallback;
+}
+
 /** Name of an exported file: the original name with the new extension, marked when it would be the same. */
 export function outputName(original: string, extension: string, aliases: readonly string[] = []): string {
-	const dot = original.lastIndexOf('.');
-	const base = dot > 0 ? original.slice(0, dot) : original;
-	const current = dot > 0 ? original.slice(dot + 1).toLowerCase() : '';
+	const safe = sanitizeFileName(original);
+	const dot = safe.lastIndexOf('.');
+	const base = dot > 0 ? safe.slice(0, dot) : safe;
+	const current = dot > 0 ? safe.slice(dot + 1).toLowerCase() : '';
 	const same = current === extension || aliases.includes(current);
 	return `${base}${same ? '-edited' : ''}.${extension}`;
 }

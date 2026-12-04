@@ -13,10 +13,34 @@ export interface FontAttachment {
 // ── WOFF to TrueType ──
 
 const WOFF = 0x774f4646; // 'wOFF'
+/** Cap total unpacked font size to avoid zip bombs from untrusted WOFF tables (64 MiB). */
+const MAX_SFNT_BYTES = 64 * 1024 * 1024;
 
-async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
-	const stream = new Blob([bytes.slice()]).stream().pipeThrough(new DecompressionStream('deflate'));
-	return new Uint8Array(await new Response(stream).arrayBuffer());
+async function inflate(bytes: Uint8Array, limit: number): Promise<Uint8Array> {
+	const reader = new Blob([bytes.slice()]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			total += value.byteLength;
+			if (total > limit) {
+				await reader.cancel();
+				throw new Error('WOFF table exceeds declared size');
+			}
+			chunks.push(value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	const out = new Uint8Array(total);
+	let at = 0;
+	for (const chunk of chunks) {
+		out.set(chunk, at);
+		at += chunk.byteLength;
+	}
+	return out;
 }
 
 /**
@@ -28,22 +52,30 @@ export async function woffToSfnt(woff: Uint8Array): Promise<Uint8Array | null> {
 	if (woff.byteLength < 44 || view.getUint32(0) !== WOFF) return null;
 	const flavor = view.getUint32(4);
 	const count = view.getUint16(12);
+	if (count === 0 || 44 + count * 20 > woff.byteLength) return null;
+	const padded = (length: number) => (length + 3) & ~3;
+	let declaredTotal = 12 + count * 16;
+	const descriptors: { tag: number; offset: number; packed: number; length: number; checksum: number }[] = [];
+	for (let index = 0; index < count; index++) {
+		const entry = 44 + index * 20;
+		const offset = view.getUint32(entry + 4);
+		const packed = view.getUint32(entry + 8);
+		const length = view.getUint32(entry + 12);
+		if (offset + packed > woff.byteLength || packed > length) return null;
+		declaredTotal += padded(length);
+		if (declaredTotal > MAX_SFNT_BYTES) return null;
+		descriptors.push({ tag: view.getUint32(entry), offset, packed, length, checksum: view.getUint32(entry + 16) });
+	}
 	const tables = await Promise.all(
-		Array.from({ length: count }, async (_, index) => {
-			const entry = 44 + index * 20;
-			const offset = view.getUint32(entry + 4);
-			const packed = view.getUint32(entry + 8);
-			const length = view.getUint32(entry + 12);
-			const stored = woff.subarray(offset, offset + packed);
-			return {
-				tag: view.getUint32(entry),
-				checksum: view.getUint32(entry + 16),
-				data: packed < length ? await inflate(stored) : stored,
-			};
+		descriptors.map(async (descriptor) => {
+			const stored = woff.subarray(descriptor.offset, descriptor.offset + descriptor.packed);
+			const data = descriptor.packed < descriptor.length ? await inflate(stored, descriptor.length) : stored;
+			if (data.byteLength !== descriptor.length) throw new Error('WOFF table size mismatch');
+			return { tag: descriptor.tag, checksum: descriptor.checksum, data };
 		}),
 	);
-	const padded = (length: number) => (length + 3) & ~3;
 	const size = 12 + count * 16 + tables.reduce((sum, table) => sum + padded(table.data.byteLength), 0);
+	if (size > MAX_SFNT_BYTES) return null;
 	const out = new Uint8Array(size);
 	const write = new DataView(out.buffer);
 	// Binary search fields of the table directory, as the format asks.

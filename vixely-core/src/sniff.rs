@@ -166,7 +166,7 @@ fn sniff_iso_bmff(brand: &[u8]) -> Sniffed {
 /// An APNG declares an `acTL` chunk before its first `IDAT`.
 fn png_is_animated(b: &[u8]) -> bool {
 	let mut pos = 8;
-	while pos + 8 <= b.len() {
+	while b.len().saturating_sub(pos) >= 8 {
 		let len = u32::from_be_bytes([b[pos], b[pos + 1], b[pos + 2], b[pos + 3]]) as usize;
 		match &b[pos + 4..pos + 8] {
 			b"acTL" => return true,

@@ -108,29 +108,25 @@ function pageFile(pathname: string): string {
 	return everything.has(file) ? file : '/index.html';
 }
 
-async function page(request: Request, keep: (work: Promise<unknown>) => void): Promise<Response> {
+async function page(request: Request, _keep: (work: Promise<unknown>) => void): Promise<Response> {
 	const cache = await caches.open(CACHE);
 	const file = pageFile(new URL(request.url).pathname);
 	const network = fetch(request);
-	// The page shows as soon as it arrives; its copy is kept meanwhile. Asked for now, while the
-	// answer is pending: the worker may only be kept alive for it until then.
-	keep(
-		network
-			.then(async (response) => {
-				if (response.ok) await cache.put(file, response.clone());
-			})
-			.catch(() => undefined),
-	);
+	let timer: ReturnType<typeof setTimeout> | undefined;
 	const waited = new Promise<null>((resolve) => {
-		setTimeout(() => {
+		timer = setTimeout(() => {
 			resolve(null);
 		}, NETWORK_WAIT);
 	});
 	try {
+		// Never overwrite this version's cached HTML with a newer deployment's HTML, which would
+		// reference hashed assets absent from this SW's cache and break offline reload.
 		const first = await Promise.race([network, waited]);
 		if (first) return first;
 	} catch {
 		// No network: the cache answers.
+	} finally {
+		clearTimeout(timer);
 	}
 	return (await cache.match(file)) ?? (await cache.match('/index.html')) ?? network;
 }

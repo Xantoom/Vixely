@@ -33,22 +33,42 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
 
+const MAX_COUNT_BODY = 1024;
+
 async function count(request: Request, env: Env): Promise<Response> {
 	if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
-	const body: unknown = await request.json().catch(() => null);
+	const expectedOrigin = new URL(request.url).origin;
+	const requestOrigin = request.headers.get('origin');
+	if (requestOrigin && requestOrigin !== expectedOrigin) return new Response(null, { status: 403 });
+	const fetchSite = request.headers.get('sec-fetch-site');
+	if (fetchSite && fetchSite !== 'same-origin') return new Response(null, { status: 403 });
+	const contentType = request.headers.get('content-type') ?? '';
+	if (!contentType.toLowerCase().startsWith('application/json')) return new Response(null, { status: 415 });
+	const contentLength = Number(request.headers.get('content-length') ?? 0);
+	if (contentLength > MAX_COUNT_BODY) return new Response(null, { status: 413 });
+	const raw = await request.text().catch(() => '');
+	if (raw.length === 0 || raw.length > MAX_COUNT_BODY) return new Response(null, { status: 400 });
+	let body: unknown = null;
+	try {
+		body = JSON.parse(raw);
+	} catch {
+		return new Response(null, { status: 400 });
+	}
 	if (!isRecord(body)) return new Response(null, { status: 400 });
 	const { page, language, screen, from } = body;
 	if (
 		typeof page !== 'string' ||
 		!PAGE.test(page) ||
-		!LANGUAGES.has(String(language)) ||
-		!SCREENS.has(String(screen))
+		typeof language !== 'string' ||
+		!LANGUAGES.has(language) ||
+		typeof screen !== 'string' ||
+		!SCREENS.has(screen)
 	) {
 		return new Response(null, { status: 400 });
 	}
 	const country = (request as Request & { cf?: { country?: string } }).cf?.country ?? '';
 	env.VISITS?.writeDataPoint({
-		blobs: [page, String(language), country, String(screen), origin(from)],
+		blobs: [page, language, country, screen, origin(from)],
 		doubles: [1],
 		indexes: [page],
 	});

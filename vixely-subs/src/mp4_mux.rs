@@ -64,11 +64,17 @@ impl Node {
 	}
 }
 
+const MAX_MP4_DEPTH: usize = 16;
+
 fn parse(data: &[u8]) -> Vec<Node> {
+	parse_depth(data, 0)
+}
+
+fn parse_depth(data: &[u8], depth: usize) -> Vec<Node> {
 	boxes(data)
 		.map(|(kind, content)| {
-			if BRANCHES.contains(&&kind) {
-				Node::Branch(kind, parse(content))
+			if depth < MAX_MP4_DEPTH && BRANCHES.contains(&&kind) {
+				Node::Branch(kind, parse_depth(content, depth + 1))
 			} else {
 				Node::Leaf(kind, content.to_vec())
 			}
@@ -254,7 +260,12 @@ impl TextTrack {
 			}
 			let shown: Vec<&[u8]> = active.iter().map(|&(_, text)| text).collect();
 			let text = shown.join(&b"\n"[..]);
-			let text = &text[..text.len().min(u16::MAX as usize)];
+			let mut limit = text.len().min(u16::MAX as usize);
+			// Keep truncation on a UTF-8 codepoint boundary.
+			while limit > 0 && limit < text.len() && (text[limit] & 0xC0) == 0x80 {
+				limit -= 1;
+			}
+			let text = &text[..limit];
 			let mut sample = (text.len() as u16).to_be_bytes().to_vec();
 			sample.extend_from_slice(text);
 			if from > time {
@@ -415,17 +426,22 @@ fn top_level<R: Read + Seek>(r: &mut R, file_size: u64) -> io::Result<Vec<([u8; 
 		r.read_exact(&mut header[..8])?;
 		let kind: [u8; 4] = header[4..8].try_into().unwrap_or_default();
 		let mut size = u32::from_be_bytes(header[0..4].try_into().unwrap_or_default()) as u64;
+		let mut header_size = 8u64;
 		if size == 1 {
 			r.read_exact(&mut header[8..16])?;
 			size = u64::from_be_bytes(header[8..16].try_into().unwrap_or_default());
+			header_size = 16;
 		} else if size == 0 {
 			size = file_size - position;
 		}
-		if size < 8 {
+		if size < header_size {
 			return Err(invalid("corrupt MP4 box"));
 		}
-		list.push((kind, position, (position + size).min(file_size)));
-		position += size;
+		let end = position
+			.checked_add(size)
+			.ok_or_else(|| invalid("MP4 box offset overflow"))?;
+		list.push((kind, position, end.min(file_size)));
+		position = end;
 	}
 	Ok(list)
 }
@@ -440,8 +456,12 @@ impl<R: Read + Seek> Mp4Muxer<R> {
 			.iter()
 			.find(|(kind, ..)| kind == b"moov")
 			.ok_or_else(|| invalid("no moov box"))?;
+		let moov_len = moov_end.saturating_sub(moov_start);
+		if moov_len > 256 << 20 {
+			return Err(invalid("moov too large"));
+		}
 		r.seek(SeekFrom::Start(moov_start))?;
-		let mut raw = vec![0u8; (moov_end - moov_start) as usize];
+		let mut raw = vec![0u8; moov_len as usize];
 		r.read_exact(&mut raw)?;
 		let mut moov = parse(&raw)
 			.into_iter()
@@ -461,7 +481,12 @@ impl<R: Read + Seek> Mp4Muxer<R> {
 			.filter(|node| node.kind() == b"trak")
 			.find(|trak| trak.leaf(&[b"mdia", b"hdlr"]).and_then(|h| h.get(8..12)) == Some(b"vide"))
 			.and_then(|trak| trak.leaf(&[b"tkhd"]))
-			.and_then(|tkhd| Some((u32_at(tkhd, tkhd.len() - 8)? >> 16, u32_at(tkhd, tkhd.len() - 4)? >> 16)))
+			.and_then(|tkhd| {
+				Some((
+					u32_at(tkhd, tkhd.len().checked_sub(8)?)? >> 16,
+					u32_at(tkhd, tkhd.len().checked_sub(4)?)? >> 16,
+				))
+			})
 			.filter(|&(w, h)| w > 0 && h > 0)
 			.unwrap_or((1920, 1080));
 

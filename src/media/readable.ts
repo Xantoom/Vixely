@@ -72,11 +72,13 @@ export async function aiffToWavInline(file: File): Promise<File> {
 		const body = at + 8;
 		const id = ascii(head, 0);
 		if (id === 'COMM') {
+			if (size > 4096) throw new Error('AIFF: COMM chunk too large');
 			comm = await bytes(file, body, body + size);
 		} else if (id === 'SSND') {
 			const offset = new DataView((await bytes(file, body, body + 4)).buffer).getUint32(0);
 			const start = body + 8 + offset;
-			sound = { start, length: Math.min(size - 8 - offset, file.size - start) };
+			const length = Math.max(0, Math.min(size - 8 - offset, file.size - start));
+			sound = { start, length };
 		} else if (id === 'ID3 ' || id === 'id3 ') {
 			tags = file.slice(body, body + size);
 		}

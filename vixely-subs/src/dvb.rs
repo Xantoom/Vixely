@@ -336,12 +336,15 @@ impl Stream {
 			4 => head[9] >> 4,
 			_ => head[8],
 		};
+		let Some(pixel_count) = width.checked_mul(height).filter(|&p| p <= 4096 * 2160) else {
+			return;
+		};
 		let region = self.regions.entry(id).or_insert_with(|| Region {
 			width,
 			height,
 			depth,
 			clut: head[7],
-			pixels: vec![background; width * height],
+			pixels: vec![background; pixel_count],
 		});
 		if region.width != width || region.height != height {
 			*region = Region {
@@ -349,7 +352,7 @@ impl Stream {
 				height,
 				depth,
 				clut: head[7],
-				pixels: vec![background; width * height],
+				pixels: vec![background; pixel_count],
 			};
 		}
 		region.depth = depth;
@@ -455,13 +458,21 @@ impl Stream {
 			previous.end_ms = Some(time);
 		}
 		let (width, height) = (usize::from(self.display.0), usize::from(self.display.1));
-		let mut canvas = vec![0u8; width * height * 4];
+		let Some(byte_count) = width
+			.checked_mul(height)
+			.filter(|&p| p <= 4096 * 2160)
+			.and_then(|p| p.checked_mul(4))
+		else {
+			return;
+		};
+		let mut canvas = vec![0u8; byte_count];
+		let default_clut = Clut::default();
 		let mut drawn = false;
 		for shown in &self.shown {
 			let Some(region) = self.regions.get(&shown.region) else {
 				continue;
 			};
-			let clut = self.cluts.get(&region.clut).cloned().unwrap_or_default();
+			let clut = self.cluts.get(&region.clut).unwrap_or(&default_clut);
 			for ry in 0..region.height {
 				let y = shown.y + ry;
 				if y >= height {

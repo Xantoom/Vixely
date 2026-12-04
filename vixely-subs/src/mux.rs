@@ -310,6 +310,7 @@ pub struct Muxer<R> {
 	clusters: Vec<Cluster>,
 	outs: Vec<Out>,
 	next: usize,
+	copy_at: u64,
 	total: u64,
 	written: u64,
 }
@@ -560,12 +561,27 @@ impl<R: Read + Seek> Muxer<R> {
 			Piece::Bytes([id_bytes(SEGMENT), size8(segment_size)].concat()),
 		];
 		pieces.push(Piece::Bytes(seek_head));
+		let mut tracks = Some(tracks);
+		let mut cues = Some(cues);
+		let mut info = info;
 		for &id in &seek_ids {
 			match id {
-				TRACKS => pieces.push(Piece::Bytes(tracks.clone())),
-				CUES => pieces.push(Piece::Bytes(cues.clone())),
+				TRACKS => {
+					if let Some(bytes) = tracks.take() {
+						pieces.push(Piece::Bytes(bytes));
+					}
+				}
+				CUES => {
+					if let Some(bytes) = cues.take() {
+						pieces.push(Piece::Bytes(bytes));
+					}
+				}
 				ATTACHMENTS if given.is_some() => pieces.push(Piece::Bytes(given.cloned().unwrap_or_default())),
-				INFO if info.is_some() => pieces.push(Piece::Bytes(info.clone().unwrap_or_default())),
+				INFO if info.is_some() => {
+					if let Some(bytes) = info.take() {
+						pieces.push(Piece::Bytes(bytes));
+					}
+				}
 				_ if copied_ids.contains(&id) => {
 					if let Some(&(from, to)) = elements.get(&id) {
 						pieces.push(Piece::Copy(from, to));
@@ -585,6 +601,7 @@ impl<R: Read + Seek> Muxer<R> {
 			clusters,
 			outs,
 			next: 0,
+			copy_at: 0,
 			total: header + segment_size,
 			written: 0,
 		})
@@ -600,10 +617,23 @@ impl<R: Read + Seek> Muxer<R> {
 		let mut out = Vec::with_capacity(wanted + 64 * 1024);
 		while out.len() < wanted && self.next < self.pieces.len() {
 			match &self.pieces[self.next] {
-				Piece::Bytes(bytes) => out.extend_from_slice(bytes),
+				Piece::Bytes(bytes) => {
+					out.extend_from_slice(bytes);
+					self.next += 1;
+				}
 				&Piece::Copy(from, to) => {
-					skip_to(&mut self.r, from)?;
-					out.extend(read_bytes(&mut self.r, to - from)?);
+					let pos = from.saturating_add(self.copy_at);
+					let left = to.saturating_sub(pos);
+					let take = left.min(wanted.saturating_sub(out.len()).max(64 * 1024) as u64) as usize;
+					if take > 0 {
+						skip_to(&mut self.r, pos)?;
+						read_into(&mut self.r, take, &mut out)?;
+						self.copy_at += take as u64;
+					}
+					if from.saturating_add(self.copy_at) >= to {
+						self.copy_at = 0;
+						self.next += 1;
+					}
 				}
 				&Piece::Cluster(index) => {
 					let cluster = &self.clusters[index];
@@ -615,7 +645,9 @@ impl<R: Read + Seek> Muxer<R> {
 						match op {
 							&Op::Copy(from, to) => {
 								skip_to(&mut self.r, from)?;
-								out.extend(read_bytes(&mut self.r, to - from)?);
+								let len = usize::try_from(to.saturating_sub(from))
+									.map_err(|_| invalid("copy range too large"))?;
+								read_into(&mut self.r, len, &mut out)?;
 							}
 							Op::Line(line) => write_block(&self.outs[line.track], line, cluster.time, &mut out),
 						}
@@ -623,13 +655,19 @@ impl<R: Read + Seek> Muxer<R> {
 					if (out.len() - start) as u64 != cluster.content {
 						return Err(invalid("cluster size changed while writing"));
 					}
+					self.next += 1;
 				}
 			}
-			self.next += 1;
 		}
 		self.written += out.len() as u64;
 		Ok(out)
 	}
+}
+
+fn read_into<R: Read>(r: &mut R, len: usize, out: &mut Vec<u8>) -> io::Result<()> {
+	let start = out.len();
+	out.resize(start + len, 0);
+	r.read_exact(&mut out[start..])
 }
 
 /// The Info element between `from` and `to` with another title. Its checksum, if any, would no

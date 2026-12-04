@@ -20,7 +20,7 @@ impl Header {
 		if self.size == UNKNOWN {
 			UNKNOWN
 		} else {
-			self.start + self.size
+			self.start.saturating_add(self.size)
 		}
 	}
 }

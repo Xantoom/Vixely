@@ -30,7 +30,7 @@ struct Resampler {
 
 impl Resampler {
 	fn new(from: u32, to: u32) -> Resampler {
-		let step = f64::from(from) / f64::from(to);
+		let step = f64::from(from.max(1)) / f64::from(to.max(1));
 		// Going down, the kernel widens to cut what the lower rate can't hold.
 		let cutoff = (1.0 / step).min(1.0) * 0.97;
 		let size = 2 * RADIUS * PHASES + 1;

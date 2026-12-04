@@ -142,7 +142,8 @@ impl GifWriter {
 			.as_ref()
 			.ok_or_else(|| JsError::new("The GIF is already finished."))?;
 		let (width, height) = (width as usize, height as usize);
-		if rgba.len() != width * height * 4 {
+		let expected = width.checked_mul(height).and_then(|p| p.checked_mul(4));
+		if expected != Some(rgba.len()) {
 			return Err(JsError::new("The frame size doesn't match its pixels."));
 		}
 		let image = ImgVec::new(rgba.as_rgba().to_vec(), width, height);
@@ -263,7 +264,10 @@ impl ApngWriter {
 
 	/// Adds a frame shown for `delay` milliseconds.
 	pub fn add_frame(&mut self, rgba: Vec<u8>, delay: f64) -> Result<(), JsError> {
-		if rgba.len() != (self.width * self.height * 4) as usize {
+		let expected = (self.width as usize)
+			.checked_mul(self.height as usize)
+			.and_then(|p| p.checked_mul(4));
+		if expected != Some(rgba.len()) {
 			return Err(JsError::new("The frame size doesn't match the animation."));
 		}
 		let delay = delay.round().clamp(1.0, 65_535.0) as u16;
@@ -423,7 +427,7 @@ fn trim(bytes: &[u8], start: f64, end: f64, repeat: i32) -> Result<Vec<u8>, Stri
 		if written == 0 && (index > 1 || start > from) {
 			let mut rebuilt = indexed_frame(screen.pixels_rgba())?;
 			rebuilt.delay = delay;
-			rebuilt.dispose = gif::DisposalMethod::Keep;
+			rebuilt.dispose = frame.dispose;
 			encoder.write_frame(&rebuilt).map_err(|error| error.to_string())?;
 		} else if frame.delay == delay {
 			encoder.write_frame(frame).map_err(|error| error.to_string())?;

@@ -341,9 +341,15 @@ fn rgba(entry: [u8; 4]) -> [u8; 4] {
 	]
 }
 
+/// Cap decoded PGS pixel count to avoid OOM/overflow on crafted u16 dimensions (4K UHD).
+const MAX_PGS_PIXELS: usize = 4096 * 2160;
+
 /// Decodes the run-length data of an object into palette indices.
 fn decode_rle(rle: &[u8], width: usize, height: usize) -> Vec<u8> {
-	let mut out = vec![0u8; width * height];
+	let Some(len) = width.checked_mul(height).filter(|&p| p <= MAX_PGS_PIXELS) else {
+		return Vec::new();
+	};
+	let mut out = vec![0u8; len];
 	let (mut x, mut y, mut i) = (0usize, 0usize, 0usize);
 	while i < rle.len() && y < height {
 		let mut color = rle[i];
@@ -389,7 +395,11 @@ pub fn decode(set: &[u8]) -> Option<(Rect, Vec<u8>)> {
 	let palette = normalizer.palettes.get(&pcs[9])?;
 	let colors: Vec<[u8; 4]> = palette.iter().map(|entry| entry.map_or([0; 4], rgba)).collect();
 	let (width, height) = (rect.width as usize, rect.height as usize);
-	let mut pixels = vec![0u8; width * height * 4];
+	let byte_len = width
+		.checked_mul(height)
+		.filter(|&p| p <= MAX_PGS_PIXELS)
+		.and_then(|p| p.checked_mul(4))?;
+	let mut pixels = vec![0u8; byte_len];
 	let mut at = 11;
 	for _ in 0..pcs[10] {
 		let Some(entry) = pcs.get(at..at + 8) else { break };
@@ -425,12 +435,15 @@ fn display_sets(pictures: &[(f64, f64, &[u8])]) -> Vec<DisplaySet> {
 	let mut number = 0u16;
 	for (index, &(start, end, set)) in pictures.iter().enumerate() {
 		let segments = bare_segments(set);
-		let Some(pcs) = segments.iter().find(|s| s.kind == PCS).map(|s| s.data) else {
+		let Some(pcs) = segments.iter().find(|s| s.kind == PCS).map(|s| s.data).filter(|d| d.len() >= 11) else {
 			continue;
 		};
 		let mut shown = Vec::new();
 		for segment in &segments {
 			if segment.kind == PCS {
+				if segment.data.len() < 7 {
+					continue;
+				}
 				let mut composition = segment.data.to_vec();
 				composition[5..7].copy_from_slice(&number.to_be_bytes());
 				shown.push((PCS, composition));

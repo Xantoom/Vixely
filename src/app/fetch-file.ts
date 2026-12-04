@@ -1,4 +1,5 @@
 import type { MediaKind } from '@/editors/registry';
+import { sanitizeFileName } from '@/media/save';
 
 /** Why a file at an address could not be opened. */
 export class FetchFileError extends Error {
@@ -21,12 +22,20 @@ export function fileAddress(text: string): URL | null {
 	}
 }
 
+function safeDecode(value: string): string {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		return value;
+	}
+}
+
 function nameFrom(url: URL, response: Response): string {
 	const disposition = response.headers.get('content-disposition') ?? '';
 	const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
-	if (match?.[1]) return decodeURIComponent(match[1]);
-	const last = decodeURIComponent(url.pathname.split('/').pop() ?? '');
-	return last || url.hostname;
+	if (match?.[1]) return sanitizeFileName(safeDecode(match[1]), url.hostname);
+	const last = safeDecode(url.pathname.split('/').pop() ?? '');
+	return sanitizeFileName(last, url.hostname);
 }
 
 /**
