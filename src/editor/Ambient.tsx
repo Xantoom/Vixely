@@ -19,8 +19,7 @@ const FLOOR = 0.45;
 const lumaOf = (r: number, g: number, b: number) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 
 /** Mean lightness of what the context holds, 0 to 1. */
-function lightness(context: CanvasRenderingContext2D): number {
-	const { data } = context.getImageData(0, 0, SIDE, SIDE);
+function lightness(data: Uint8ClampedArray): number {
 	let sum = 0;
 	for (let i = 0; i < data.length; i += 4) sum += lumaOf(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
 	return sum / (data.length / 4);
@@ -30,8 +29,7 @@ function lightness(context: CanvasRenderingContext2D): number {
  * Lifts every part darker than `FLOOR` up to it: what is dim is brightened, what is black takes
  * the picture's mean colour at that lightness, or grey for a black picture.
  */
-function liftShadows(context: CanvasRenderingContext2D) {
-	const image = context.getImageData(0, 0, SIDE, SIDE);
+function liftShadows(context: CanvasRenderingContext2D, image: ImageData) {
 	const { data } = image;
 	const mean = [0, 0, 0];
 	for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) mean[c]! += data[i + c] ?? 0;
@@ -82,9 +80,13 @@ export function Ambient({ bitmap, className = '' }: { bitmap: ImageBitmap; class
 		};
 		draw(AMBIENT_FILTER);
 		// A dark picture is lit up, so the edges of the video still show against its glow.
-		const light = lightness(context);
-		if (light < LIGHT) draw(`${AMBIENT_FILTER} brightness(${Math.min(MAX_GAIN, LIGHT / Math.max(light, 1e-3))})`);
-		liftShadows(context);
+		let image = context.getImageData(0, 0, SIDE, SIDE);
+		const light = lightness(image.data);
+		if (light < LIGHT) {
+			draw(`${AMBIENT_FILTER} brightness(${Math.min(MAX_GAIN, LIGHT / Math.max(light, 1e-3))})`);
+			image = context.getImageData(0, 0, SIDE, SIDE);
+		}
+		liftShadows(context, image);
 	}, [bitmap]);
 	return (
 		<div

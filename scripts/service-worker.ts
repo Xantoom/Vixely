@@ -36,7 +36,7 @@ const files = walk(DIST)
 // stickers (184 SVGs), non-root prerendered HTML shells (offline navigation falls back to /index.html),
 // heavy per-editor WASM modules and codec encoders/decoders.
 const SUBTITLE_FONTS =
-	/\/(arimo|tinos|cousine|gelasio|comic-neue|carlito|geist|geist-mono|oswald|playfair-display|caveat)-latin(-ext)?-(400|700)-(normal|italic)-[^/]+\.woff2$/;
+	/\/(arimo|tinos|cousine|gelasio|comic-neue|carlito|geist|geist-mono|oswald|playfair-display|caveat|anton|bebas-neue|pacifico|permanent-marker)-latin(-ext)?-(400|700)-(normal|italic)-[^/]+\.woff2$|\/default-[^/]+\.woff2$/;
 const NON_LATIN_UI_FONT = /\/(inter|jetbrains-mono)-(cyrillic|greek|vietnamese)[^/]*\.woff2$/;
 const lazy = files.filter(
 	(path) =>

@@ -455,6 +455,9 @@ export class ImageRenderer {
 	private sourceSize: Size | null = null;
 	/** Maps the upright picture to the texture, for videos stored turned (phones). */
 	private base: Float32Array | null = null;
+	/** Reusable zone uniform buffers so `render()` allocates nothing per frame. */
+	private readonly zonePlaces = new Float32Array(MAX_ZONES * 4);
+	private readonly zoneStyles = new Float32Array(MAX_ZONES * 3);
 
 	constructor(private readonly canvas: HTMLCanvasElement | OffscreenCanvas) {
 		const gl = canvas.getContext('webgl2', {
@@ -672,7 +675,7 @@ export class ImageRenderer {
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, this.texture);
 		const pixel = sampling === 'pixel';
-		const hasZones = !original && doc.overlays.some((overlay) => overlay.kind === 'zone');
+		const hasZones = !original && doc.overlays.some((overlay) => overlay.kind === 'zone' && shownAt(overlay, time));
 		const downscaled = region.width > width * 1.05 || region.height > height * 1.05;
 		const useMipmaps = !pixel && (downscaled || hasZones);
 		if (useMipmaps && this.mipmapsDirty) {
@@ -735,18 +738,25 @@ export class ImageRenderer {
 		const zones = original
 			? []
 			: doc.overlays.filter((overlay) => overlay.kind === 'zone' && shownAt(overlay, time)).slice(0, MAX_ZONES);
-		const places = new Float32Array(MAX_ZONES * 4);
-		const styles = new Float32Array(MAX_ZONES * 3);
-		zones.forEach((zone, index) => {
-			if (zone.kind !== 'zone') return;
-			const side = zone.size * unit;
-			places.set([zone.x, zone.y, (side * zone.aspect) / 2 / width, side / 2 / height], index * 4);
-			const block = Math.max(2, unit * ZONE_BLOCK * (0.12 + 0.88 * zone.strength));
-			styles.set([zone.effect === 'blur' ? 1 : 0, block, zone.round ? 1 : 0], index * 3);
-		});
+		const places = this.zonePlaces;
+		const styles = this.zoneStyles;
+		if (zones.length > 0) {
+			zones.forEach((zone, index) => {
+				if (zone.kind !== 'zone') return;
+				const side = zone.size * unit;
+				places[index * 4] = zone.x;
+				places[index * 4 + 1] = zone.y;
+				places[index * 4 + 2] = (side * zone.aspect) / 2 / width;
+				places[index * 4 + 3] = side / 2 / height;
+				const block = Math.max(2, unit * ZONE_BLOCK * (0.12 + 0.88 * zone.strength));
+				styles[index * 3] = zone.effect === 'blur' ? 1 : 0;
+				styles[index * 3 + 1] = block;
+				styles[index * 3 + 2] = zone.round ? 1 : 0;
+			});
+			gl.uniform4fv(color.at('uZones'), places);
+			gl.uniform3fv(color.at('uZoneStyles'), styles);
+		}
 		gl.uniform1i(color.at('uZoneCount'), zones.length);
-		gl.uniform4fv(color.at('uZones'), places);
-		gl.uniform3fv(color.at('uZoneStyles'), styles);
 		gl.uniform2f(color.at('uOutSize'), width, height);
 	}
 

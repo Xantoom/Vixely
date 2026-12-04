@@ -24,22 +24,50 @@ export function gridHeight(lines: number, pictures: boolean): number {
 /** Rows drawn above and below the visible ones, so fast scrolling doesn't show gaps. */
 const OVERSCAN = 8;
 
-/** Index of the line on screen at the playhead, with O(1) fast-path for sequential playback. */
+/** Index of the line on screen at the playhead, with O(1) fast-path (including gaps) and O(log n) fallback. */
 function useLineAtPlayhead(starts: readonly { start: number; end: number }[]): number {
-	const lastRef = useRef(-1);
+	const cursorRef = useRef(0);
 	return usePlayback((state) => {
+		const n = starts.length;
+		if (n === 0) return -1;
 		const time = state.time * 1000;
-		const prev = lastRef.current;
-		const current = prev >= 0 ? starts[prev] : undefined;
-		if (current && current.start <= time && time < current.end) return prev;
-		const next = prev >= 0 ? starts[prev + 1] : undefined;
-		if (next && next.start <= time && time < next.end) {
-			lastRef.current = prev + 1;
-			return prev + 1;
+		const pos = Math.min(Math.max(cursorRef.current, 0), n - 1);
+		const cur = starts[pos];
+		if (cur) {
+			if (cur.start <= time && time < cur.end) return pos;
+			const next = starts[pos + 1];
+			// Still in the gap between `cur` and `next`: O(1) without scanning.
+			if (time >= cur.end && (!next || time < next.start)) return -1;
+			if (next && next.start <= time && time < next.end) {
+				cursorRef.current = pos + 1;
+				return pos + 1;
+			}
 		}
-		const found = starts.findIndex((cue) => cue.start <= time && time < cue.end);
-		lastRef.current = found;
-		return found;
+		// Binary search for the last cue with start <= time, then check overlapping earlier cues.
+		let lo = 0;
+		let hi = n;
+		while (lo < hi) {
+			const mid = (lo + hi) >>> 1;
+			if ((starts[mid]?.start ?? Number.POSITIVE_INFINITY) <= time) lo = mid + 1;
+			else hi = mid;
+		}
+		const candidate = lo - 1;
+		if (candidate < 0) {
+			cursorRef.current = 0;
+			return -1;
+		}
+		cursorRef.current = candidate;
+		for (let i = candidate; i >= 0; i--) {
+			const cue = starts[i];
+			if (!cue) break;
+			if (cue.start <= time && time < cue.end) {
+				cursorRef.current = i;
+				return i;
+			}
+			// Stop scanning backwards once we're well past any plausible overlapping cue.
+			if (candidate - i > 16) break;
+		}
+		return -1;
 	});
 }
 

@@ -74,6 +74,7 @@ export interface ImageStats {
 }
 
 const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+const SRGB_TO_LINEAR = Float32Array.from({ length: 256 }, (_, index) => toLinear(index / 255));
 
 /** Reads the picture at a small size: enough for averages, and fast. */
 export function measureImage(source: CanvasImageSource & Size): ImageStats | null {
@@ -91,14 +92,17 @@ export function measureImage(source: CanvasImageSource & Size): ImageStats | nul
 	for (let i = 0; i < data.length; i += 4) {
 		// Transparent pixels aren't part of the picture.
 		if ((data[i + 3] ?? 0) < 128) continue;
-		const r = (data[i] ?? 0) / 255;
-		const g = (data[i + 1] ?? 0) / 255;
-		const b = (data[i + 2] ?? 0) / 255;
-		mean[0] += toLinear(r);
-		mean[1] += toLinear(g);
-		mean[2] += toLinear(b);
+		const rByte = data[i] ?? 0;
+		const gByte = data[i + 1] ?? 0;
+		const bByte = data[i + 2] ?? 0;
+		const r = rByte / 255;
+		const g = gByte / 255;
+		const b = bByte / 255;
+		mean[0] += SRGB_TO_LINEAR[rByte] ?? 0;
+		mean[1] += SRGB_TO_LINEAR[gByte] ?? 0;
+		mean[2] += SRGB_TO_LINEAR[bByte] ?? 0;
 		chroma += Math.max(r, g, b) - Math.min(r, g, b);
-		histogram[Math.round((0.2126 * r + 0.7152 * g + 0.0722 * b) * 255)]!++;
+		histogram[Math.round(0.2126 * rByte + 0.7152 * gByte + 0.0722 * bByte)]!++;
 		count++;
 	}
 	if (count === 0) return null;

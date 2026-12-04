@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlayback } from '@/media/playback';
 import { useBoxSize } from '@/ui/use-box-size';
-import { cuesAt, type SubtitleDoc } from './document';
+import type { SubtitleDoc } from './document';
 import { pictureBitmap } from './pgs';
 
 type CuePicture = NonNullable<SubtitleDoc['cues'][number]['picture']>;
 
 function pictureAt(doc: SubtitleDoc, time: number): CuePicture | undefined {
-	return cuesAt(doc, time * 1000).findLast((line) => line.picture)?.picture;
+	const ms = time * 1000;
+	const { cues } = doc;
+	// Scan backwards from the end (or use sorted start order) without allocating an intermediate array.
+	for (let i = cues.length - 1; i >= 0; i--) {
+		const cue = cues[i];
+		if (cue && !cue.comment && cue.picture && cue.start <= ms && ms < cue.end) return cue.picture;
+	}
+	return undefined;
 }
 
 /**

@@ -33,8 +33,9 @@ struct JsSource {
 	buffer: Vec<u8>,
 	buffer_start: u64,
 	chunk: usize,
-	/// Ranges read ahead by JavaScript, all at once, by start: used before reading again.
-	prefetched: Vec<(u64, Vec<u8>)>,
+	/// Ranges read ahead by JavaScript, all at once, stored contiguously in `prefetched_data`.
+	prefetched_data: Vec<u8>,
+	prefetched: Vec<(u64, usize, usize)>,
 }
 
 impl JsSource {
@@ -46,19 +47,24 @@ impl JsSource {
 			buffer: Vec::new(),
 			buffer_start: 0,
 			chunk: SMALL_READ,
+			prefetched_data: Vec::new(),
 			prefetched: Vec::new(),
 		}
 	}
 
-	fn fill(&mut self, wanted: usize) -> io::Result<()> {
-		let at = self.prefetched.partition_point(|(start, _)| *start <= self.position);
-		if let Some((start, data)) = at.checked_sub(1).and_then(|at| self.prefetched.get(at))
-			&& self.position < start + data.len() as u64
-		{
-			self.buffer = data.clone();
-			self.buffer_start = *start;
-			return Ok(());
+	fn prefetched_slice(&self) -> Option<&[u8]> {
+		let at = self.prefetched.partition_point(|(start, _, _)| *start <= self.position);
+		let &(start, from, end) = at.checked_sub(1).and_then(|i| self.prefetched.get(i))?;
+		let rel = self.position.checked_sub(start)? as usize;
+		let len = end.saturating_sub(from);
+		if rel < len {
+			Some(&self.prefetched_data[from + rel..end])
+		} else {
+			None
 		}
+	}
+
+	fn fill(&mut self, wanted: usize) -> io::Result<()> {
 		let buffer_end = self.buffer_start + self.buffer.len() as u64;
 		// Reading on, or skipping a little ahead (from block header to block header), counts as
 		// reading through: the next read is larger.
@@ -87,6 +93,12 @@ impl Read for JsSource {
 	fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
 		if self.position >= self.size || out.is_empty() {
 			return Ok(0);
+		}
+		if let Some(slice) = self.prefetched_slice() {
+			let count = out.len().min(slice.len());
+			out[..count].copy_from_slice(&slice[..count]);
+			self.position += count as u64;
+			return Ok(count);
 		}
 		let buffer_end = self.buffer_start + self.buffer.len() as u64;
 		if self.position < self.buffer_start || self.position >= buffer_end {
@@ -373,18 +385,19 @@ impl SubtitleSource {
 
 	/// Ranges read ahead, side by side in `data`, for the next `read_batch`.
 	pub fn prefetch(&mut self, starts: &[f64], lengths: &[u32], data: Vec<u8>) {
-		let mut at = 0;
+		let mut at = 0usize;
 		self.source.prefetched = starts
 			.iter()
 			.zip(lengths)
 			.map(|(&start, &length)| {
-				let end = (at + length as usize).min(data.len());
-				let range = (start as u64, data[at..end].to_vec());
+				let end = at.saturating_add(length as usize).min(data.len());
+				let range = (start as u64, at, end);
 				at = end;
 				range
 			})
 			.collect();
-		self.source.prefetched.sort_unstable_by_key(|(start, _)| *start);
+		self.source.prefetched.sort_unstable_by_key(|(start, _, _)| *start);
+		self.source.prefetched_data = data;
 	}
 
 	/// Blocks `from..from + count` of a track, from the ranges read ahead; any block they don't
@@ -518,17 +531,17 @@ impl From<Vec<mkv::Packet>> for Packets {
 
 #[wasm_bindgen]
 impl Packets {
-	pub fn starts(&self) -> Vec<f64> {
-		self.starts.clone()
+	pub fn starts(&mut self) -> Vec<f64> {
+		std::mem::take(&mut self.starts)
 	}
-	pub fn durations(&self) -> Vec<f64> {
-		self.durations.clone()
+	pub fn durations(&mut self) -> Vec<f64> {
+		std::mem::take(&mut self.durations)
 	}
-	pub fn offsets(&self) -> Vec<u32> {
-		self.offsets.clone()
+	pub fn offsets(&mut self) -> Vec<u32> {
+		std::mem::take(&mut self.offsets)
 	}
-	pub fn data(&self) -> Vec<u8> {
-		self.data.clone()
+	pub fn data(&mut self) -> Vec<u8> {
+		std::mem::take(&mut self.data)
 	}
 }
 
@@ -568,24 +581,24 @@ impl From<Vec<pgs::Picture>> for Pictures {
 
 #[wasm_bindgen]
 impl Pictures {
-	pub fn starts(&self) -> Vec<f64> {
-		self.packets.starts.clone()
+	pub fn starts(&mut self) -> Vec<f64> {
+		std::mem::take(&mut self.packets.starts)
 	}
-	pub fn durations(&self) -> Vec<f64> {
-		self.packets.durations.clone()
+	pub fn durations(&mut self) -> Vec<f64> {
+		std::mem::take(&mut self.packets.durations)
 	}
-	pub fn offsets(&self) -> Vec<u32> {
-		self.packets.offsets.clone()
+	pub fn offsets(&mut self) -> Vec<u32> {
+		std::mem::take(&mut self.packets.offsets)
 	}
-	pub fn data(&self) -> Vec<u8> {
-		self.packets.data.clone()
+	pub fn data(&mut self) -> Vec<u8> {
+		std::mem::take(&mut self.packets.data)
 	}
 	/// Six values per picture: x, y, width, height, video width, video height.
-	pub fn rects(&self) -> Vec<u16> {
-		self.rects.clone()
+	pub fn rects(&mut self) -> Vec<u16> {
+		std::mem::take(&mut self.rects)
 	}
-	pub fn forced(&self) -> Vec<u8> {
-		self.forced.clone()
+	pub fn forced(&mut self) -> Vec<u8> {
+		std::mem::take(&mut self.forced)
 	}
 }
 
@@ -607,8 +620,8 @@ pub struct DecodedPicture {
 
 #[wasm_bindgen]
 impl DecodedPicture {
-	pub fn pixels(&self) -> Vec<u8> {
-		self.pixels.clone()
+	pub fn pixels(&mut self) -> Vec<u8> {
+		std::mem::take(&mut self.pixels)
 	}
 }
 

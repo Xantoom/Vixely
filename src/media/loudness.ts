@@ -137,7 +137,11 @@ export class Loudness {
 		for (let k = 0; k < this.peaks.length; k++) {
 			// Step k holds the peak of the 100 ms ending at (k + 1) steps; unread steps end a stretch.
 			// The first 400 ms have no momentary loudness of their own: the next ones tell they were read.
-			const read = [k, k + 1, k + 2, k + 3].some((at) => !Number.isNaN(this.momentary[at] ?? Number.NaN));
+			const read =
+				!Number.isNaN(this.momentary[k] ?? Number.NaN) ||
+				!Number.isNaN(this.momentary[k + 1] ?? Number.NaN) ||
+				!Number.isNaN(this.momentary[k + 2] ?? Number.NaN) ||
+				!Number.isNaN(this.momentary[k + 3] ?? Number.NaN);
 			const start = this.start + k * LOUDNESS_STEP;
 			if (read && (this.peaks[k] ?? 0) < limit) from ??= start;
 			else close(start);

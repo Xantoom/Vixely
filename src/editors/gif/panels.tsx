@@ -692,17 +692,30 @@ function GifPlatformFormats({ engine }: { engine: GifEngine }) {
 	);
 }
 
+const gifInfoCache = new WeakMap<File, GifInfo | null>();
+
 /** The file's details, and for an animation, how its frames are timed and, for a GIF, coloured. */
 export function GifInfoPanel({ engine, opened }: { engine: GifEngine; opened: OpenedFile | null }) {
-	const [info, setInfo] = useState<GifInfo | null>(null);
+	const [info, setInfo] = useState<GifInfo | null>(() =>
+		opened?.file && opened.format === 'gif' ? (gifInfoCache.get(opened.file) ?? null) : null,
+	);
 	const file = opened?.file ?? null;
 	const isGif = opened?.format === 'gif';
 	useEffect(() => {
+		if (!file || !isGif) {
+			setInfo(null);
+			return;
+		}
+		if (gifInfoCache.has(file)) {
+			setInfo(gifInfoCache.get(file) ?? null);
+			return;
+		}
 		setInfo(null);
-		if (!file || !isGif) return;
 		let live = true;
 		void file.arrayBuffer().then((buffer) => {
-			if (live) setInfo(readGifInfo(new Uint8Array(buffer)));
+			const parsed = readGifInfo(new Uint8Array(buffer));
+			gifInfoCache.set(file, parsed);
+			if (live) setInfo(parsed);
 		});
 		return () => {
 			live = false;
@@ -713,13 +726,18 @@ export function GifInfoPanel({ engine, opened }: { engine: GifEngine; opened: Op
 	const total = timing ? timing.reduce((sum, frame) => sum + frame.duration, 0) : 0;
 	const rows: [string, string][] = [];
 	if (timing && delays.length > 0) {
+		let minDelay = delays[0] ?? 0;
+		let maxDelay = minDelay;
+		for (let i = 1; i < delays.length; i++) {
+			const delay = delays[i] ?? 0;
+			if (delay < minDelay) minDelay = delay;
+			if (delay > maxDelay) maxDelay = delay;
+		}
 		rows.push(
 			[m.analysis_frames(), String(delays.length)],
 			[
 				m.analysis_delays(),
-				Math.min(...delays) === Math.max(...delays)
-					? `${Math.min(...delays)} ms`
-					: m.analysis_delay_range({ min: Math.min(...delays), max: Math.max(...delays) }),
+				minDelay === maxDelay ? `${minDelay} ms` : m.analysis_delay_range({ min: minDelay, max: maxDelay }),
 			],
 			[m.analysis_rate(), formatFrameRate(delays.length / Math.max(total, 1e-3)).replace(' fps', '')],
 		);

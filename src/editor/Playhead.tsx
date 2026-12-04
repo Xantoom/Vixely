@@ -34,21 +34,24 @@ export function Playhead({
 		offset.current = event.clientX - (rect.left + rect.width / 2);
 	};
 	const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-		const track = event.currentTarget.parentElement;
+		const track = event.currentTarget.parentElement?.parentElement;
 		if (!track || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
 		onSeek(timeAt(track, event.clientX - offset.current, view, duration));
 	};
 
+	const pct = ((time - view.start) / (view.end - view.start)) * 100;
 	return (
-		<div
-			onPointerDown={onPointerDown}
-			onPointerMove={onPointerMove}
-			className={`absolute z-10 w-3 -translate-x-1/2 cursor-ew-resize touch-none pointer-coarse:before:absolute pointer-coarse:before:inset-y-0 pointer-coarse:before:-inset-x-4 ${className}`}
-			style={{ left: `${((time - view.start) / (view.end - view.start)) * 100}%` }}
-			aria-hidden="true"
-		>
-			<span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-[var(--ed)]" />
-			<span className="absolute -top-0.5 left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-[2px] bg-[var(--ed)]" />
+		<div className={`pointer-events-none absolute inset-x-0 z-10 ${className}`} aria-hidden="true">
+			<div className="size-full will-change-transform" style={{ transform: `translateX(${pct}%)` }}>
+				<div
+					onPointerDown={onPointerDown}
+					onPointerMove={onPointerMove}
+					className="pointer-events-auto absolute inset-y-0 left-0 w-3 -translate-x-1/2 cursor-ew-resize touch-none pointer-coarse:before:absolute pointer-coarse:before:inset-y-0 pointer-coarse:before:-inset-x-4"
+				>
+					<span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-[var(--ed)]" />
+					<span className="absolute -top-0.5 left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-[2px] bg-[var(--ed)]" />
+				</div>
+			</div>
 		</div>
 	);
 }

@@ -359,12 +359,15 @@ function EqCurve({
 }) {
 	const boxRef = useRef<HTMLDivElement>(null);
 	const [active, setActive] = useState<number | null>(null);
-	const points: string[] = [];
-	for (let i = 0; i <= 150; i++) {
-		const hertz = 10 ** (LOW + ((HIGH - LOW) * i) / 150);
-		const db = Math.max(-EQ_RANGE.max * 1.2, Math.min(EQ_RANGE.max * 1.2, responseAt(eq, hertz, 48_000)));
-		points.push(`${(curveX(hertz) * CURVE.width).toFixed(1)},${curveY(db).toFixed(1)}`);
-	}
+	const points = useMemo(() => {
+		const out: string[] = [];
+		for (let i = 0; i <= 150; i++) {
+			const hertz = 10 ** (LOW + ((HIGH - LOW) * i) / 150);
+			const db = Math.max(-EQ_RANGE.max * 1.2, Math.min(EQ_RANGE.max * 1.2, responseAt(eq, hertz, 48_000)));
+			out.push(`${(curveX(hertz) * CURVE.width).toFixed(1)},${curveY(db).toFixed(1)}`);
+		}
+		return out;
+	}, [eq]);
 	const dbAt = (clientY: number) => {
 		const box = boxRef.current?.getBoundingClientRect();
 		if (!box) return 0;

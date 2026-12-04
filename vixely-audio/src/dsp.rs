@@ -192,8 +192,10 @@ impl Compressor {
 		if frames == 0 || self.channels == 0 || planar.len() < frames * self.channels {
 			return;
 		}
-		let knee_low_linear = 10.0_f64.powf((self.threshold - COMP_KNEE * 0.5) / 20.0);
-		let makeup_gain = 10.0_f64.powf(self.makeup / 20.0) as f32;
+		const LN_TO_DB: f64 = 20.0 / std::f64::consts::LN_10;
+		const DB_TO_LN: f64 = std::f64::consts::LN_10 / 20.0;
+		let knee_low_linear = ((self.threshold - COMP_KNEE * 0.5) * DB_TO_LN).exp();
+		let makeup_gain = (self.makeup * DB_TO_LN).exp() as f32;
 		for i in 0..frames {
 			let mut peak = 0.0_f64;
 			for c in 0..self.channels {
@@ -204,8 +206,8 @@ impl Compressor {
 			let gain = if self.level <= knee_low_linear {
 				makeup_gain
 			} else {
-				let db = 20.0 * self.level.log10();
-				10.0_f64.powf((self.makeup - self.reduction(db)) / 20.0) as f32
+				let db = self.level.ln() * LN_TO_DB;
+				((self.makeup - self.reduction(db)) * DB_TO_LN).exp() as f32
 			};
 			for c in 0..self.channels {
 				planar[c * frames + i] *= gain;

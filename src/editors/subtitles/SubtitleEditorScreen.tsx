@@ -15,7 +15,7 @@ import { FindPanel } from './FindPanel';
 import { isFontFile, useAddedFonts } from './font-sources';
 import { SubtitleExportFooter, SubtitleExportPanel, SubtitleInfoPanel, TimingPanel } from './panels';
 import { useProjectReady, useSubtitleProject } from './project';
-import { useSubtitleDoc, useSubtitleEditor, useSubtitleUndoState } from './store';
+import { useSubtitleEditor, useSubtitleUndoState } from './store';
 import { StylesPanel } from './StylesPanel';
 import { SubtitleBatchScreen } from './SubtitleBatchScreen';
 import { TranslatePanel } from './tools';
@@ -43,7 +43,8 @@ function SingleSubtitleScreen({ initialTool }: { initialTool?: ToolId }) {
 	const { canUndo, canRedo } = useSubtitleUndoState();
 	// Edits not exported yet: closing the tab asks first.
 	useLeaveGuard(canUndo);
-	const doc = useSubtitleDoc();
+	const isPgs = useSubtitleEditor((state) => state.history.present.format === 'pgs');
+	const end = useSubtitleEditor((state) => lastEnd(state.history.present) / 1000 + TAIL);
 	const setClockLength = usePlayback((state) => state.setClockLength);
 	const [tool, setTool] = useState<ToolId>(initialTool && initialTool !== 'lines' ? initialTool : 'info');
 	const projectReady = useProjectReady();
@@ -54,7 +55,7 @@ function SingleSubtitleScreen({ initialTool }: { initialTool?: ToolId }) {
 		'find',
 		// Styles belong to text: not to subtitles made of pictures. Before a file is open, the rail
 		// shows what most files get, not what the last one had.
-		...(opened && doc.format === 'pgs' ? [] : (['styles'] as const)),
+		...(opened && isPgs ? [] : (['styles'] as const)),
 		'translate',
 	];
 
@@ -63,7 +64,6 @@ function SingleSubtitleScreen({ initialTool }: { initialTool?: ToolId }) {
 	}, [opened, open]);
 
 	// Without a video, time runs to the last line and a little more.
-	const end = lastEnd(doc) / 1000 + TAIL;
 	useEffect(() => {
 		setClockLength(end);
 	}, [end, setClockLength]);

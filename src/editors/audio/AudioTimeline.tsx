@@ -19,16 +19,7 @@ import { useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { useCssColors } from '@/ui/css-colors';
 import { useBoxSize } from '@/ui/use-box-size';
-import {
-	type AudioDoc,
-	audioLength,
-	envelope,
-	keptRanges,
-	restoreCut,
-	setTrim,
-	sourceGainAt,
-	speedOf,
-} from './document';
+import { type AudioDoc, audioLength, envelope, keptRanges, restoreCut, setTrim, speedOf } from './document';
 import type { AudioEngine } from './engine';
 import { useAudioDoc, useAudioEditor } from './store';
 
@@ -200,11 +191,41 @@ function WaveArea({ engine, trimmable, fill }: { engine: AudioEngine; trimmable:
 		const span = view.end - view.start;
 		const out = { min: 0, max: 0 };
 		let fill = '';
+		// Monotonic cursors across kept ranges and envelope points: O(width + R + P) instead of O(width * (R + P)).
+		let rangeIndex = 0;
+		let outputBefore = 0;
+		let envIndex = 0;
+		const gainAtOutput = (outTime: number): number => {
+			const first = points[0];
+			if (!first) return 1;
+			if (outTime <= first.time) return first.gain;
+			while (
+				envIndex + 1 < points.length &&
+				(points[envIndex + 1]?.time ?? Number.POSITIVE_INFINITY) <= outTime
+			) {
+				envIndex += 1;
+			}
+			const a = points[envIndex];
+			const b = points[envIndex + 1];
+			if (!a) return 1;
+			if (!b || b.time <= a.time) return a.gain;
+			return a.gain + ((outTime - a.time) / (b.time - a.time)) * (b.gain - a.gain);
+		};
 		for (let x = 0; x < width; x++) {
 			const from = view.start + (x / width) * span;
 			const to = view.start + ((x + 1) / width) * span;
 			if (!peaks.range(from, to, out)) continue;
-			const gain = sourceGainAt(ranges, points, (from + to) / 2);
+			const mid = (from + to) / 2;
+			while (rangeIndex < ranges.length && (ranges[rangeIndex]?.end ?? 0) < mid) {
+				const skipped = ranges[rangeIndex];
+				if (skipped) outputBefore += skipped.end - skipped.start;
+				rangeIndex += 1;
+			}
+			const active = ranges[rangeIndex];
+			const gain =
+				active && mid >= active.start && mid <= active.end
+					? gainAtOutput(outputBefore + (mid - active.start))
+					: null;
 			const scale = gain ?? 1;
 			const top = out.max * scale;
 			const bottom = out.min * scale;

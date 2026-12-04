@@ -198,12 +198,10 @@ fn read_unit(data: &[u8], setup: &Setup) -> Option<Unit> {
 	let mut values = vec![0u8; width * height];
 	decode_field(data, top, width, height, 0, &mut values);
 	decode_field(data, bottom, width, height, 1, &mut values);
-	let look: Vec<[u8; 4]> = (0..4)
-		.map(|v| {
-			let [r, g, b] = setup.palette[usize::from(colors[v])];
-			[r, g, b, alphas[v] * 17]
-		})
-		.collect();
+	let look: [[u8; 4]; 4] = std::array::from_fn(|v| {
+		let [r, g, b] = setup.palette[usize::from(colors[v])];
+		[r, g, b, alphas[v] * 17]
+	});
 	unit.rgba = values.iter().flat_map(|&v| look[usize::from(v)]).collect();
 	(unit.x, unit.y, unit.width) = (x1, y1, width);
 	Some(unit)

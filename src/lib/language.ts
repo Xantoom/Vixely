@@ -30,11 +30,22 @@ export function interfaceLanguage(): string {
 	return getLocale() === 'fr' ? 'fre' : 'eng';
 }
 
+const displayNames = new Map<string, Intl.DisplayNames>();
+
+function displayNamesFor(locale: string): Intl.DisplayNames {
+	let cached = displayNames.get(locale);
+	if (!cached) {
+		cached = new Intl.DisplayNames([locale], { type: 'language' });
+		displayNames.set(locale, cached);
+	}
+	return cached;
+}
+
 /** `fre` → `French`, in the interface language; the code itself when unknown. */
 export function languageName(code: string): string {
 	if (!code || code === 'und') return m.subs_language_unknown();
 	try {
-		const name = new Intl.DisplayNames([getLocale()], { type: 'language' }).of(LANGUAGE_CODES[code] ?? code);
+		const name = displayNamesFor(getLocale()).of(LANGUAGE_CODES[code] ?? code);
 		return name && name !== code ? name.charAt(0).toUpperCase() + name.slice(1) : code;
 	} catch {
 		return code;
