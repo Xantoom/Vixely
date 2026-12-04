@@ -5,6 +5,7 @@ import { EDITORS } from '@/editors/registry';
 import { type BatchFile, useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { useDragScroll } from '@/ui/drag-scroll';
+import { observeVisible } from '@/ui/observe-visible';
 import type { ItemStatus } from './batch-export';
 
 /** Thumbnails are decoded two at a time: hundreds of photos at once would exhaust memory. */
@@ -32,33 +33,6 @@ async function thumbnail(item: BatchFile): Promise<ImageBitmap | null> {
 	}
 }
 
-const batchThumbCallbacks = new WeakMap<Element, () => void>();
-let batchThumbObserver: IntersectionObserver | null = null;
-function observeBatchThumb(element: Element, onVisible: () => void): () => void {
-	if (!batchThumbObserver) {
-		batchThumbObserver = new IntersectionObserver(
-			(entries) => {
-				for (const entry of entries) {
-					if (!entry.isIntersecting) continue;
-					const cb = batchThumbCallbacks.get(entry.target);
-					if (cb) {
-						batchThumbObserver?.unobserve(entry.target);
-						batchThumbCallbacks.delete(entry.target);
-						cb();
-					}
-				}
-			},
-			{ rootMargin: '200px' },
-		);
-	}
-	batchThumbCallbacks.set(element, onVisible);
-	batchThumbObserver.observe(element);
-	return () => {
-		batchThumbObserver?.unobserve(element);
-		batchThumbCallbacks.delete(element);
-	};
-}
-
 function Thumb({ item }: { item: BatchFile }) {
 	const ref = useRef<HTMLCanvasElement>(null);
 	const [failed, setFailed] = useState(false);
@@ -66,7 +40,7 @@ function Thumb({ item }: { item: BatchFile }) {
 		const canvas = ref.current;
 		if (!canvas) return;
 		let cancelled = false;
-		const unobserve = observeBatchThumb(canvas, () => {
+		const unobserve = observeVisible(canvas, () => {
 			void thumbnail(item).then((bitmap) => {
 				const target = ref.current;
 				if (cancelled || !target || !bitmap) {

@@ -6,6 +6,7 @@
  */
 import type { CodecRequest, CodecResponse } from '@/media/image-codec';
 import { encodeBmp, encodeTiff } from '@/media/image-formats';
+import { createWorkerWasmLoader } from './wasm-loader';
 
 /** Core image codecs (JPEG, PNG, WebP, BMP/TIFF/ICO decode). */
 type ImageCodec = Pick<
@@ -19,109 +20,19 @@ type NextImageCodec = Pick<
 >;
 type LibHeif = Awaited<ReturnType<typeof import('libheif-js/libheif-wasm/libheif-bundle.mjs').default>>;
 
-let imageCodec: Promise<ImageCodec> | null = null;
-let poolReady: Promise<void> | null = null;
-let initPool: ((threads: number) => Promise<void>) | null = null;
-
-let nextImageCodec: Promise<NextImageCodec> | null = null;
-let nextPoolReady: Promise<void> | null = null;
-let initNextPool: ((threads: number) => Promise<void>) | null = null;
-
 let libheif: Promise<LibHeif> | null = null;
 
-/** Threads for the encoders: enough to matter, few enough to leave the page responsive. */
-const THREADS = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 1) - 1));
+const loadImageCodec = createWorkerWasmLoader<ImageCodec>({
+	label: 'image-codec',
+	loadThreaded: async () => import('@/wasm/vixely-image-mt/vixely_image.js'),
+	loadSingle: async () => import('@/wasm/vixely-image/vixely_image.js'),
+});
 
-/** Checks whether the browser can reserve the MT build's shared WebAssembly memory before downloading it. */
-function canReserveSharedMemory(): boolean {
-	if (!self.crossOriginIsolated || THREADS <= 1) return false;
-	try {
-		return new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true }).buffer instanceof SharedArrayBuffer;
-	} catch {
-		return false;
-	}
-}
-
-/**
- * Loads the core codec build (JPEG, PNG, WebP, BMP/TIFF/ICO decode). Uses the multithreaded build
- * when shared memory is available (speeds up lossy PNG quantisation), starting the Rayon pool
- * lazily on first threaded call.
- */
-async function loadCodecBuild(): Promise<ImageCodec> {
-	if (canReserveSharedMemory()) {
-		try {
-			const module = await import('@/wasm/vixely-image-mt/vixely_image.js');
-			await module.default();
-			initPool = async (threads) => {
-				await module.initThreadPool(threads);
-			};
-			return module;
-		} catch (error) {
-			console.warn('[image-codec] threads unavailable, using one', error);
-		}
-	}
-	const module = await import('@/wasm/vixely-image/vixely_image.js');
-	await module.default();
-	return module;
-}
-
-async function loadImageCodec(threaded: boolean): Promise<ImageCodec> {
-	imageCodec ??= loadCodecBuild().catch((error: unknown) => {
-		imageCodec = null;
-		initPool = null;
-		throw error;
-	});
-	const module = await imageCodec;
-	if (threaded && initPool && THREADS > 1) {
-		const start = initPool;
-		poolReady ??= start(THREADS).catch((error: unknown) => {
-			poolReady = null;
-			console.warn('[image-codec] thread pool failed, continuing single-threaded', error);
-		});
-		await poolReady;
-	}
-	return module;
-}
-
-/**
- * Loads the AVIF + JPEG XL codec build on demand so JPEG/PNG/WebP users never download rav1e or
- * jxl-encoder/jxl-oxide.
- */
-async function loadNextCodecBuild(): Promise<NextImageCodec> {
-	if (canReserveSharedMemory()) {
-		try {
-			const module = await import('@/wasm/vixely-image-next-mt/vixely_image_next.js');
-			await module.default();
-			initNextPool = async (threads) => {
-				await module.initThreadPool(threads);
-			};
-			return module;
-		} catch (error) {
-			console.warn('[image-codec-next] threads unavailable, using one', error);
-		}
-	}
-	const module = await import('@/wasm/vixely-image-next/vixely_image_next.js');
-	await module.default();
-	return module;
-}
-
-async function loadNextImageCodec(threaded: boolean): Promise<NextImageCodec> {
-	nextImageCodec ??= loadNextCodecBuild().catch((error: unknown) => {
-		nextImageCodec = null;
-		initNextPool = null;
-		throw error;
-	});
-	const module = await nextImageCodec;
-	if (threaded && initNextPool && THREADS > 1) {
-		const start = initNextPool;
-		nextPoolReady ??= start(THREADS).catch((error: unknown) => {
-			nextPoolReady = null;
-			console.warn('[image-codec-next] thread pool failed, continuing single-threaded', error);
-		});
-		await nextPoolReady;
-	}
-	return module;
-}
+const loadNextImageCodec = createWorkerWasmLoader<NextImageCodec>({
+	label: 'image-codec-next',
+	loadThreaded: async () => import('@/wasm/vixely-image-next-mt/vixely_image_next.js'),
+	loadSingle: async () => import('@/wasm/vixely-image-next/vixely_image_next.js'),
+});
 
 async function loadLibHeif(): Promise<LibHeif> {
 	libheif ??= import('libheif-js/libheif-wasm/libheif-bundle.mjs')

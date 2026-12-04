@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Rect } from '@/editors/image/document';
 import { m } from '@/paraglide/messages.js';
+import { isTyping } from '../shortcuts';
 import { backingSize } from '../ZoomStage';
 import { drawOverlays, overlaySize, traceStroke, useOverlayAssets } from './draw';
 import { type OverlayEditing, placeOverlay, updateZone, useBrush, useOverlaySelection } from './editing';
@@ -104,10 +105,7 @@ export function OverlayLayer({
 		if (!selected) return;
 		const onKey = (event: KeyboardEvent) => {
 			const currentEditing = editingRef.current;
-			if (!currentEditing) return;
-			const target = event.target;
-			if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input,textarea,select')))
-				return;
+			if (!currentEditing || isTyping(event.target)) return;
 			const overlay = currentEditing.overlays.find((candidate) => candidate.id === selected);
 			if (!overlay) return;
 			if (event.key === 'Delete' || event.key === 'Backspace') {

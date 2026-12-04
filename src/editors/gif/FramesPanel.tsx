@@ -10,6 +10,7 @@ import { useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button, IconButton } from '@/ui/Button';
 import { NumberField } from '@/ui/fields';
+import { observeVisible } from '@/ui/observe-visible';
 import { FrameComposer } from './compose';
 import {
 	duplicateFrames,
@@ -71,32 +72,8 @@ async function framePng(engine: GifEngine, frame: OutputFrame, index: number, na
 	return new File([blob], `${base} frame ${index + 1}.png`, { type: 'image/png', lastModified: Date.now() });
 }
 
-/** One shared IntersectionObserver for all frame thumbnails instead of allocating one per frame. */
-const thumbCallbacks = new WeakMap<Element, () => void>();
-let sharedThumbObserver: IntersectionObserver | null = null;
 function observeThumbnail(element: Element, onVisible: () => void): () => void {
-	if (!sharedThumbObserver) {
-		sharedThumbObserver = new IntersectionObserver(
-			(entries) => {
-				for (const entry of entries) {
-					if (!entry.isIntersecting) continue;
-					const cb = thumbCallbacks.get(entry.target);
-					if (cb) {
-						sharedThumbObserver?.unobserve(entry.target);
-						thumbCallbacks.delete(entry.target);
-						cb();
-					}
-				}
-			},
-			{ rootMargin: '150px' },
-		);
-	}
-	thumbCallbacks.set(element, onVisible);
-	sharedThumbObserver.observe(element);
-	return () => {
-		sharedThumbObserver?.unobserve(element);
-		thumbCallbacks.delete(element);
-	};
+	return observeVisible(element, onVisible, '150px');
 }
 
 /** One frame's thumbnail, drawn when it scrolls into view. */

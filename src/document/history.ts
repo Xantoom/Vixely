@@ -101,3 +101,13 @@ export function historySlice<T>(
 		},
 	};
 }
+
+/** Shared undo/redo availability selector for any Zustand store using `historySlice`. */
+export function useUndoState<T>(useStore: <U>(selector: (state: { history: History<T> }) => U) => U): {
+	canUndo: boolean;
+	canRedo: boolean;
+} {
+	const canUndo = useStore((state) => state.history.past.length > 0);
+	const canRedo = useStore((state) => state.history.future.length > 0);
+	return { canUndo, canRedo };
+}

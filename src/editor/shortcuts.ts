@@ -14,6 +14,14 @@ export function isTyping(target: EventTarget | null, inDialog = false): boolean 
 	);
 }
 
+/** Whether the keyboard target is a range slider whose arrow/Home/End keys should not be hijacked. */
+export function isSlider(target: EventTarget | null): boolean {
+	return (
+		(target instanceof HTMLInputElement && target.type === 'range') ||
+		(target instanceof HTMLElement && target.getAttribute('role') === 'slider')
+	);
+}
+
 /** Undo and redo with the usual shortcuts: Ctrl or ⌘ + Z, Ctrl or ⌘ + Shift + Z, and Ctrl + Y. */
 export function useEditorShortcuts({
 	undo,

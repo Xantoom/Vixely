@@ -3,67 +3,19 @@
  * would otherwise freeze the page for seconds. See `src/media/gif-codec.ts`.
  */
 import type { GifRequest, GifResponse } from '@/media/gif-codec';
+import { createWorkerWasmLoader } from './wasm-loader';
 
 type GifModule = Pick<
 	typeof import('@/wasm/vixely-gif/vixely_gif.js'),
 	'AnimationReader' | 'GifWriter' | 'ApngWriter' | 'encode_webp_lossless' | 'trim_gif'
 >;
 
-/** Threads for gifski: enough to speed up quantization, few enough to leave the page responsive. */
-const THREADS = Math.min(8, Math.max(1, (navigator.hardwareConcurrency || 1) - 1));
-
-let loading: Promise<GifModule> | null = null;
-let loadedThreaded = false;
-let poolReady: Promise<void> | null = null;
-let initPool: ((threads: number) => Promise<void>) | null = null;
-
-function canReserveSharedMemory(): boolean {
-	if (!self.crossOriginIsolated || THREADS <= 1) return false;
-	try {
-		return new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true }).buffer instanceof SharedArrayBuffer;
-	} catch {
-		return false;
-	}
-}
-
-async function loadBuild(threaded: boolean): Promise<GifModule> {
-	if (threaded && canReserveSharedMemory()) {
-		try {
-			const module = await import('@/wasm/vixely-gif-mt/vixely_gif.js');
-			await module.default();
-			initPool = async (threads) => {
-				await module.initThreadPool(threads);
-			};
-			loadedThreaded = true;
-			return module;
-		} catch (error) {
-			console.warn('[gif] threads unavailable, using one', error);
-		}
-	}
-	const module = await import('@/wasm/vixely-gif/vixely_gif.js');
-	await module.default();
-	return module;
-}
-
-async function load(threaded = false): Promise<GifModule> {
-	if (!loading || (threaded && !loadedThreaded && canReserveSharedMemory())) {
-		loading = loadBuild(threaded).catch((error: unknown) => {
-			loading = null;
-			initPool = null;
-			throw error;
-		});
-	}
-	const module = await loading;
-	if (threaded && initPool && THREADS > 1) {
-		const start = initPool;
-		poolReady ??= start(THREADS).catch((error: unknown) => {
-			poolReady = null;
-			console.warn('[gif] thread pool failed, continuing single-threaded', error);
-		});
-		await poolReady;
-	}
-	return module;
-}
+const load = createWorkerWasmLoader<GifModule>({
+	label: 'gif',
+	deferThreaded: true,
+	loadThreaded: async () => import('@/wasm/vixely-gif-mt/vixely_gif.js'),
+	loadSingle: async () => import('@/wasm/vixely-gif/vixely_gif.js'),
+});
 
 function post(message: GifResponse, transfer: Transferable[] = []) {
 	self.postMessage(message, { transfer });

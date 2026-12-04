@@ -14,6 +14,7 @@ import { formatPercent } from '@/lib/format';
 import { m } from '@/paraglide/messages.js';
 import { isLayoutMoving } from '@/ui/layout-motion';
 import { useBoxSize } from '@/ui/use-box-size';
+import { isTyping } from './shortcuts';
 import { wheelIntent } from './wheel';
 
 const MIN_ZOOM = 0.05;
@@ -538,11 +539,8 @@ export function ZoomStatus({
  */
 function useZoomShortcuts() {
 	useEffect(() => {
-		const typing = (target: EventTarget | null) =>
-			target instanceof HTMLElement &&
-			(target.isContentEditable || target.closest('input,textarea,select') !== null);
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
+			if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target)) return;
 			const zoom = useStageZoom.getState();
 			if (event.key === '+' || event.key === '=') zoom.zoomBy(1.25);
 			else if (event.key === '-') zoom.zoomBy(0.8);
