@@ -143,7 +143,7 @@ function MobileEditorMenu({ onSearch }: { onSearch?: () => void }) {
 							if (code !== locale) changeLocale(code);
 						}}
 					>
-						{LOCALE_NAMES[code]}
+						<span lang={code}>{LOCALE_NAMES[code]}</span>
 					</DsMenuItem>
 				))}
 				<MenuSeparator />

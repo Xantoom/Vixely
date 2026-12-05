@@ -1,25 +1,20 @@
 import { Moon, Sun } from 'lucide-react';
-import { SystemIcon, ThemeCycle } from 'xantoom-design/react';
+import { LanguageMenu as Languages, SystemIcon, ThemeCycle } from 'xantoom-design/react';
 import { m } from '@/paraglide/messages.js';
 import { locales } from '@/paraglide/runtime.js';
-import { Flag } from '@/ui/Flag';
-import { Menu } from '@/ui/Menu';
 import { changeLocale, LOCALE_NAMES, useLocale } from './locale';
 import { setThemeMode, type ThemeMode, useTheme } from './theme';
 
-/** The language of the interface: the current one's flag, a menu of the others. */
+/** The design system's language menu: the language icon, then every language with its flag and its own name. */
 export function LanguageMenu() {
 	const locale = useLocale();
 	return (
-		<Menu
+		<Languages
 			label={m.language_menu()}
-			title={m.language_menu()}
 			value={locale}
-			items={locales.map((code) => ({ value: code, label: LOCALE_NAMES[code], leading: <Flag locale={code} /> }))}
 			onChange={changeLocale}
-		>
-			<Flag locale={locale} />
-		</Menu>
+			languages={locales.map((code) => ({ code, name: LOCALE_NAMES[code], flag: code === 'en' ? 'gb' : 'fr' }))}
+		/>
 	);
 }
 
