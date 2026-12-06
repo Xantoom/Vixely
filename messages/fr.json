@@ -1172,6 +1172,8 @@
 	"gif_long_body": "Un GIF aussi long sera lourd et saccadé. Ne gardez que le passage utile avec l’outil Couper.",
 	"gif_long_ok": "Compris",
 	"export_to_gif": "Convertir en GIF",
+	"export_to_audio": "Ouvrir dans l’éditeur audio",
+	"export_download_audio": "Télécharger l’audio",
 	"info_details": "Détails",
 	"info_colours": "Couleurs",
 	"info_dv_layers": "Couches",

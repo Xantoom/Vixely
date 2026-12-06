@@ -1157,6 +1157,8 @@
 	"gif_long_body": "A GIF this long will be heavy and choppy. Keep only the passage you need with the Trim tool.",
 	"gif_long_ok": "Got it",
 	"export_to_gif": "Convert to GIF",
+	"export_to_audio": "Open in the audio editor",
+	"export_download_audio": "Download audio",
 	"info_details": "Details",
 	"info_colours": "Colours",
 	"info_dv_layers": "Layers",

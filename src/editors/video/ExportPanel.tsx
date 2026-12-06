@@ -7,6 +7,7 @@ import { Group, Section } from '@/editor/panel-parts';
 import { EDITORS } from '@/editors/registry';
 import { codecName, formatBytes } from '@/lib/format';
 import { detectGpu, type Gpu } from '@/media/gpu';
+import { usePlayback } from '@/media/playback';
 import { type OpenedFile, useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { BrandLogo } from '@/ui/BrandLogo';
@@ -46,10 +47,10 @@ import {
 	type VideoExportSettings,
 	videoEncoders,
 } from './export';
-import { muxContainer } from './mux';
+import { audioId, muxContainer, useMuxTracks } from './mux';
 import { MetadataSection } from './panels';
 import { useVideoDoc, useVideoEditor } from './store';
-import { SoundTracks, SubtitleTracks, TrackPages } from './Tracks';
+import { AudioTrackActions, SoundTracks, SubtitleTracks, TrackPages } from './Tracks';
 
 /** Reads what the export starts from, once per file: the source's codec, bitrate and rate. */
 export function useExportSource(opened: OpenedFile | null, upright: Size | null, eager = true) {
@@ -686,19 +687,17 @@ function ToGif({ opened }: { opened: OpenedFile }) {
 	const navigate = useNavigate();
 	const openFrom = useSession((state) => state.openFrom);
 	return (
-		<section className="border-line border-t pt-4">
-			<Button
-				className="w-full"
-				onClick={() => {
-					carryVideoEdits(opened.file, doc);
-					openFrom('video', 'gif');
-					void navigate({ to: EDITORS.gif.path });
-				}}
-			>
-				<Film className="size-4.5" aria-hidden="true" />
-				{m.export_to_gif()}
-			</Button>
-		</section>
+		<Button
+			className="h-10 w-full"
+			onClick={() => {
+				carryVideoEdits(opened.file, doc);
+				openFrom('video', 'gif');
+				void navigate({ to: EDITORS.gif.path });
+			}}
+		>
+			<Film className="size-4.5" aria-hidden="true" />
+			{m.export_to_gif()}
+		</Button>
 	);
 }
 
@@ -723,6 +722,15 @@ export function VideoExportPanel({
 	const target = exportTarget(mode, settings);
 	const burned = mode === 'encode' ? (settings?.burn ?? null) : null;
 	const soundDefault = useSoundDefault(mode);
+	const audioTracks = useMuxTracks(opened.file, opened.format, target)?.tracks.filter(
+		(track) => track.kind === 'audio',
+	);
+	const heard = usePlayback((state) => (state.file === opened.file ? state.audioTrack : null));
+	const activeAudio =
+		audioTracks?.find((track) => audioId(track.key) === heard) ??
+		audioTracks?.find((track) => track.include) ??
+		audioTracks?.[0] ??
+		null;
 	return (
 		<TrackPages opened={opened} target={target} burned={burned} soundDefault={soundDefault} editLines>
 			{(open) => (
@@ -768,7 +776,12 @@ export function VideoExportPanel({
 						onAdded={onSubtitlesAdded}
 					/>
 					<MetadataSection opened={opened} />
-					{opened.info?.video && <ToGif opened={opened} />}
+					{(opened.info?.video || activeAudio) && (
+						<section className="border-line grid gap-2 border-t pt-4">
+							{activeAudio && <AudioTrackActions opened={opened} track={activeAudio} />}
+							{opened.info?.video && <ToGif opened={opened} />}
+						</section>
+					)}
 				</>
 			)}
 		</TrackPages>

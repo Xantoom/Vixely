@@ -16,6 +16,7 @@ import { cut, setTrim } from './document';
 import { type AudioEngine, useAudioEngine } from './engine';
 import { readSourceFormat, type SourceFormat } from './export';
 import { ExportFooter, ExportPanel } from './ExportPanel';
+import { takeVideoAudio } from './from-video';
 import { SoundPanel, TrimPanel } from './panels';
 import { useAudioEditor, useAudioUndoState } from './store';
 
@@ -174,12 +175,14 @@ export function AudioEditorScreen({ initialTool }: { initialTool?: ToolId }) {
 	useEffect(() => {
 		if (!opened || !editable) return;
 		const tags = opened.info?.tags;
+		const carried = batchKey ? null : takeVideoAudio(opened.file);
 		// A batch keeps one set of edits across its files, moved to each file's length.
-		load(batchKey ?? opened.file, duration, {
-			title: tags?.title ?? '',
-			artist: tags?.artist ?? '',
-			album: tags?.album ?? '',
-		});
+		load(
+			batchKey ?? opened.file,
+			duration,
+			{ title: tags?.title ?? '', artist: tags?.artist ?? '', album: tags?.album ?? '' },
+			carried,
+		);
 		retarget(duration);
 	}, [opened, editable, duration, batchKey, load, retarget]);
 

@@ -1,11 +1,13 @@
 import { useNavigate } from '@tanstack/react-router';
-import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AudioLines, Check, ChevronRight, Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ALL_FORMATS, type AudioCodec, BlobSource, Input } from 'mediabunny';
 import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Options } from 'xantoom-design/react';
 import { useDropHandler } from '@/app/GlobalDrop';
 import { PanelTitle } from '@/editor/EditorLayout';
+import { ExportAnnounce } from '@/editor/ExportAnnounce';
 import { Section } from '@/editor/panel-parts';
+import { useExportRunner } from '@/editor/use-export-runner';
 import { EDITORS } from '@/editors/registry';
 import { formatDb } from '@/lib/format';
 import { channelLayout, languageName } from '@/lib/language';
@@ -13,10 +15,14 @@ import { audioBitrate } from '@/media/audio-tracks';
 import { identify } from '@/media/identify';
 import { usePlayback } from '@/media/playback';
 import { readableFile } from '@/media/readable';
+import { outputName } from '@/media/save';
+import { openSaveTarget } from '@/media/save-target';
 import { type OpenedFile, useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button, IconButton } from '@/ui/Button';
 import { FieldRow, Select, Slider, Switch } from '@/ui/fields';
+import { exportAudio, outputType, readSourceFormat, type SourceFormat } from '../audio/export';
+import { audioSettingsForTrack, carryVideoAudio, videoAudioDoc } from '../audio/from-video';
 import { isAdded, useSubtitleProject } from '../subtitles/project';
 import { CONTAINERS, type TrackEncode, type VideoContainer } from './export';
 import { audioCodecName, audioId, type MuxKind, type MuxTrack, useMuxSettings, useMuxTracks } from './mux';
@@ -622,8 +628,9 @@ function TrackPage({
 				</Section>
 			)}
 
-			{((editLines && track.kind === 'subtitle') || removable) && (
+			{((editLines && track.kind === 'subtitle') || track.kind === 'audio' || removable) && (
 				<section className="grid gap-2">
+					{track.kind === 'audio' && <AudioTrackActions opened={opened} track={track} />}
 					{editLines && track.kind === 'subtitle' && (
 						<Button
 							className="h-10"
@@ -736,6 +743,147 @@ export function TrackPages({
 }
 
 const SUBTITLE_FILE = /\.(srt|ass|ssa|vtt|sup)$/i;
+
+/** Duration of an added audio file, in seconds. */
+async function readAddedDuration(file: File): Promise<number> {
+	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+	try {
+		return await input.computeDuration();
+	} finally {
+		input.dispose();
+	}
+}
+
+/**
+ * Actions for an audio track of the video: download it directly (lossless copy when untouched,
+ * encoded when edited) or open it in the audio editor with the video's edits carried over.
+ */
+export function AudioTrackActions({ opened, track }: { opened: OpenedFile; track: MuxTrack }) {
+	const navigate = useNavigate();
+	const open = useSession((state) => state.open);
+	const openFrom = useSession((state) => state.openFrom);
+	const runner = useExportRunner();
+	const file = track.added ?? opened.file;
+	const trackId = track.added ? null : track.number;
+	const [loaded, setLoaded] = useState<{
+		file: File;
+		trackId: number | null;
+		source: SourceFormat | null;
+		duration: number | null;
+	} | null>(null);
+
+	useEffect(() => {
+		let live = true;
+		void Promise.all([
+			readSourceFormat(file, trackId),
+			track.added ? readAddedDuration(file).catch(() => null) : Promise.resolve(null),
+		]).then(([source, duration]) => {
+			if (live) setLoaded({ file, trackId, source, duration });
+		});
+		return () => {
+			live = false;
+		};
+	}, [file, trackId, track.added]);
+
+	const ready = loaded && loaded.file === file && loaded.trackId === trackId ? loaded : null;
+	const source = ready?.source ?? null;
+
+	const downloadAudio = async () => {
+		if (!source) return;
+		const videoDoc = useVideoEditor.getState().history.present;
+		const duration = track.added ? (ready?.duration ?? videoDoc.duration) : videoDoc.duration;
+		const doc = videoAudioDoc(videoDoc, track, duration);
+		const settings = audioSettingsForTrack(source, track.encode);
+		const type = outputType(settings, source, doc);
+		const save = await openSaveTarget(outputName(file.name, type.extension), {
+			mime: type.mime,
+			extension: type.extension,
+			description: type.label,
+		});
+		if (!save) return;
+		const signal = runner.begin();
+		try {
+			await exportAudio({
+				file,
+				track: trackId,
+				doc,
+				settings,
+				source,
+				save,
+				signal,
+				onProgress: runner.setProgress,
+			});
+			runner.finish('saved');
+		} catch (error) {
+			runner.finish(error instanceof DOMException && error.name === 'AbortError' ? 'idle' : 'failed');
+		}
+	};
+
+	const openInAudio = async () => {
+		const videoDoc = useVideoEditor.getState().history.present;
+		carryVideoAudio(file, videoDoc, track);
+		if (track.added) {
+			const kind = await open([track.added], 'audio');
+			if (kind) void navigate({ to: EDITORS.audio.path });
+			return;
+		}
+		openFrom('video', 'audio');
+		void navigate({ to: EDITORS.audio.path });
+	};
+
+	const { status } = runner;
+	const progress = runner.progress ?? 0;
+
+	return (
+		<>
+			{status === 'saving' && (
+				<div className="bg-sunken-2 h-1 overflow-hidden rounded-full" aria-hidden="true">
+					<div
+						className="bg-ed h-full origin-left transition-transform duration-200 motion-reduce:transition-none"
+						style={{ transform: `scaleX(${progress})` }}
+					/>
+				</div>
+			)}
+			<div className="flex gap-2">
+				<Button
+					className="h-10 flex-1"
+					disabled={!source}
+					busy={status === 'saving'}
+					onClick={() => void downloadAudio()}
+				>
+					{status === 'saving' ? (
+						m.exporting_percent({ percent: Math.floor(progress * 100) })
+					) : status === 'saved' ? (
+						<>
+							<Check size={15} strokeWidth={2.4} aria-hidden="true" />
+							{m.saved()}
+						</>
+					) : (
+						<>
+							<Download size={15} aria-hidden="true" />
+							{m.export_download_audio()}
+						</>
+					)}
+				</Button>
+				{status === 'saving' && (
+					<Button className="h-10" onClick={runner.cancel}>
+						{m.stop()}
+					</Button>
+				)}
+			</div>
+			<ExportAnnounce status={status} />
+			{status === 'failed' && (
+				<p role="alert" className="text-small text-danger">
+					{m.export_audio_failed()}
+				</p>
+			)}
+			<Button className="h-10 w-full" onClick={() => void openInAudio()}>
+				<AudioLines size={15} aria-hidden="true" />
+				{m.export_to_audio()}
+			</Button>
+		</>
+	);
+}
 
 /** The file, or a WAV made from it when browsers can't read its sound (AIFF, Apple Lossless). */
 async function readableSound(file: File): Promise<File> {

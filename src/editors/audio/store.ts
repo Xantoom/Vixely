@@ -3,6 +3,7 @@ import { canRedo, canUndo, createHistory, type HistorySlice, historySlice } from
 import { clampView, type Range } from '@/document/timemap';
 import { type AudioDoc, createAudioDoc } from './document';
 import { AUDIO_FORMATS, type AudioExportSettings, settingsFromSource, type SourceFormat } from './export';
+import type { CarriedVideoAudio } from './from-video';
 
 export type AudioTags = NonNullable<AudioExportSettings['tags']>;
 
@@ -23,7 +24,7 @@ interface AudioEditorState extends HistorySlice<AudioDoc> {
 	/** Audio track edited, for videos with several; null for the file's main one. */
 	audioTrack: number | null;
 
-	load: (owner: object, duration: number, tags: AudioTags) => void;
+	load: (owner: object, duration: number, tags: AudioTags, carried?: CarriedVideoAudio | null) => void;
 	/** Moves the edits of a batch to another file: its own length, everything kept. */
 	retarget: (duration: number) => void;
 	setPlayhead: (time: number) => void;
@@ -61,19 +62,23 @@ export const useAudioEditor = create<AudioEditorState>((set, get) => ({
 	adopted: null,
 	audioTrack: null,
 
-	load(owner, duration, tags) {
-		if (get().owner === owner) return;
+	load(owner, duration, tags, carried) {
+		if (!carried && get().owner === owner) return;
+		const base = createAudioDoc(duration);
+		const start = carried?.edits.trim ? Math.min(duration, Math.max(0, carried.edits.trim.start)) : base.trim.start;
+		const end = carried?.edits.trim ? Math.min(duration, Math.max(start, carried.edits.trim.end)) : base.trim.end;
+		const doc: AudioDoc = carried ? { ...base, ...carried.edits, duration, trim: { start, end } } : base;
 		set({
 			owner,
-			history: createHistory(createAudioDoc(duration)),
+			history: createHistory(doc),
 			gestureStart: null,
-			playhead: 0,
+			playhead: doc.trim.start,
 			playing: false,
 			selection: null,
 			view: { start: 0, end: duration },
 			exportSettings: defaultExport(tags),
 			adopted: null,
-			audioTrack: null,
+			audioTrack: carried?.track ?? null,
 		});
 	},
 
