@@ -47,7 +47,7 @@ impl DecodedImage {
 	}
 }
 
-/// Decodes BMP, TIFF and ICO. JPEG XL lives in `vixely-image-next`.
+/// Decodes BMP, TIFF and ICO. JPEG XL lives in `vixely-jxl`.
 #[wasm_bindgen]
 pub fn decode_image(bytes: &[u8]) -> Result<DecodedImage, JsError> {
 	let decoded = decode::raster(bytes).map_err(js_error)?;

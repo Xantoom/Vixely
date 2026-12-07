@@ -19,8 +19,10 @@ src/paraglide/
 src/wasm/vixely-core/
 src/wasm/vixely-image/
 src/wasm/vixely-image-mt/
-src/wasm/vixely-image-next/
-src/wasm/vixely-image-next-mt/
+src/wasm/vixely-avif/
+src/wasm/vixely-avif-mt/
+src/wasm/vixely-jxl/
+src/wasm/vixely-jxl-mt/
 src/wasm/vixely-audio/
 src/wasm/vixely-gif/
 src/wasm/vixely-gif-mt/

@@ -28,8 +28,10 @@ const CRATES: Crate[] = [
 	{ dir: 'vixely-core', out: 'src/wasm/vixely-core', name: 'vixely_core' },
 	{ dir: 'vixely-image', out: 'src/wasm/vixely-image', name: 'vixely_image' },
 	{ dir: 'vixely-image', out: 'src/wasm/vixely-image-mt', name: 'vixely_image', threads: ['threads'] },
-	{ dir: 'vixely-image-next', out: 'src/wasm/vixely-image-next', name: 'vixely_image_next' },
-	{ dir: 'vixely-image-next', out: 'src/wasm/vixely-image-next-mt', name: 'vixely_image_next', threads: ['threads'] },
+	{ dir: 'vixely-avif', out: 'src/wasm/vixely-avif', name: 'vixely_avif' },
+	{ dir: 'vixely-avif', out: 'src/wasm/vixely-avif-mt', name: 'vixely_avif', threads: ['threads'] },
+	{ dir: 'vixely-jxl', out: 'src/wasm/vixely-jxl', name: 'vixely_jxl' },
+	{ dir: 'vixely-jxl', out: 'src/wasm/vixely-jxl-mt', name: 'vixely_jxl', threads: ['threads'] },
 	{ dir: 'vixely-audio', out: 'src/wasm/vixely-audio', name: 'vixely_audio' },
 	{ dir: 'vixely-gif', out: 'src/wasm/vixely-gif', name: 'vixely_gif', watch: ['vendor/gifski'] },
 	{

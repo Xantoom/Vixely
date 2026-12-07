@@ -1,9 +1,8 @@
-//! AVIF and JPEG XL codecs, compiled to WebAssembly and loaded on demand in the image codec worker.
+//! JPEG XL encoder and decoder, compiled to WebAssembly and loaded on demand in the image codec worker.
 
-use rgb::FromSlice;
 use wasm_bindgen::prelude::*;
 
-/// Starts the encoders' thread pool, one Web Worker per thread. Multithreaded build only.
+/// Starts the encoder's thread pool, one Web Worker per thread. Multithreaded build only.
 #[cfg(feature = "threads")]
 pub use wasm_bindgen_rayon::init_thread_pool;
 
@@ -47,28 +46,6 @@ fn rgba_to_rgb(rgba: &[u8]) -> Vec<u8> {
 		rgb.extend_from_slice(&[p[0], p[1], p[2]]);
 	}
 	rgb
-}
-
-/// AVIF with rav1e. `speed` goes from 1 (slowest, smallest) to 10 (fastest).
-pub fn avif(
-	rgba: &[u8],
-	width: u32,
-	height: u32,
-	quality: f32,
-	speed: u8,
-	exif: &[u8],
-) -> Result<Vec<u8>, CodecError> {
-	check_size(rgba, width, height)?;
-	let quality = quality.clamp(1.0, 100.0);
-	let image = ravif::Img::new(rgba.as_rgba(), width as usize, height as usize);
-	let mut encoder = ravif::Encoder::new()
-		.with_quality(quality)
-		.with_alpha_quality(quality)
-		.with_speed(speed.clamp(1, 10));
-	if !exif.is_empty() {
-		encoder = encoder.with_exif(exif);
-	}
-	Ok(encoder.encode_rgba(image).map_err(fail)?.avif_file)
 }
 
 /// Maps a JPEG-like quality (1 to 100) to a JPEG XL Butteraugli distance, as libjxl's cjxl does.
@@ -191,18 +168,6 @@ pub fn decode_jxl_bytes(bytes: &[u8]) -> Result<Decoded, CodecError> {
 }
 
 #[wasm_bindgen]
-pub fn encode_avif(
-	rgba: &[u8],
-	width: u32,
-	height: u32,
-	quality: f32,
-	speed: u8,
-	exif: &[u8],
-) -> Result<Vec<u8>, JsError> {
-	avif(rgba, width, height, quality, speed, exif).map_err(js_error)
-}
-
-#[wasm_bindgen]
 pub fn encode_jxl(
 	rgba: &[u8],
 	width: u32,
@@ -267,13 +232,6 @@ mod tests {
 	}
 
 	#[test]
-	fn avif_is_valid() {
-		let (rgba, w, h) = sample();
-		let out = avif(&rgba, w, h, 70.0, 10, &[]).unwrap();
-		assert_eq!(&out[4..12], b"ftypavif");
-	}
-
-	#[test]
 	fn jxl_round_trips() {
 		let (rgba, w, h) = sample();
 		for quality in [80.0, 100.0] {
@@ -293,12 +251,9 @@ mod tests {
 	}
 
 	#[test]
-	fn exif_does_not_break_avif_or_jxl() {
+	fn exif_does_not_break_jxl() {
 		let (rgba, w, h) = sample();
 		let exif = exif_blob();
-		let avif_file = avif(&rgba, w, h, 70.0, 10, &exif).unwrap();
-		assert_eq!(&avif_file[4..12], b"ftypavif");
-		assert!(avif_file.windows(6).any(|window| window == b"Vixely"));
 		let jxl_file = jxl(&rgba, w, h, 80.0, 3, &exif).unwrap();
 		assert!(decode_jxl_bytes(&jxl_file).is_ok());
 	}

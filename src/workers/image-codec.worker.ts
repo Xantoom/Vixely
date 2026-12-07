@@ -13,11 +13,10 @@ type ImageCodec = Pick<
 	typeof import('@/wasm/vixely-image/vixely_image.js'),
 	'encode_jpeg' | 'encode_png' | 'encode_webp' | 'decode_image'
 >;
-/** Next-gen image codecs (AVIF + JPEG XL), loaded lazily only when requested. */
-type NextImageCodec = Pick<
-	typeof import('@/wasm/vixely-image-next/vixely_image_next.js'),
-	'encode_avif' | 'encode_jxl' | 'decode_jxl'
->;
+/** AVIF encoder, loaded lazily only when exporting AVIF. */
+type AvifCodec = Pick<typeof import('@/wasm/vixely-avif/vixely_avif.js'), 'encode_avif'>;
+/** JPEG XL encoder and decoder, loaded lazily only when reading or exporting JXL. */
+type JxlCodec = Pick<typeof import('@/wasm/vixely-jxl/vixely_jxl.js'), 'encode_jxl' | 'decode_jxl'>;
 type LibHeif = Awaited<ReturnType<typeof import('libheif-js/libheif-wasm/libheif-bundle.mjs').default>>;
 
 let libheif: Promise<LibHeif> | null = null;
@@ -28,10 +27,16 @@ const loadImageCodec = createWorkerWasmLoader<ImageCodec>({
 	loadSingle: async () => import('@/wasm/vixely-image/vixely_image.js'),
 });
 
-const loadNextImageCodec = createWorkerWasmLoader<NextImageCodec>({
-	label: 'image-codec-next',
-	loadThreaded: async () => import('@/wasm/vixely-image-next-mt/vixely_image_next.js'),
-	loadSingle: async () => import('@/wasm/vixely-image-next/vixely_image_next.js'),
+const loadAvifCodec = createWorkerWasmLoader<AvifCodec>({
+	label: 'image-codec-avif',
+	loadThreaded: async () => import('@/wasm/vixely-avif-mt/vixely_avif.js'),
+	loadSingle: async () => import('@/wasm/vixely-avif/vixely_avif.js'),
+});
+
+const loadJxlCodec = createWorkerWasmLoader<JxlCodec>({
+	label: 'image-codec-jxl',
+	loadThreaded: async () => import('@/wasm/vixely-jxl-mt/vixely_jxl.js'),
+	loadSingle: async () => import('@/wasm/vixely-jxl/vixely_jxl.js'),
 });
 
 async function loadLibHeif(): Promise<LibHeif> {
@@ -80,7 +85,7 @@ async function run(request: CodecRequest): Promise<Result> {
 	if (request.op === 'decode-heic') return decodeHeic(request.bytes);
 	if (request.op === 'decode') {
 		if (request.format === 'jxl') {
-			const codec = await loadNextImageCodec(false);
+			const codec = await loadJxlCodec(false);
 			const decoded = codec.decode_jxl(request.bytes);
 			try {
 				return { bytes: decoded.take_rgba(), width: decoded.width, height: decoded.height };
@@ -103,11 +108,11 @@ async function run(request: CodecRequest): Promise<Result> {
 		case 'tiff':
 			return { bytes: encodeTiff(rgba, width, height) };
 		case 'avif': {
-			const codec = await loadNextImageCodec(true);
+			const codec = await loadAvifCodec(true);
 			return { bytes: codec.encode_avif(rgba, width, height, quality, request.speed, exif) };
 		}
 		case 'jxl': {
-			const codec = await loadNextImageCodec(true);
+			const codec = await loadJxlCodec(true);
 			return { bytes: codec.encode_jxl(rgba, width, height, quality, request.effort, exif) };
 		}
 		case 'jpeg': {

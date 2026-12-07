@@ -1767,6 +1767,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vixely-avif"
+version = "0.1.0"
+dependencies = [
+ "ravif",
+ "rgb",
+ "wasm-bindgen",
+ "wasm-bindgen-rayon",
+]
+
+[[package]]
 name = "vixely-core"
 version = "0.1.0"
 dependencies = [
@@ -1808,13 +1818,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "vixely-image-next"
+name = "vixely-jxl"
 version = "0.1.0"
 dependencies = [
  "jxl-encoder",
  "jxl-oxide",
- "ravif",
- "rgb",
  "wasm-bindgen",
  "wasm-bindgen-rayon",
 ]

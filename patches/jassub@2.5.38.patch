@@ -1,3 +1,31 @@
+diff --git a/dist/jassub.js b/dist/jassub.js
+index 640512ec51253ceb833b689385e499ee123ad975..a777acc3beec217425d68df1c76d57a8f81c4fe2 100644
+--- a/dist/jassub.js
++++ b/dist/jassub.js
+@@ -56,19 +56,15 @@ export default class JASSUB {
+             ? new Worker(opts.workerUrl, { name: 'jassub-worker', type: 'module' })
+             : new Worker(new URL('./worker/worker.js', import.meta.url), { name: 'jassub-worker', type: 'module' });
+         const Renderer = wrap(this._worker);
+-        const modern = opts.modernWasmUrl ?? new URL('./wasm/jassub-worker-modern.wasm', import.meta.url).href;
+-        const normal = opts.wasmUrl ?? new URL('./wasm/jassub-worker.wasm', import.meta.url).href;
+-        const modernWorker = opts.modernWasmWorkerUrl ?? new URL('./wasm/jassub-worker-modern.js', import.meta.url).href;
+-        const normalWorker = opts.wasmWorkerUrl ?? new URL('./wasm/jassub-worker.js', import.meta.url).href;
+-        // the modern build uses mimalloc, which is faster but grows the heap 2 to 3 times more, so low memory devices use the legacy build
+-        const useModern = !!JASSUB._supportsSIMD && (navigator.deviceMemory ?? Infinity) > 2;
++        const modern = opts.modernWasmUrl ?? opts.wasmUrl ?? new URL('./wasm/jassub-worker-modern.wasm', import.meta.url).href;
++        const modernWorker = opts.modernWasmWorkerUrl ?? opts.wasmWorkerUrl ?? new URL('./wasm/jassub-worker-modern.js', import.meta.url).href;
+         const availableFonts = { ...opts.availableFonts };
+         if (!availableFonts['liberation sans'] && !opts.defaultFont) {
+             availableFonts['liberation sans'] = new URL('./default.woff2', import.meta.url).href;
+         }
+         this.ready = new Renderer({
+-            wasmUrl: useModern ? modern : normal,
+-            wasmWorkerUrl: useModern ? modernWorker : normalWorker,
++            wasmUrl: modern,
++            wasmWorkerUrl: modernWorker,
+             width: ctrl.width,
+             height: ctrl.height,
+             subUrl: opts.subUrl,
 diff --git a/dist/worker/renderers/2d-renderer.js b/dist/worker/renderers/2d-renderer.js
 index 84c8821f25b9e127b80db4f93b723540e72e85f3..f53e5506fc7f441a328126f4eabdee2c78047110 100644
 --- a/dist/worker/renderers/2d-renderer.js

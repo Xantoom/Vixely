@@ -1,11 +1,19 @@
 [workspace]
 resolver = "3"
-members = ["vixely-core", "vixely-image", "vixely-image-next", "vixely-audio", "vixely-gif", "vixely-subs", "vixely-truehd"]
+members = ["vixely-core", "vixely-image", "vixely-avif", "vixely-jxl", "vixely-audio", "vixely-gif", "vixely-subs", "vixely-truehd"]
 
 [profile.release]
 opt-level = 3
 lto = true
 codegen-units = 1
+panic = "abort"
+
+# Non-DSP crates (file sniffing, EXIF, container/subtitle parsing) favour smaller WASM binaries.
+[profile.release.package.vixely-core]
+opt-level = "s"
+
+[profile.release.package.vixely-subs]
+opt-level = "s"
 
 # gifski patched to run without threads in WebAssembly: see vendor/gifski/VIXELY.md.
 # truehd patched to compile in seconds and little memory: see vendor/truehd/VIXELY.md.
@@ -20,3 +28,4 @@ inherits = "release"
 opt-level = 1
 lto = false
 codegen-units = 256
+panic = "unwind"

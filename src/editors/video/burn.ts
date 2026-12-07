@@ -5,8 +5,6 @@
 import defaultFont from 'jassub/dist/default.woff2?url';
 import modernLoader from 'jassub/dist/wasm/jassub-worker-modern.js?url';
 import modernWasm from 'jassub/dist/wasm/jassub-worker-modern.wasm?url';
-import loader from 'jassub/dist/wasm/jassub-worker.js?url';
-import wasm from 'jassub/dist/wasm/jassub-worker.wasm?url';
 import type { BurnRequest, BurnResponse } from '@/media/burn-protocol';
 import type { Size } from '../image/document';
 import { cuesAt, type SubtitleDoc } from '../subtitles/document';
@@ -134,8 +132,6 @@ async function textBurner(
 	box: Box,
 	boundaries: number[] | null,
 ): Promise<SubtitleBurner> {
-	const { default: JASSUB } = await import('jassub');
-	JASSUB._test();
 	const worker = new Worker(new URL('../../workers/burn.worker.ts', import.meta.url), {
 		type: 'module',
 		name: 'vixely-burn',
@@ -175,8 +171,8 @@ async function textBurner(
 		script,
 		// The fallback font (Liberation Sans, metric-compatible with Arial), as the preview has it.
 		fonts: [new URL(defaultFont, location.href).href, ...fonts],
-		wasmUrl: new URL(JASSUB._supportsSIMD ? modernWasm : wasm, location.href).href,
-		wasmWorkerUrl: new URL(JASSUB._supportsSIMD ? modernLoader : loader, location.href).href,
+		wasmUrl: new URL(modernWasm, location.href).href,
+		wasmWorkerUrl: new URL(modernLoader, location.href).href,
 		width,
 		height,
 	};
