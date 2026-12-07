@@ -7,7 +7,7 @@
 import type { StreamTargetChunk, Target } from 'mediabunny';
 import type { Range } from '@/document/timemap';
 import type { VideoExportRequest, VideoExportResponse } from '@/workers/video-export.worker';
-import { type CopyJob, copyTracks } from './copy-tracks';
+import type { CopyJob } from './copy-tracks';
 import { type ConvertJob, convertVideo, EncoderMissing } from './export';
 
 export interface VideoSink {
@@ -113,7 +113,7 @@ export async function copyTracksInWorker(
 	signal: AbortSignal,
 ): Promise<Range[] | null> {
 	if (typeof Worker === 'undefined' || !sink.writeChunk) {
-		return copyTracks(job, sink.target, onProgress, signal);
+		throw new Error('Track copy requires Web Worker support.');
 	}
 	return runInWorker({ type: 'copy', job }, sink.writeChunk, onProgress, signal, (done) => done.ranges ?? null);
 }

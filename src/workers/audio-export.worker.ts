@@ -5,7 +5,8 @@
  */
 import { StreamTarget, type StreamTargetChunk } from 'mediabunny';
 import type { AudioDoc } from '@/editors/audio/document';
-import { type AudioExportSettings, encodeAudioInline, type SourceFormat } from '@/editors/audio/export';
+import { encodeAudioInline } from '@/editors/audio/encode';
+import type { AudioExportSettings, SourceFormat } from '@/editors/audio/formats';
 import type { SaveTarget } from '@/media/save-target';
 
 export type AudioExportRequest =

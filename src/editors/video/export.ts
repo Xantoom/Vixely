@@ -22,11 +22,12 @@ import {
 import { isShortened, keptRanges } from '@/document/kept';
 import { isKept, toOutput, totalLength } from '@/document/timemap';
 import { type Overlay, shownAt } from '@/editor/overlays/model';
+import { ensureAacEncoder } from '@/media/aac-encoder';
+import { withSharedInput } from '@/media/container-cache';
 import { canDecode } from '@/media/decoders';
 import { containerHdr } from '@/media/report/container';
 import { changesSound, type SoundChanges } from '@/media/sound';
 import { loadAudio } from '@/wasm/audio';
-import { ensureEncoder } from '../audio/export';
 import { effectiveCrop, type ImageDoc, type Size } from '../image/document';
 import { ImageRenderer } from '../image/renderer';
 import { gainOf, PieceSound, placeAudio, placeRanges } from './audio-pieces';
@@ -90,39 +91,38 @@ function containerOf(format: string): VideoContainer {
 }
 
 export async function readVideoSource(file: File, format: string): Promise<VideoSource | null> {
-	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 	try {
-		const [video, audio, tags] = await Promise.all([
-			input.getPrimaryVideoTrack(),
-			input.getPrimaryAudioTrack(),
-			input.getMetadataTags().catch((): MetadataTags => ({})),
-		]);
-		if (!video) return null;
-		// A compact packet sample from the start: enough for bitrate & rate without heavy I/O.
-		const [codec, videoStats, rate, audioCodec, audioStats, rotation, flip] = await Promise.all([
-			video.getCodec(),
-			video.computePacketStats(120).catch(() => null),
-			video.computeFrameRateMetrics({ targetPacketCount: 120 }).catch(() => null),
-			audio ? audio.getCodec() : Promise.resolve(null),
-			audio ? audio.computePacketStats(120).catch(() => null) : Promise.resolve(null),
-			video.getRotation(),
-			video.getFlip(),
-		]);
-		const kbps = (bits: number | undefined) => (bits && bits > 0 ? Math.round(bits / 1000) : null);
-		return {
-			container: containerOf(format),
-			codec,
-			frameRate: rate?.bestGuessFrameRate ? Math.round(rate.bestGuessFrameRate * 1000) / 1000 : null,
-			bitrate: kbps(videoStats?.averageBitrate),
-			audioCodec,
-			audioBitrate: kbps(audioStats?.averageBitrate),
-			turn: { rotation, flip },
-			meta: readMeta(tags),
-		};
+		return await withSharedInput(file, async (input) => {
+			const [video, audio, tags] = await Promise.all([
+				input.getPrimaryVideoTrack(),
+				input.getPrimaryAudioTrack(),
+				input.getMetadataTags().catch((): MetadataTags => ({})),
+			]);
+			if (!video) return null;
+			// A compact packet sample from the start: enough for bitrate & rate without heavy I/O.
+			const [codec, videoStats, rate, audioCodec, audioStats, rotation, flip] = await Promise.all([
+				video.getCodec(),
+				video.computePacketStats(120).catch(() => null),
+				video.computeFrameRateMetrics({ targetPacketCount: 120 }).catch(() => null),
+				audio ? audio.getCodec() : Promise.resolve(null),
+				audio ? audio.computePacketStats(120).catch(() => null) : Promise.resolve(null),
+				video.getRotation(),
+				video.getFlip(),
+			]);
+			const kbps = (bits: number | undefined) => (bits && bits > 0 ? Math.round(bits / 1000) : null);
+			return {
+				container: containerOf(format),
+				codec,
+				frameRate: rate?.bestGuessFrameRate ? Math.round(rate.bestGuessFrameRate * 1000) / 1000 : null,
+				bitrate: kbps(videoStats?.averageBitrate),
+				audioCodec,
+				audioBitrate: kbps(audioStats?.averageBitrate),
+				turn: { rotation, flip },
+				meta: readMeta(tags),
+			};
+		});
 	} catch {
 		return null;
-	} finally {
-		input.dispose();
 	}
 }
 
@@ -579,7 +579,7 @@ export async function convertVideoCore(
 			encodesAac(settings, cuts || shaped || keptTracks.some(soundChanges)) ||
 			keptTracks.some((track) => track.encode?.codec === 'aac')
 		) {
-			await ensureEncoder('aac', { numberOfChannels: 2, sampleRate: 48_000 });
+			await ensureAacEncoder({ numberOfChannels: 2, sampleRate: 48_000 });
 		}
 		const conversion = await Conversion.init({
 			input,

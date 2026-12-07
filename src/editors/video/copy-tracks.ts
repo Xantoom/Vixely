@@ -15,6 +15,7 @@ import {
 	type Target,
 } from 'mediabunny';
 import type { Range } from '@/document/timemap';
+import { ensureEncoder } from '@/media/audio-encoders';
 /**
  * Writing the video without encoding its pictures again: their packets are copied as they are.
  * To remove passages, pictures can only be copied from a key frame, so each kept part starts on
@@ -26,7 +27,6 @@ import type { Range } from '@/document/timemap';
 import { containerHdr } from '@/media/report/container';
 import { changesSound, type SoundChanges } from '@/media/sound';
 import { loadAudio } from '@/wasm/audio';
-import { ensureEncoder } from '../audio/export';
 import { gainOf, PieceSound, type Placed, placeAudio, placeRanges } from './audio-pieces';
 import { AudioShaper } from './audio-shaping';
 import type { VideoFade } from './document';
