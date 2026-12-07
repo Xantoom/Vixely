@@ -11,6 +11,7 @@ import type { BatchFile } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button } from '@/ui/Button';
 import { FieldRow, OptionList, Select, TextField } from '@/ui/fields';
+import { useBlobUrl } from '@/ui/use-blob-url';
 import { exportAudioBatch, type ItemStatus } from './batch-export';
 import { type AudioDoc, audioLength } from './document';
 import {
@@ -56,15 +57,7 @@ async function coverFromFile(file: File): Promise<{ data: Uint8Array; mimeType: 
 
 function CoverPreview({ source, cover }: { source: ImageBitmap | null; cover: AudioExportSettings['cover'] }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
-	const [url, setUrl] = useState<string | null>(null);
-	useEffect(() => {
-		if (typeof cover !== 'object') return;
-		const next = URL.createObjectURL(new Blob([cover.data.slice()], { type: cover.mimeType }));
-		setUrl(next);
-		return () => {
-			URL.revokeObjectURL(next);
-		};
-	}, [cover]);
+	const url = useBlobUrl(typeof cover === 'object' ? cover : null);
 	useEffect(() => {
 		const canvas = canvasRef.current;
 		if (!canvas || !source || cover !== 'keep') return;

@@ -1,10 +1,11 @@
 import { Camera, ImagePlus, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Group } from '@/editor/panel-parts';
 import { usePlayback } from '@/media/playback';
 import type { OpenedFile } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button } from '@/ui/Button';
+import { useBlobUrl } from '@/ui/use-blob-url';
 import { capturePicture } from './capture';
 import { type CoverImage, type VideoMeta } from './document';
 import { useVideoDoc, useVideoEditor } from './store';
@@ -104,14 +105,7 @@ function MetaField({
 
 /** The cover as a picture on screen. */
 function CoverPreview({ cover }: { cover: CoverImage }) {
-	const [url, setUrl] = useState<string | null>(null);
-	useEffect(() => {
-		const next = URL.createObjectURL(new Blob([cover.data.slice()], { type: cover.mimeType }));
-		setUrl(next);
-		return () => {
-			URL.revokeObjectURL(next);
-		};
-	}, [cover]);
+	const url = useBlobUrl(cover);
 	return url ? (
 		<img src={url} alt={m.meta_cover()} className="bg-sunken max-h-40 w-full rounded-md object-contain" />
 	) : null;
