@@ -4,17 +4,15 @@
  * Read once per file, when the information panel asks.
  */
 import {
-	ALL_FORMATS,
-	BlobSource,
 	EncodedPacketSink,
 	type EncodedPacket,
-	Input,
 	type InputAudioTrack,
 	Mp4InputFormat,
 	QuickTimeInputFormat,
 	type InputTrack,
 	type InputVideoTrack,
 } from 'mediabunny';
+import { withSharedInput } from '../container-cache';
 import type { AttachmentInfo } from '../subtitle-source';
 import { NO_STREAM_HDR, readAvcc, readHvcc, readPacketHdr, type CodedFormat, type StreamHdr } from './bitstream';
 import type { ContentLight, MasteringDisplay } from './bitstream';
@@ -377,8 +375,7 @@ function estimateVideoBitrate(size: number, video: VideoReport[], audio: AudioRe
 }
 
 async function read(file: File): Promise<MediaReport> {
-	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
-	try {
+	return withSharedInput(file, async (input) => {
 		const facts = readContainerFacts(file);
 		const [container, videoTracks, audioTracks, text, format] = await Promise.all([
 			facts,
@@ -402,9 +399,7 @@ async function read(file: File): Promise<MediaReport> {
 			writingApp: container.writingApp,
 			created: container.created,
 		};
-	} finally {
-		input.dispose();
-	}
+	});
 }
 
 const reports = new WeakMap<File, Promise<MediaReport | null>>();

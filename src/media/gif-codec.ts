@@ -1,6 +1,10 @@
+import { createIdleWorker } from '@/workers/client';
+
 /**
  * Animated images, off the main thread: reading GIF, APNG and animated WebP frame by frame, and
- * writing GIFs with gifski. Each task gets its own worker, closed when it is done.
+ * writing GIFs with gifski. Encoding and trimming reuse a pooled worker (with idle timeout and
+ * `onFilesClosed` cleanup) so the compiled WASM module and Rayon thread pool stay warm across
+ * size-limit retries and batch items instead of being torn down on every pass.
  */
 
 export interface EncodeOptions {
@@ -41,6 +45,8 @@ export type GifResponse =
 function spawn(): Worker {
 	return new Worker(new URL('../workers/gif.worker.ts', import.meta.url), { type: 'module' });
 }
+
+const encodePool = createIdleWorker(spawn);
 
 /**
  * Decodes every frame of an animation. Frames arrive one by one as bitmaps with their delay in
@@ -87,14 +93,15 @@ export async function decodeAnimation(
 	});
 }
 
-/** Writes a GIF with gifski, or an APNG, in a worker. Frames are handed over as they are drawn. */
+/** Writes a GIF with gifski, or an APNG, in the pooled worker. Frames are handed over as they are drawn. */
 export class GifEncoder {
-	private worker = spawn();
+	private worker = encodePool.acquire();
 	private result: Promise<Uint8Array>;
 	private stop: (error: Error) => void = () => undefined;
 	/** Frames handed over and not taken in yet, and who waits for room. */
 	private inFlight = 0;
 	private room: (() => void) | null = null;
+	private released = false;
 
 	constructor(options: EncodeOptions) {
 		this.result = new Promise((resolve, reject) => {
@@ -107,12 +114,16 @@ export class GifEncoder {
 					this.room = null;
 					return;
 				}
-				if (message.type === 'gif') resolve(message.bytes);
-				else if (message.type === 'error') reject(new Error(message.message));
-				if (message.type === 'gif' || message.type === 'error') this.worker.terminate();
+				if (message.type === 'gif') {
+					this.release(false);
+					resolve(message.bytes);
+				} else if (message.type === 'error') {
+					this.release(false);
+					reject(new Error(message.message));
+				}
 			};
 			this.worker.onerror = () => {
-				this.worker.terminate();
+				this.release(true);
 				reject(new Error('The GIF encoder failed.'));
 			};
 		});
@@ -126,6 +137,15 @@ export class GifEncoder {
 		);
 		const begin: GifRequest = { type: 'begin', ...options };
 		this.worker.postMessage(begin);
+	}
+
+	private release(terminate: boolean) {
+		if (this.released) return;
+		this.released = true;
+		this.worker.onmessage = null;
+		this.worker.onerror = null;
+		if (terminate) encodePool.terminate();
+		else encodePool.release();
 	}
 
 	/**
@@ -168,7 +188,7 @@ export class GifEncoder {
 
 	/** Stops the encoder: `finish` rejects with an AbortError rather than waiting forever. */
 	cancel() {
-		this.worker.terminate();
+		this.release(true);
 		this.stop(new DOMException('The export was stopped.', 'AbortError'));
 	}
 }
@@ -221,16 +241,22 @@ export class WebpStillEncoder {
  */
 export async function trimGif(file: File, start: number, end: number, repeat: number): Promise<Uint8Array> {
 	const bytes = await file.arrayBuffer();
-	const worker = spawn();
+	const worker = encodePool.acquire();
 	return new Promise((resolve, reject) => {
+		const done = (terminate: boolean) => {
+			worker.onmessage = null;
+			worker.onerror = null;
+			if (terminate) encodePool.terminate();
+			else encodePool.release();
+		};
 		worker.onmessage = (event: MessageEvent<GifResponse>) => {
 			const message = event.data;
+			done(false);
 			if (message.type === 'gif') resolve(message.bytes);
 			else if (message.type === 'error') reject(new Error(message.message));
-			worker.terminate();
 		};
 		worker.onerror = () => {
-			worker.terminate();
+			done(true);
 			reject(new Error('The GIF trimmer failed.'));
 		};
 		const request: GifRequest = { type: 'trim', bytes, start, end, repeat };

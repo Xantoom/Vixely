@@ -1,5 +1,4 @@
 import { AudioLines, RotateCcw } from 'lucide-react';
-import { ALL_FORMATS, BlobSource, Input } from 'mediabunny';
 import { type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Range, toOutput } from '@/document/timemap';
 import { FitButton } from '@/editor/FitButton';
@@ -15,6 +14,7 @@ import { VolumeControl } from '@/editor/VolumeControl';
 import { panDelta, wheelIntent } from '@/editor/wheel';
 import { formatPreciseTime } from '@/lib/format';
 import { type AudioTrackInfo, listAudioTracks } from '@/media/audio-tracks';
+import { withSharedInput } from '@/media/container-cache';
 import { useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { useCssColors } from '@/ui/css-colors';
@@ -36,15 +36,11 @@ function AudioTrackPicker() {
 	useEffect(() => {
 		if (!file) return;
 		let active = true;
-		const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
-		void Promise.all([listAudioTracks(input), input.getPrimaryAudioTrack()])
+		void withSharedInput(file, async (input) => Promise.all([listAudioTracks(input), input.getPrimaryAudioTrack()]))
 			.then(([tracks, primary]) => {
 				if (active) setFound({ file, tracks, primary: primary?.id ?? null });
 			})
-			.catch(() => undefined)
-			.finally(() => {
-				input.dispose();
-			});
+			.catch(() => undefined);
 		return () => {
 			active = false;
 		};

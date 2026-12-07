@@ -1,7 +1,8 @@
-import { ALL_FORMATS, BlobSource, CanvasSink, Input, type InputVideoTrack } from 'mediabunny';
+import { CanvasSink, type Input, type InputVideoTrack } from 'mediabunny';
 import type { MediaKind } from '@/editors/registry';
 import { loadCore } from '@/wasm/core';
 import { isAudioPlayable } from './audio-decoders';
+import { withSharedInput } from './container-cache';
 import { canDecodeVideo } from './decoders';
 
 export interface VideoStream {
@@ -167,12 +168,7 @@ export async function probe(file: File, kind: MediaKind, format: string): Promis
 }
 
 async function probeTimed(file: File, base: MediaInfo): Promise<Probe> {
-	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
-	try {
-		return await readTimed(input, base);
-	} finally {
-		input.dispose();
-	}
+	return withSharedInput(file, async (input) => readTimed(input, base));
 }
 
 async function readTimed(input: Input, base: MediaInfo): Promise<Probe> {
@@ -239,24 +235,23 @@ async function readTimed(input: Input, base: MediaInfo): Promise<Probe> {
 export async function enrichVideoProbe(
 	file: File,
 ): Promise<{ rate: Pick<VideoStream, 'fps' | 'variable'>; poster: ImageBitmap | null } | null> {
-	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 	try {
-		const [duration, videoTrack] = await Promise.all([input.computeDuration(), input.getPrimaryVideoTrack()]);
-		if (!videoTrack) return null;
-		const decodable = await canDecodeVideo(videoTrack);
-		const [rate, poster] = await Promise.all([
-			measureFrameRate(videoTrack),
-			decodable
-				? pickPoster(videoTrack, duration).catch(async () =>
-						pickPoster(videoTrack, duration, 'prefer-software').catch(() => null),
-					)
-				: Promise.resolve(null),
-		]);
-		return { rate, poster };
+		return await withSharedInput(file, async (input) => {
+			const [duration, videoTrack] = await Promise.all([input.computeDuration(), input.getPrimaryVideoTrack()]);
+			if (!videoTrack) return null;
+			const decodable = await canDecodeVideo(videoTrack);
+			const [rate, poster] = await Promise.all([
+				measureFrameRate(videoTrack),
+				decodable
+					? pickPoster(videoTrack, duration).catch(async () =>
+							pickPoster(videoTrack, duration, 'prefer-software').catch(() => null),
+						)
+					: Promise.resolve(null),
+			]);
+			return { rate, poster };
+		});
 	} catch {
 		return null;
-	} finally {
-		input.dispose();
 	}
 }
 

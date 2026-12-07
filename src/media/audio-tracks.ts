@@ -1,5 +1,6 @@
-import { ALL_FORMATS, BlobSource, Input, type InputAudioTrack } from 'mediabunny';
+import type { Input, InputAudioTrack } from 'mediabunny';
 import { isAudioPlayable } from './audio-decoders';
+import { withSharedInput } from './container-cache';
 
 /** An audio track of a file, as players list them. */
 export interface AudioTrackInfo {
@@ -55,14 +56,13 @@ export async function listAudioTracks(input: Input): Promise<AudioTrackInfo[]> {
 
 /** The main audio track of another file, listed under `id`; null when it has no sound. */
 export async function describeAudioFile(file: File, id: number): Promise<AudioTrackInfo | null> {
-	const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
 	try {
-		const track = await input.getPrimaryAudioTrack();
-		return track ? await describe(track, id) : null;
+		return await withSharedInput(file, async (input) => {
+			const track = await input.getPrimaryAudioTrack();
+			return track ? describe(track, id) : null;
+		});
 	} catch {
 		return null;
-	} finally {
-		input.dispose();
 	}
 }
 
@@ -81,18 +81,11 @@ export async function audioBitrate(file: File, id: number | null): Promise<numbe
 	}
 	let measured = known.get(id);
 	if (!measured) {
-		measured = (async () => {
-			const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
-			try {
-				const track = await findAudioTrack(input, id);
-				const stats = track ? await track.computePacketStats(300) : null;
-				return stats ? Math.round(stats.averageBitrate / 1000) || null : null;
-			} catch {
-				return null;
-			} finally {
-				input.dispose();
-			}
-		})();
+		measured = withSharedInput(file, async (input) => {
+			const track = await findAudioTrack(input, id);
+			const stats = track ? await track.computePacketStats(300) : null;
+			return stats ? Math.round(stats.averageBitrate / 1000) || null : null;
+		}).catch(() => null);
 		known.set(id, measured);
 	}
 	return measured;
