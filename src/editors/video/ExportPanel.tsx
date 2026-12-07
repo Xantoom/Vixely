@@ -4,6 +4,7 @@ import { useEffect, useId } from 'react';
 import { isShortened, keptRanges } from '@/document/kept';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { Group, Section } from '@/editor/panel-parts';
+import type { Size } from '@/editor/picture/document';
 import { EDITORS } from '@/editors/registry';
 import { codecName, formatBytes } from '@/lib/format';
 import { detectGpu, type Gpu } from '@/media/gpu';
@@ -14,7 +15,6 @@ import { BrandLogo } from '@/ui/BrandLogo';
 import { Button } from '@/ui/Button';
 import { FieldRow, NumberField, OptionList, Select } from '@/ui/fields';
 import { carryVideoEdits } from '../gif/from-video';
-import type { Size } from '../image/document';
 import { copiedRanges, copiesParts } from './copy-tracks';
 import { pictureChange, timeShaped, videoLength } from './document';
 import {

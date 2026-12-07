@@ -1,12 +1,12 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
+import { type Adjustments, adjustments, effectiveCrop, type Rect, sameAdjustments } from '@/editor/picture/document';
+import { ImageRenderer } from '@/editor/picture/renderer';
 import { m } from '@/paraglide/messages.js';
 import { useDragScroll } from '@/ui/drag-scroll';
 import { fadeMask, useOverflowEdges } from '@/ui/use-overflow-edges';
-import { type Adjustments, adjustments, effectiveCrop, type Rect, sameAdjustments } from './document';
 import type { PictureEditing } from './editing';
 import { lookAdjustments, LOOKS, measureImage } from './looks';
-import { ImageRenderer } from './renderer';
 
 /** Side of a thumbnail, in CSS pixels. */
 const TILE = 76;

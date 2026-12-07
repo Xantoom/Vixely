@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createImageDoc } from '../image/document';
+import { createImageDoc } from '@/editor/picture/document';
 import type { SubtitleDoc } from '../subtitles/document';
 import { mergeParts } from './copy-tracks';
 import {

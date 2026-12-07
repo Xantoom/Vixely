@@ -1,6 +1,6 @@
 import type { Rotation } from 'mediabunny';
 import { type Kept, outputDuration } from '@/document/kept';
-import { createImageDoc, type ImageDoc, isAdjusted } from '../image/document';
+import { createImageDoc, type ImageDoc, isAdjusted } from '@/editor/picture/document';
 
 /** A picture embedded in the file, as players and file browsers show it. */
 export interface CoverImage {

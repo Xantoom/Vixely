@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADJUSTMENT_IDS, ADJUSTMENT_RANGE, sameAdjustments } from './document';
+import { ADJUSTMENT_IDS, ADJUSTMENT_RANGE, sameAdjustments } from '@/editor/picture/document';
 import { autoAdjustments, lookAdjustments, LOOKS } from './looks';
 import { aspectOf, turnedAspect } from './store';
 

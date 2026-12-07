@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 import { CropOverlay } from '@/editor/CropOverlay';
 import type { OverlayEditing } from '@/editor/overlays/editing';
 import { CroppedLayers, OverlayLayer } from '@/editor/overlays/OverlayLayer';
+import { effectiveCrop, orientedSize, type Rect, type Size, wholePictureDoc } from '@/editor/picture/document';
+import { ImageRenderer } from '@/editor/picture/renderer';
 import { backingSize, copyPicture, OriginalPicture, useShowsOriginal, ZoomStage } from '@/editor/ZoomStage';
-import { effectiveCrop, orientedSize, type Rect, type Size, wholePictureDoc } from './document';
-import { ImageRenderer } from './renderer';
 import { cropRatio, useImageDoc, useImageEditor } from './store';
 
 /** The crop frame, bound to the image editor's document and aspect. */

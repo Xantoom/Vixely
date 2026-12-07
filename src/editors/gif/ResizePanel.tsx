@@ -1,6 +1,6 @@
 import { Section } from '@/editor/panel-parts';
+import type { Size } from '@/editor/picture/document';
 import { SharedResizePanel } from '@/editor/ResizePanel';
-import type { Size } from '@/editors/image/document';
 import { m } from '@/paraglide/messages.js';
 import { OptionList } from '@/ui/fields';
 import { naturalSize } from './document';

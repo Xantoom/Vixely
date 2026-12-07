@@ -17,6 +17,17 @@ import { CropOverlay } from '@/editor/CropOverlay';
 import type { OverlayEditing } from '@/editor/overlays/editing';
 import { shownAt } from '@/editor/overlays/model';
 import { CroppedLayers, OverlayLayer } from '@/editor/overlays/OverlayLayer';
+import { cropRatio } from '@/editor/picture/aspect';
+import {
+	effectiveCrop,
+	type ImageDoc,
+	orientedSize,
+	type Rect,
+	type Size,
+	wholePictureDoc,
+} from '@/editor/picture/document';
+import type { PictureEditing } from '@/editor/picture/editing';
+import { ImageRenderer } from '@/editor/picture/renderer';
 import { AudioTrackMenu, PlayerControls, PlayerMenu } from '@/editor/PlayerControls';
 import { VolumeControl } from '@/editor/VolumeControl';
 import {
@@ -34,10 +45,6 @@ import { download } from '@/media/save';
 import { type OpenedFile, useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { useCapturedSubtitles } from '../image/captured';
-import { effectiveCrop, type ImageDoc, orientedSize, type Rect, type Size, wholePictureDoc } from '../image/document';
-import type { PictureEditing } from '../image/editing';
-import { ImageRenderer } from '../image/renderer';
-import { cropRatio } from '../image/store';
 import { isAdded, type TrackKey, type TrackState, useProjectTracks, useSubtitleProject } from '../subtitles/project';
 import { useSubtitleDoc } from '../subtitles/store';
 import { SubtitleLayer } from '../subtitles/SubtitleViewer';

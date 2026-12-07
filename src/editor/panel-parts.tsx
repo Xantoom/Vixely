@@ -1,6 +1,6 @@
 import { ChevronDown, RotateCcw } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
-import type { FixedAspect } from '@/editors/image/store';
+import type { FixedAspect } from '@/editor/picture/aspect';
 import { m } from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { IconButton } from '@/ui/Button';

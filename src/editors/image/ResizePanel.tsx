@@ -1,8 +1,8 @@
 import { Group } from '@/editor/panel-parts';
+import { effectiveCrop, fitWithin, type Size } from '@/editor/picture/document';
 import { SharedResizePanel } from '@/editor/ResizePanel';
 import { m } from '@/paraglide/messages.js';
 import { OptionList } from '@/ui/fields';
-import { effectiveCrop, fitWithin, type Size } from './document';
 import { outputSize } from './export';
 import { useImageDoc, useImageEditor } from './store';
 

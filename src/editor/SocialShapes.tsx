@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SearchField } from 'xantoom-design/react';
-import type { FixedAspect } from '@/editors/image/store';
+import type { FixedAspect } from '@/editor/picture/aspect';
 import { searchable } from '@/lib/format';
 import { m } from '@/paraglide/messages.js';
 import { BrandLogo, type LogoId } from '@/ui/BrandLogo';

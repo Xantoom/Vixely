@@ -1,8 +1,8 @@
+import { adaptDoc, type ImageDoc, type Size } from '@/editor/picture/document';
 import { type ItemStatus, runBatch } from '@/media/batch';
 import { openFileDestination } from '@/media/file-destination';
 import { uniqueName } from '@/media/save';
 import type { BatchFile } from '@/media/session';
-import { adaptDoc, type ImageDoc, type Size } from './document';
 import { exportImage, exportName } from './export';
 import type { ExportSettings } from './store';
 

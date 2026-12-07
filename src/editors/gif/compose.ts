@@ -1,6 +1,6 @@
 import { drawOverlays } from '@/editor/overlays/draw';
-import { effectiveCrop, type ImageDoc, type Rect, type Size } from '@/editors/image/document';
-import { ImageRenderer } from '@/editors/image/renderer';
+import { effectiveCrop, type ImageDoc, type Rect, type Size } from '@/editor/picture/document';
+import { ImageRenderer } from '@/editor/picture/renderer';
 import { fadeAmount, type FrameLayout, type GifDoc } from './document';
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;

@@ -1,10 +1,10 @@
 import { drawOverlays, loadOverlayAssets } from '@/editor/overlays/draw';
+import { effectiveCrop, fitWithin, type ImageDoc, type Size } from '@/editor/picture/document';
+import { ImageRenderer, type Sampling } from '@/editor/picture/renderer';
 import { encodeImage } from '@/media/image-codec';
 import { ICO_SIZES, jpegQuality, packIco } from '@/media/image-formats';
 import type { PhotoMetadata } from '@/media/probe';
 import { outputName } from '@/media/save';
-import { effectiveCrop, fitWithin, type ImageDoc, type Size } from './document';
-import { ImageRenderer, type Sampling } from './renderer';
 import type { ExportSettings, ImageFormat } from './store';
 
 const FORMAT_INFO: Record<ImageFormat, { mime: string; extension: string; alpha: boolean }> = {

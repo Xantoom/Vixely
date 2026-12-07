@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import { peekTaskIntent } from '@/app/tasks';
 import { canRedo, canUndo, createHistory, type HistorySlice, historySlice } from '@/document/history';
-import type { Size } from '@/editors/image/document';
-import { type PictureEditing, useNestedPictureEditing } from '@/editors/image/editing';
-import type { AspectId } from '@/editors/image/store';
+import type { AspectId } from '@/editor/picture/aspect';
+import type { Size } from '@/editor/picture/document';
+import { type PictureEditing, useNestedPictureEditing } from '@/editor/picture/editing';
 import { createGifDoc, type GifDoc } from './document';
 
 /** GIF through gifski, lossless APNG, animated WebP, a short video (MP4 or WebM), or PNG frames. */

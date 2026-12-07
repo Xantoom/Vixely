@@ -1,7 +1,7 @@
 import { Link2, Unlink2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import type { Size } from '@/editors/image/document';
-import type { Sampling } from '@/editors/image/renderer';
+import type { Size } from '@/editor/picture/document';
+import type { Sampling } from '@/editor/picture/renderer';
 import { m } from '@/paraglide/messages.js';
 import { IconButton } from '@/ui/Button';
 import { NumberField, OptionList } from '@/ui/fields';

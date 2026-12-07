@@ -1,8 +1,8 @@
 import { ALL_FORMATS, BlobSource, CanvasSink, Input, VideoSampleSink } from 'mediabunny';
 import { loadOverlayAssets } from '@/editor/overlays/draw';
 import { shownAt } from '@/editor/overlays/model';
+import type { ImageDoc, Size } from '@/editor/picture/document';
 import { formatClock } from '@/lib/format';
-import type { ImageDoc, Size } from '../image/document';
 import { useImageEditor } from '../image/store';
 import { type BurnJob, createBurner } from './burn';
 import { burnBox, outputSize, PictureProcessor } from './export';

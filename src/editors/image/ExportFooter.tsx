@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
+import { type ImageDoc, orientedSize } from '@/editor/picture/document';
 import { useExportRunner } from '@/editor/use-export-runner';
 import { formatBytes, formatPercent } from '@/lib/format';
 import type { ItemStatus } from '@/media/batch';
@@ -10,7 +11,6 @@ import type { BatchFile } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button } from '@/ui/Button';
 import { exportBatch } from './batch-export';
-import { type ImageDoc, orientedSize } from './document';
 import { exportImage, exportName } from './export';
 import type { ExportSettings, ImageFormat } from './store';
 import { cropRatio, useImageDoc, useImageEditor } from './store';

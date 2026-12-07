@@ -3,11 +3,11 @@ import { peekTaskIntent } from '@/app/tasks';
 import { canRedo, canUndo, createHistory, type HistorySlice, historySlice } from '@/document/history';
 import { clampView, type Range } from '@/document/timemap';
 import type { OverlayEditing } from '@/editor/overlays/editing';
+import type { AspectId } from '@/editor/picture/aspect';
+import type { Size } from '@/editor/picture/document';
+import { overlayEditing, type PictureEditing, useNestedPictureEditing } from '@/editor/picture/editing';
 import type { Gpu } from '@/media/gpu';
 import { usePlayback } from '@/media/playback';
-import type { Size } from '../image/document';
-import { overlayEditing, type PictureEditing, useNestedPictureEditing } from '../image/editing';
-import type { AspectId } from '../image/store';
 import { createVideoDoc, type VideoDoc } from './document';
 import {
 	presetSettings,

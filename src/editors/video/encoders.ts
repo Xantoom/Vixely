@@ -8,7 +8,7 @@ import {
 	type VideoCodec,
 	WebMOutputFormat,
 } from 'mediabunny';
-import type { Size } from '../image/document';
+import type { Size } from '@/editor/picture/document';
 import type { Turn, VideoMeta } from './document';
 import type { PresetId } from './presets';
 

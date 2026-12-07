@@ -1,6 +1,6 @@
+import { fitRatio } from '@/editor/picture/crop';
+import { effectiveCrop, type ImageDoc, orientedSize, type Size } from '@/editor/picture/document';
 import type { LogoId } from '@/ui/BrandLogo';
-import { fitRatio } from '../image/crop';
-import { effectiveCrop, type ImageDoc, orientedSize, type Size } from '../image/document';
 import {
 	chooseEncoding,
 	CONTAINERS,

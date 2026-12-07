@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Rect } from '@/editors/image/document';
+import type { Rect } from '@/editor/picture/document';
 import { m } from '@/paraglide/messages.js';
 import { isTyping } from '../shortcuts';
 import { backingSize } from '../ZoomStage';

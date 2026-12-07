@@ -8,7 +8,7 @@ import {
 	WebMOutputFormat,
 } from 'mediabunny';
 import { loadOverlayAssets } from '@/editor/overlays/draw';
-import { effectiveCrop, type Size } from '@/editors/image/document';
+import { effectiveCrop, type Size } from '@/editor/picture/document';
 import { createStreamingZip } from '@/media/file-destination';
 import { GifEncoder, trimGif, WebpStillEncoder } from '@/media/gif-codec';
 import { readGifInfo, setLastDelay } from '@/media/gif-info';

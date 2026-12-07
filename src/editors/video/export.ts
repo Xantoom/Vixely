@@ -22,14 +22,14 @@ import {
 import { isShortened, keptRanges } from '@/document/kept';
 import { isKept, toOutput, totalLength } from '@/document/timemap';
 import { type Overlay, shownAt } from '@/editor/overlays/model';
+import { effectiveCrop, type ImageDoc, type Size } from '@/editor/picture/document';
+import { ImageRenderer } from '@/editor/picture/renderer';
 import { ensureAacEncoder } from '@/media/aac-encoder';
 import { withSharedInput } from '@/media/container-cache';
 import { canDecode } from '@/media/decoders';
 import { containerHdr } from '@/media/report/container';
 import { changesSound, type SoundChanges } from '@/media/sound';
 import { loadAudio } from '@/wasm/audio';
-import { effectiveCrop, type ImageDoc, type Size } from '../image/document';
-import { ImageRenderer } from '../image/renderer';
 import { gainOf, PieceSound, placeAudio, placeRanges } from './audio-pieces';
 import { AudioShaper } from './audio-shaping';
 import type { Box, BurnJob, SubtitleBurner } from './burn';

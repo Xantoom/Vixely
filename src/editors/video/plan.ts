@@ -1,5 +1,5 @@
 import { ALL_FORMATS, BlobSource, Input, type VideoCodec } from 'mediabunny';
-import type { ImageDoc, Size } from '../image/document';
+import type { ImageDoc, Size } from '@/editor/picture/document';
 import type { VideoCodecId, VideoExportSettings, VideoSource } from './encoders';
 import { HEIGHTS, outputSize, shortSide } from './presets';
 

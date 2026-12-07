@@ -6,7 +6,7 @@ import {
 	isAdjusted,
 	type Rect,
 	type Size,
-} from '@/editors/image/document';
+} from '@/editor/picture/document';
 
 export type Direction = 'forward' | 'reverse' | 'pingpong';
 

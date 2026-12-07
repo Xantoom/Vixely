@@ -8,14 +8,7 @@ import { useState } from 'react';
 import { Options } from 'xantoom-design/react';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { ASPECT_LABELS, Group, ResetButton, Section, ToolButton } from '@/editor/panel-parts';
-import { SocialShapes, type SocialShape } from '@/editor/SocialShapes';
-import { decimal } from '@/lib/format';
-import { ICO_SIZES } from '@/media/image-formats';
-import type { PhotoMetadata } from '@/media/probe';
-import { m } from '@/paraglide/messages.js';
-import { FieldRow, NumberField, Select, type SelectOption, Slider, Switch } from '@/ui/fields';
-import { TRACKS } from '@/ui/tracks';
-import { containRect, fitRatio } from './crop';
+import { containRect, fitRatio } from '@/editor/picture/crop';
 import {
 	ADJUSTMENT_RANGE,
 	type AdjustmentId,
@@ -27,7 +20,14 @@ import {
 	orientedSize,
 	type Rect,
 	rotate,
-} from './document';
+} from '@/editor/picture/document';
+import { SocialShapes, type SocialShape } from '@/editor/SocialShapes';
+import { decimal } from '@/lib/format';
+import { ICO_SIZES } from '@/media/image-formats';
+import type { PhotoMetadata } from '@/media/probe';
+import { m } from '@/paraglide/messages.js';
+import { FieldRow, NumberField, Select, type SelectOption, Slider, Switch } from '@/ui/fields';
+import { TRACKS } from '@/ui/tracks';
 import type { PictureEditing } from './editing';
 import { keepsMetadata, outputSize, usesQuality } from './export';
 import { LookStrip } from './LookStrip';

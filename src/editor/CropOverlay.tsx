@@ -1,6 +1,6 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef } from 'react';
-import { dragCrop, type Handle } from '@/editors/image/crop';
-import type { Rect, Size } from '@/editors/image/document';
+import { dragCrop, type Handle } from '@/editor/picture/crop';
+import type { Rect, Size } from '@/editor/picture/document';
 
 /**
  * Each handle straddles the frame's edge; on a touchscreen it grows to a finger's size and sits

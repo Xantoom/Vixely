@@ -1,5 +1,5 @@
+import { type Adjustments, adjustments, type Size } from '@/editor/picture/document';
 import { m } from '@/paraglide/messages.js';
-import { type Adjustments, adjustments, type Size } from './document';
 
 export type LookId =
 	| 'auto'

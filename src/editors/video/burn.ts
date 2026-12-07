@@ -5,8 +5,8 @@
 import defaultFont from 'jassub/dist/default.woff2?url';
 import modernLoader from 'jassub/dist/wasm/jassub-worker-modern.js?url';
 import modernWasm from 'jassub/dist/wasm/jassub-worker-modern.wasm?url';
+import type { Size } from '@/editor/picture/document';
 import type { BurnRequest, BurnResponse } from '@/media/burn-protocol';
-import type { Size } from '../image/document';
 import { cuesAt, type SubtitleDoc } from '../subtitles/document';
 import { scriptFonts } from '../subtitles/font-sources';
 import { toAssScript } from '../subtitles/formats';
