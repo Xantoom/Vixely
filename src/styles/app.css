@@ -205,7 +205,6 @@
 /* The picture on the stage: lifted off it on larger screens, edge to edge on a phone. */
 @media (width >= 48rem) {
 	.stage-picture {
-		border-radius: 3px;
 		box-shadow:
 			0 1px 3px rgb(0 0 0 / 0.18),
 			0 12px 40px -12px rgb(0 0 0 / 0.35);

@@ -187,7 +187,7 @@ function EditedPicture({
 
 	return (
 		<div className="stage-picture relative size-full bg-black">
-			{video && <canvas ref={canvasRef} className="absolute inset-0 size-full md:rounded-[3px]" />}
+			{video && <canvas ref={canvasRef} className="absolute inset-0 size-full" />}
 			{children}
 		</div>
 	);
@@ -317,7 +317,7 @@ function FadeVeil() {
 	return (
 		<div
 			aria-hidden="true"
-			className="pointer-events-none absolute inset-0 md:rounded-[3px] bg-black"
+			className="pointer-events-none absolute inset-0 bg-black"
 			style={{ opacity: 1 - level }}
 		/>
 	);
@@ -411,7 +411,7 @@ export function VideoPreview({
 							// Subtitles belong to the whole picture: they lie over it and the crop cuts them,
 							// as when they are burnt in, rather than being squeezed into the crop. While
 							// cropping, the whole picture shows, and they lie on it under the frame.
-							<div className="pointer-events-none absolute inset-0 overflow-hidden md:rounded-[3px]">
+							<div className="pointer-events-none absolute inset-0 overflow-hidden">
 								<div
 									className="absolute"
 									style={subtitleBox(
