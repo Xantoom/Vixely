@@ -54,16 +54,7 @@ export async function ensureAudioDecoder(codec: string | null): Promise<void> {
 	await pending.catch(() => undefined);
 }
 
-/**
- * Fast playability check that never downloads extension WASM decoders: returns true immediately
- * for codecs backed by Vixely's built-in WASM extensions (AC-3, E-AC-3, DTS, TrueHD, ALAC),
- * otherwise asks WebCodecs natively. Use `canDecodeAudio` when actually decoding a track.
- */
-export async function isAudioPlayable(track: InputAudioTrack): Promise<boolean> {
-	const codec = await track.getCodec();
-	if (codec && Object.hasOwn(AUDIO_EXTENSIONS, codec)) return true;
-	return track.canDecode();
-}
+export { isAudioPlayable } from './audio-playable';
 
 /** Whether the audio track can be decoded here, with extension decoders when needed. */
 export async function canDecodeAudio(track: InputAudioTrack): Promise<boolean> {

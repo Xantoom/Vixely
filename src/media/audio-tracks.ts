@@ -1,5 +1,5 @@
 import type { Input, InputAudioTrack } from 'mediabunny';
-import { isAudioPlayable } from './audio-decoders';
+import { isAudioPlayable } from './audio-playable';
 import { withSharedInput } from './container-cache';
 
 /** An audio track of a file, as players list them. */

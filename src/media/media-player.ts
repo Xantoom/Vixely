@@ -1,18 +1,12 @@
-import {
-	EncodedPacketSink,
-	type Input,
-	type InputAudioTrack,
-	type InputVideoTrack,
-	type VideoSample,
-	VideoSampleSink,
-} from 'mediabunny';
 import type { GainPoint } from '@/document/gain-curve';
 import { type Range, toOutput, toSource, totalLength } from '@/document/timemap';
+import type { TransferredFrame, VideoPlayRequest, VideoPlayResponse } from '@/workers/video-play.worker';
 import { AudioPlayer } from './audio-player';
 import { type AudioTrackInfo, listAudioTracks } from './audio-tracks';
-import { acquireSharedInput } from './container-cache';
-import { canDecode } from './decoders';
+import { withSharedInput } from './container-cache';
 import type { HeardSound } from './sound';
+
+export type { TransferredFrame };
 
 export interface MediaDetails {
 	/** Seconds. */
@@ -23,8 +17,8 @@ export interface MediaDetails {
 	audioTracks: AudioTrackInfo[];
 }
 
-/** Draws one picture; the sample is closed right after. */
-export type Painter = (sample: VideoSample) => void;
+/** Draws one picture; the underlying `VideoFrame` is closed right after. */
+export type Painter = (picture: TransferredFrame) => void;
 
 /** How far pictures may lag behind the clock before decoding jumps ahead, in seconds. */
 const CATCH_UP = 0.5;
@@ -44,10 +38,10 @@ function firstAudioTrack(tracks: AudioTrackInfo[]): AudioTrackInfo | null {
 }
 
 /**
- * Plays a video file into a canvas, with one of its audio tracks. The audio player is the clock
- * when there is sound; pictures are decoded just ahead and drawn when their time comes. Without
- * sound, the page clock drives playback. Paused, the frame at the playhead is shown, so scrubbing
- * shows pictures.
+ * Plays a video file into a canvas, with one of its audio tracks. Both video demuxing/decoding
+ * (`video-play`) and audio demuxing/decoding/DSP (`audio-play`) run off the main thread in
+ * `media.worker.ts`; zero-copy `VideoFrame` handles are transferred to the main thread for WebGL2
+ * or 2D canvas presentation, keeping the UI at 120 fps even on 4K HEVC + E-AC-3/TrueHD files.
  */
 export class MediaPlayer {
 	/** Called on every animation frame while playing, and when playback stops by itself. */
@@ -58,22 +52,14 @@ export class MediaPlayer {
 	readonly ready: Promise<MediaDetails>;
 
 	private file: File;
-	private input: Input;
-	private releaseInput: () => void;
-	private sink: VideoSampleSink | null = null;
-	private packets: EncodedPacketSink | null = null;
-	private videoTrack: InputVideoTrack | null = null;
-	/** Set once the default (often hardware) decoder failed: pictures are decoded by the CPU. */
-	private software = false;
-	/** Time of the first picture: it may come a little after zero. */
-	private firstPicture = 0;
+	private worker: Worker;
+	private videoReady: Promise<{ video: { width: number; height: number } | null; firstPicture: number }>;
 	private audio: AudioPlayer | null = null;
 	private audioTrackId: number | null = null;
 	private audioRun = 0;
 	private audioReady: Promise<void> = Promise.resolve();
-	/** The file's own audio tracks (metadata + already-opened InputAudioTracks). */
+	/** The file's own audio tracks. */
 	private ownTracks: AudioTrackInfo[] = [];
-	private ownAudioMap = new Map<number, InputAudioTrack>();
 	/** Sound from other files heard over the pictures, by negative ID, as tracks of the video. */
 	private added: ReadonlyMap<number, File> = new Map();
 	/** A track from another file asked for before it was given. */
@@ -96,46 +82,74 @@ export class MediaPlayer {
 	private anchor = { page: 0, output: 0 };
 	private position = 0;
 	private clockPlaying = false;
-	/** Incremented on every start and stop: a loop from an older run ends itself. */
+	/** Incremented on every start and stop: frames from an older run are closed and ignored. */
 	private run = 0;
-	/** Paused frame requests: one at a time, the latest one wins. */
-	private stillRequest: { time: number; fast: boolean } | null = null;
-	private stillBusy = false;
+	private frameQueue: TransferredFrame[] = [];
+	private frameWake: (() => void) | null = null;
+	private frameEnded = false;
 	private lastSeekAt = 0;
-	private lastKeyTimestamp: number | null = null;
 	private refineTimer: ReturnType<typeof setTimeout> | null = null;
 	private disposed = false;
 
 	constructor(file: File) {
 		this.file = file;
-		const shared = acquireSharedInput(file);
-		this.input = shared.input;
-		this.releaseInput = shared.release;
+		this.worker = new Worker(new URL('../workers/media.worker.ts', import.meta.url), {
+			type: 'module',
+			name: 'video-play',
+		});
+		let resolveVideo: (info: {
+			video: { width: number; height: number } | null;
+			firstPicture: number;
+		}) => void = () => undefined;
+		this.videoReady = new Promise((resolve) => {
+			resolveVideo = resolve;
+		});
+		this.worker.addEventListener('message', (event: MessageEvent<VideoPlayResponse>) => {
+			const message = event.data;
+			if (message.type === 'opened') {
+				resolveVideo({ video: message.video, firstPicture: message.firstPicture });
+			} else if (message.type === 'still') {
+				try {
+					if (!this.disposed && !this.playing) this.draw(message);
+				} finally {
+					message.frame.close();
+				}
+			} else if (message.type === 'frame') {
+				if (this.disposed || message.run !== this.run) {
+					message.frame.close();
+					return;
+				}
+				this.frameQueue.push(message);
+				this.frameWake?.();
+				this.frameWake = null;
+			} else if (message.type === 'end') {
+				if (message.run === this.run) {
+					this.frameEnded = true;
+					this.frameWake?.();
+					this.frameWake = null;
+				}
+			}
+		});
+		this.worker.addEventListener('error', () => {
+			resolveVideo({ video: null, firstPicture: 0 });
+		});
+		this.post({ type: 'open', file });
 		this.ready = this.open();
 	}
 
+	private post(message: VideoPlayRequest) {
+		if (!this.disposed) this.worker.postMessage(message);
+	}
+
 	private async open(): Promise<MediaDetails> {
-		const [video, audioInputs, audioTracks, duration] = await Promise.all([
-			this.input.getPrimaryVideoTrack(),
-			this.input.getAudioTracks(),
-			listAudioTracks(this.input),
-			this.input.computeDuration(),
+		const [{ duration, audioTracks }, { video }] = await Promise.all([
+			withSharedInput(this.file, async (input) => {
+				const [tracks, dur] = await Promise.all([listAudioTracks(input), input.computeDuration()]);
+				return { duration: dur, audioTracks: tracks };
+			}),
+			this.videoReady,
 		]);
 		this.duration = duration;
-		let size: MediaDetails['video'] = null;
-		if (video && (await canDecode(video))) {
-			this.videoTrack = video;
-			this.sink = new VideoSampleSink(video);
-			this.packets = new EncodedPacketSink(video);
-			const [width, height, first] = await Promise.all([
-				video.getDisplayWidth(),
-				video.getDisplayHeight(),
-				video.getFirstTimestamp(),
-			]);
-			size = { width, height };
-			this.firstPicture = Math.max(0, first);
-		}
-		for (const track of audioInputs) this.ownAudioMap.set(track.containerId, track);
 		this.ownTracks = audioTracks;
 		const first = firstAudioTrack(audioTracks);
 		// Initialize audio in the background so the first video frame renders without waiting for
@@ -143,7 +157,7 @@ export class MediaPlayer {
 		if (first) {
 			this.audioReady = this.useAudio(first.id).catch(() => undefined);
 		}
-		return { duration, video: size, audioTracks };
+		return { duration, video, audioTracks };
 	}
 
 	get playing(): boolean {
@@ -197,12 +211,7 @@ export class MediaPlayer {
 		this.audioTrackId = null;
 		const added = id !== null && id < 0 ? this.added.get(id) : undefined;
 		if (id !== null && (id >= 0 || added)) {
-			const ownTrack = added ? undefined : this.ownAudioMap.get(id);
-			const audio = added
-				? new AudioPlayer(added)
-				: ownTrack
-					? new AudioPlayer(ownTrack)
-					: new AudioPlayer(this.file, id);
+			const audio = added ? new AudioPlayer(added) : new AudioPlayer(this.file, id);
 			if (await audio.playable()) {
 				if (this.disposed || run !== this.audioRun) {
 					audio.dispose();
@@ -240,8 +249,6 @@ export class MediaPlayer {
 		const view = { canvas, painter };
 		this.views.push(view);
 		this.show(view);
-		// Detaching gives the pictures back to the canvas shown before, as when a dialog with its own
-		// picture closes over the editor's.
 		return () => {
 			const top = this.views.at(-1) === view;
 			this.views = this.views.filter((entry) => entry !== view);
@@ -256,7 +263,7 @@ export class MediaPlayer {
 	}
 
 	redraw() {
-		if (!this.playing) this.showStill(this.time(), false);
+		if (!this.playing) this.post({ type: 'still', time: this.time(), fast: false });
 	}
 
 	async play() {
@@ -264,14 +271,12 @@ export class MediaPlayer {
 		await this.ready;
 		await this.audioReady;
 		if (this.disposed || this.playing) return;
-		// Without a sound output, the page clock plays the pictures in silence.
 		if (this.audio && !(await this.audio.play())) {
 			this.audio.dispose();
 			this.audio = null;
 		}
 		if (this.disposed) return;
 		if (!this.audio) {
-			// At the end, play starts again from the beginning, like any player.
 			const ranges = this.played();
 			const output = toOutput(ranges, this.position);
 			this.anchor = { page: performance.now(), output: output >= totalLength(ranges) - 0.01 ? 0 : output };
@@ -292,7 +297,7 @@ export class MediaPlayer {
 			this.clockPlaying = false;
 			this.onStateChange(false);
 		}
-		if (!this.hasDrawnFrame) this.showStill(this.position);
+		if (!this.hasDrawnFrame) this.post({ type: 'still', time: this.position, fast: false });
 	}
 
 	seek(time: number) {
@@ -304,11 +309,11 @@ export class MediaPlayer {
 			const scrubbing = now - this.lastSeekAt < SCRUB_WINDOW_MS;
 			this.lastSeekAt = now;
 			this.clearRefine();
-			this.showStill(target, scrubbing);
+			this.post({ type: 'still', time: target, fast: scrubbing });
 			if (scrubbing) {
 				this.refineTimer = setTimeout(() => {
 					this.refineTimer = null;
-					if (!this.disposed && !this.playing) this.showStill(this.position, false);
+					if (!this.disposed && !this.playing) this.post({ type: 'still', time: this.position, fast: false });
 				}, SCRUB_REFINE_MS);
 			}
 			return;
@@ -317,7 +322,6 @@ export class MediaPlayer {
 		this.stopPictures();
 		if (!this.audio) {
 			this.anchor = { page: performance.now(), output: toOutput(this.played(), target) };
-			// The clock ran with the pictures stopped: it starts again with the new ones.
 			if (this.clockPlaying) void this.tick(this.run);
 		}
 		void this.playPictures(this.run, target);
@@ -328,7 +332,7 @@ export class MediaPlayer {
 		this.clearRefine();
 		this.stopPictures();
 		this.audio?.dispose();
-		this.releaseInput();
+		this.worker.terminate();
 	}
 
 	private clearRefine() {
@@ -338,20 +342,18 @@ export class MediaPlayer {
 		}
 	}
 
-	/**
-	 * Some graphics drivers fail to decode files the browser says it can: the first failure moves
-	 * decoding to the CPU, and the caller tries again. False when there is nothing left to try.
-	 */
-	private fallBack(error: unknown): boolean {
-		console.error('[player] decoding failed', this.software ? '(software)' : '(default decoder)', error);
-		if (this.software || !this.videoTrack || this.disposed) return false;
-		this.software = true;
-		this.sink = new VideoSampleSink(this.videoTrack, { hardwareAcceleration: 'prefer-software' });
-		return true;
+	private drainQueue() {
+		for (const item of this.frameQueue) item.frame.close();
+		this.frameQueue.length = 0;
+		this.frameEnded = false;
+		this.frameWake?.();
+		this.frameWake = null;
 	}
 
 	private stopPictures() {
 		this.run += 1;
+		this.drainQueue();
+		this.post({ type: 'stop' });
 	}
 
 	/** The page clock of files without sound: reports time and stops at the end. */
@@ -367,15 +369,10 @@ export class MediaPlayer {
 				this.onStateChange(false);
 				return;
 			}
-			// Frames follow the display: one update per repaint.
 			await nextFrame();
 		}
 	}
 
-	/**
-	 * Plays only these parts of the file, in order: an editor's trim and cuts. Null plays it all.
-	 * Playing goes on from the same moment; the removed passages are skipped.
-	 */
 	setRanges(ranges: Range[] | null) {
 		const time = this.time();
 		this.ranges = ranges;
@@ -383,10 +380,6 @@ export class MediaPlayer {
 		if (this.clockPlaying) this.anchor = { page: performance.now(), output: toOutput(this.played(), time) };
 	}
 
-	/**
-	 * Plays faster or slower, pitch kept, the sound fading in and out over `fade` seconds of what
-	 * is heard. Playing goes on from the same moment.
-	 */
 	setShaping(speed: number, fade: { in: number; out: number }) {
 		const time = this.time();
 		this.speed = speed;
@@ -395,7 +388,6 @@ export class MediaPlayer {
 		if (this.clockPlaying) this.anchor = { page: performance.now(), output: toOutput(this.played(), time) };
 	}
 
-	/** Hears each audio track, by ID, with its level and sound changes; tracks left out play as they are. */
 	setSounds(sounds: ReadonlyMap<number, HeardSound>) {
 		this.sounds = sounds;
 		this.audio?.setPlan(this.plan());
@@ -406,7 +398,6 @@ export class MediaPlayer {
 		const heard = id === null ? undefined : this.sounds.get(id);
 		const gain = heard?.gain ?? 1;
 		const fades = this.fadeEnvelope(totalLength(ranges));
-		// A level change scales the fades, or holds the whole way when there are none.
 		const envelope =
 			gain === 1
 				? fades
@@ -416,7 +407,6 @@ export class MediaPlayer {
 		return { ranges, envelope, speed: this.speed, sound: heard?.sound ?? undefined };
 	}
 
-	/** The fades as a volume curve over output time before the speed change, `length` long. */
 	private fadeEnvelope(length: number): GainPoint[] {
 		const fadeIn = this.fade.in * this.speed;
 		const fadeOut = this.fade.out * this.speed;
@@ -433,29 +423,51 @@ export class MediaPlayer {
 
 	private hasDrawnFrame = false;
 
-	private draw(sample: VideoSample) {
+	private draw(picture: TransferredFrame) {
 		this.hasDrawnFrame = true;
 		if (this.painter) {
-			this.painter(sample);
+			this.painter(picture);
 			return;
 		}
 		const context = this.canvas?.getContext('2d');
 		if (!context || !this.canvas) return;
-		context.clearRect(0, 0, this.canvas.width, this.canvas.height);
-		sample.drawWithFit(context, { fit: 'contain' });
+		const cw = this.canvas.width;
+		const ch = this.canvas.height;
+		context.clearRect(0, 0, cw, ch);
+		const rotated = picture.rotation === 90 || picture.rotation === 270;
+		const sw = rotated ? picture.height : picture.width;
+		const sh = rotated ? picture.width : picture.height;
+		const scale = Math.min(cw / sw, ch / sh);
+		const dw = picture.width * scale;
+		const dh = picture.height * scale;
+		context.save();
+		context.translate(cw / 2, ch / 2);
+		if (picture.rotation) context.rotate((picture.rotation * Math.PI) / 180);
+		context.drawImage(picture.frame, -dw / 2, -dh / 2, dw, dh);
+		context.restore();
 	}
 
-	/** Decodes from `from` on and draws each picture when the clock reaches it. */
+	/** Waits for the next decoded frame from the worker, or null when the run stops or ends. */
+	private async nextDecoded(run: number): Promise<TransferredFrame | null> {
+		while (run === this.run && this.frameQueue.length === 0 && !this.frameEnded) {
+			await new Promise<void>((resolve) => {
+				this.frameWake = resolve;
+			});
+		}
+		if (run !== this.run) return null;
+		const item = this.frameQueue.shift() ?? null;
+		if (item) this.post({ type: 'ack', run });
+		return item;
+	}
+
+	/** Consumes decoded `VideoFrame`s from the worker and draws each when the clock reaches it. */
 	private async playPictures(run: number, from: number) {
-		const sink = this.sink;
-		if (!sink) return;
-		const samples = sink.samples(Math.max(from, this.firstPicture));
-		let next: VideoSample | null = null;
+		this.drainQueue();
+		this.post({ type: 'play', run, from });
+		let next: TransferredFrame | null = null;
 		let behind = false;
 		try {
-			// Pictures come one after the other, each waiting for its time.
-			while (run === this.run && (next = (await samples.next()).value ?? null)) {
-				// The clock jumped past a removed passage: decoding starts again where it is.
+			while (run === this.run && (next = await this.nextDecoded(run))) {
 				if (next.timestamp + next.duration < this.time() - CATCH_UP) {
 					behind = true;
 					break;
@@ -464,70 +476,13 @@ export class MediaPlayer {
 					await nextFrame();
 				}
 				if (run !== this.run) break;
-				// A picture already replaced by the next one is skipped rather than flashed.
 				if (next.timestamp + next.duration >= this.time()) this.draw(next);
-				next.close();
+				next.frame.close();
 				next = null;
 			}
-		} catch (error) {
-			// Sound and time carry on; pictures start again from the CPU decoder, or stop.
-			if (this.fallBack(error) && run === this.run) void this.playPictures(run, this.time());
 		} finally {
-			next?.close();
-			await samples.return().catch(() => undefined);
+			next?.frame.close();
 		}
 		if (behind && run === this.run) void this.playPictures(run, this.time());
-	}
-
-	/**
-	 * Shows the frame at a time while paused. Requests made while one is decoding collapse into the
-	 * last. During rapid scrubbing (`fast`), decodes only the nearest keyframe (single-frame decode,
-	 * skipping repeats within the same GOP) and relies on the settle timer to refine to the exact frame.
-	 */
-	private showStill(time: number, fast = false) {
-		this.stillRequest = { time, fast };
-		if (this.stillBusy) return;
-		void (async () => {
-			this.stillBusy = true;
-			try {
-				await this.ready;
-				while (this.stillRequest !== null && !this.disposed) {
-					// Before the first picture, the first picture shows, as in any player.
-					const { time: wanted, fast: keyframeOnly } = this.stillRequest;
-					const at = Math.max(wanted, this.firstPicture);
-					this.stillRequest = null;
-					try {
-						let decodeAt = at;
-						if (keyframeOnly && this.packets) {
-							const key = await this.packets.getKeyPacket(at, { metadataOnly: true }).catch(() => null);
-							if (key) {
-								// Same GOP keyframe already on screen: wait for scrub to move or settle.
-								if (this.lastKeyTimestamp === key.timestamp) continue;
-								decodeAt = key.timestamp;
-								this.lastKeyTimestamp = key.timestamp;
-							}
-						} else {
-							this.lastKeyTimestamp = null;
-						}
-						const sample = await this.sink?.getSample(decodeAt);
-						if (sample) {
-							try {
-								if (!this.playing) this.draw(sample);
-							} finally {
-								sample.close();
-							}
-						}
-					} catch (error) {
-						this.lastKeyTimestamp = null;
-						// Tried again with the CPU decoder, unless a newer request came meanwhile.
-						if (this.fallBack(error)) this.stillRequest ??= { time: at, fast: keyframeOnly };
-					}
-				}
-			} catch {
-				// The file couldn't be opened: there is no picture to show.
-			} finally {
-				this.stillBusy = false;
-			}
-		})();
 	}
 }

@@ -1,7 +1,7 @@
 import { CanvasSink, type Input, type InputVideoTrack } from 'mediabunny';
 import type { MediaKind } from '@/editors/registry';
 import { loadCore } from '@/wasm/core';
-import { isAudioPlayable } from './audio-decoders';
+import { isAudioPlayable } from './audio-playable';
 import { withSharedInput } from './container-cache';
 import { canDecodeVideo } from './decoders';
 

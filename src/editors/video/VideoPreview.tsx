@@ -165,14 +165,10 @@ function EditedPicture({
 			return;
 		}
 		rendererRef.current = renderer;
-		const detach = player.attach(canvas, (sample) => {
-			renderer.setFrame(
-				sample.toCanvasImageSource(),
-				{ width: sample.squarePixelWidth, height: sample.squarePixelHeight },
-				sample.rotation,
-			);
-			frameTime.current = sample.timestamp;
-			draw(renderer, canvas, shown.current, sample.timestamp);
+		const detach = player.attach(canvas, (picture) => {
+			renderer.setFrame(picture.frame, { width: picture.width, height: picture.height }, picture.rotation);
+			frameTime.current = picture.timestamp;
+			draw(renderer, canvas, shown.current, picture.timestamp);
 		});
 		return () => {
 			detach();
