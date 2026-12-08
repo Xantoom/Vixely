@@ -10,7 +10,7 @@ import { useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button, IconButton } from '@/ui/Button';
 import { NumberField } from '@/ui/fields';
-import { observeVisible } from '@/ui/observe-visible';
+import { observeVisibility } from '@/ui/observe-visible';
 import { FrameComposer } from './compose';
 import {
 	duplicateFrames,
@@ -72,11 +72,7 @@ async function framePng(engine: GifEngine, frame: OutputFrame, index: number, na
 	return new File([blob], `${base} frame ${index + 1}.png`, { type: 'image/png', lastModified: Date.now() });
 }
 
-function observeThumbnail(element: Element, onVisible: () => void): () => void {
-	return observeVisible(element, onVisible, '150px');
-}
-
-/** One frame's thumbnail, drawn when it scrolls into view. */
+/** One frame's thumbnail, drawn when it scrolls into view and released when far off-screen. */
 function Thumbnail({
 	engine,
 	frame,
@@ -88,41 +84,65 @@ function Thumbnail({
 }) {
 	const doc = useDeferredValue(useGifDoc());
 	const ref = useRef<HTMLCanvasElement>(null);
+	const layout = engine.source ? frameLayout(doc, engine.source, null) : null;
 	useEffect(() => {
 		const canvas = ref.current;
 		const { source } = engine;
 		if (!canvas || !source || !composer) return;
 		let live = true;
-		const unobserve = observeThumbnail(canvas, () => {
-			void source.fetch(frame.source).then((picture) => {
-				const context = canvas.getContext('2d');
-				if (!live || !context || !picture) return;
-				if (
-					!(
-						picture instanceof ImageBitmap ||
-						picture instanceof HTMLCanvasElement ||
-						picture instanceof OffscreenCanvas
-					)
-				)
+		let generation = 0;
+		const unobserve = observeVisibility(
+			canvas,
+			(visible) => {
+				generation += 1;
+				const current = generation;
+				if (!visible) {
+					// Free the GPU backing store while off-screen so 500+ frame GIFs keep VRAM flat.
+					if (canvas.width !== 0 || canvas.height !== 0) {
+						canvas.width = 0;
+						canvas.height = 0;
+					}
 					return;
-				const layout = frameLayout(doc, source, null);
-				const ratio = window.devicePixelRatio || 1;
-				const scale = Math.min(THUMB / layout.width, THUMB / layout.height);
-				canvas.width = Math.max(1, Math.round(layout.width * scale * ratio));
-				canvas.height = Math.max(1, Math.round(layout.height * scale * ratio));
-				composer.draw(context, picture, source, doc, layout, {
-					time: frame.start,
-					source: frame.source,
-					length: engine.length,
+				}
+				void source.fetch(frame.source).then((picture) => {
+					const context = canvas.getContext('2d');
+					if (!live || current !== generation || !context || !picture) return;
+					if (
+						!(
+							picture instanceof ImageBitmap ||
+							picture instanceof HTMLCanvasElement ||
+							picture instanceof OffscreenCanvas
+						)
+					)
+						return;
+					const size = frameLayout(doc, source, null);
+					const ratio = window.devicePixelRatio || 1;
+					const scale = Math.min(THUMB / size.width, THUMB / size.height);
+					canvas.width = Math.max(1, Math.round(size.width * scale * ratio));
+					canvas.height = Math.max(1, Math.round(size.height * scale * ratio));
+					composer.draw(context, picture, source, doc, size, {
+						time: frame.start,
+						source: frame.source,
+						length: engine.length,
+					});
 				});
-			});
-		});
+			},
+			'250px',
+		);
 		return () => {
 			live = false;
 			unobserve();
+			canvas.width = 0;
+			canvas.height = 0;
 		};
 	}, [engine, frame, composer, doc]);
-	return <canvas ref={ref} className="bg-sunken-2 block h-auto w-full rounded-sm" />;
+	return (
+		<canvas
+			ref={ref}
+			style={layout ? { aspectRatio: `${layout.width} / ${layout.height}` } : undefined}
+			className="bg-sunken-2 block h-auto w-full rounded-sm"
+		/>
+	);
 }
 
 /** Shortest frame delay browsers play as asked, in milliseconds; and the longest offered. */

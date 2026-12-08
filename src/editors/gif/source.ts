@@ -315,7 +315,9 @@ function nativeAnimationSource(
 
 /**
  * Decodes a GIF, APNG or animated WebP. Prefers the browser's native `ImageDecoder` with a
- * bounded LRU cache, falling back to `vixely-gif` in WebAssembly where unavailable.
+ * bounded LRU cache, falling back to `vixely-gif` in WebAssembly where unavailable. On large
+ * animations in the WASM fallback, preview bitmaps are downscaled to stay inside `cacheBudget()`
+ * while `render()` still streams full-resolution frames on export.
  */
 export async function openAnimation(
 	file: File,
@@ -326,20 +328,86 @@ export async function openAnimation(
 	const kind = format === 'gif' ? 'gif' : format === 'webp' ? 'webp' : 'apng';
 	const native = await openNativeAnimation(file, kind, onProgress, signal);
 	if (native) return native;
+	const budget = cacheBudget();
 	const frames: Frame[] = [];
+	const resizeQueue: Promise<void>[] = [];
 	let clock = 0;
+	let bytesUsed = 0;
+	let downscaled = false;
 	const { width, height } = await decodeAnimation(
 		file,
 		kind,
 		(bitmap, delay) => {
 			const duration = effectiveDelay(delay, kind);
-			frames.push({ bitmap, start: clock, duration });
+			const fullBytes = bitmap.width * bitmap.height * 4;
+			const entry: Frame = { bitmap, start: clock, duration };
+			frames.push(entry);
 			clock += duration;
+			if (!downscaled && bytesUsed + fullBytes > budget) {
+				downscaled = true;
+				// Shrink already-buffered frames too so total VRAM stays bounded.
+				for (const existing of frames) {
+					const scale = Math.min(0.5, PREVIEW_SIZE / Math.max(existing.bitmap.width, existing.bitmap.height));
+					if (scale >= 1) continue;
+					const rw = Math.max(1, Math.round(existing.bitmap.width * scale));
+					const rh = Math.max(1, Math.round(existing.bitmap.height * scale));
+					const original = existing.bitmap;
+					resizeQueue.push(
+						createImageBitmap(original, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high' })
+							.then((small) => {
+								existing.bitmap = small;
+								original.close();
+							})
+							.catch(() => undefined),
+					);
+				}
+			} else if (downscaled) {
+				const scale = Math.min(0.5, PREVIEW_SIZE / Math.max(bitmap.width, bitmap.height));
+				if (scale < 1) {
+					const rw = Math.max(1, Math.round(bitmap.width * scale));
+					const rh = Math.max(1, Math.round(bitmap.height * scale));
+					resizeQueue.push(
+						createImageBitmap(bitmap, { resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high' })
+							.then((small) => {
+								entry.bitmap = small;
+								bitmap.close();
+							})
+							.catch(() => undefined),
+					);
+				}
+			} else {
+				bytesUsed += fullBytes;
+			}
 			onProgress(frames.length);
 		},
 		signal,
 	);
-	return framesSource(frames, width, height);
+	await Promise.all(resizeQueue);
+	const source = framesSource(frames, width, height);
+	if (!downscaled) return source;
+	// Preview bitmaps were downscaled to fit VRAM: stream full-resolution frames on export.
+	return {
+		...source,
+		async *render(times, scale) {
+			if (scale <= 0.5) {
+				yield* source.render(times, scale);
+				return;
+			}
+			const fullFrames: ImageBitmap[] = [];
+			try {
+				await decodeAnimation(file, kind, (bitmap) => {
+					fullFrames.push(bitmap);
+				});
+				for (const time of times) {
+					const index = frameIndex(frames, time);
+					const bitmap = fullFrames[index] ?? frames[index]?.bitmap;
+					if (bitmap) yield bitmap;
+				}
+			} finally {
+				for (const bitmap of fullFrames) bitmap.close();
+			}
+		},
+	};
 }
 
 /** Pictures decoded forward at a time when a video is read backwards: a few seconds of it. */
