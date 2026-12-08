@@ -1,7 +1,6 @@
 import {
-	ALL_FORMATS,
-	BlobSource,
-	Input,
+	EncodedPacketSink,
+	type Input,
 	type InputAudioTrack,
 	type InputVideoTrack,
 	type VideoSample,
@@ -11,6 +10,7 @@ import type { GainPoint } from '@/document/gain-curve';
 import { type Range, toOutput, toSource, totalLength } from '@/document/timemap';
 import { AudioPlayer } from './audio-player';
 import { type AudioTrackInfo, listAudioTracks } from './audio-tracks';
+import { acquireSharedInput } from './container-cache';
 import { canDecode } from './decoders';
 import type { HeardSound } from './sound';
 
@@ -28,6 +28,10 @@ export type Painter = (sample: VideoSample) => void;
 
 /** How far pictures may lag behind the clock before decoding jumps ahead, in seconds. */
 const CATCH_UP = 0.5;
+/** Seeks closer than this apart (ms) are treated as scrubbing and show the nearest keyframe first. */
+const SCRUB_WINDOW_MS = 180;
+/** Delay after scrubbing stops (ms) before refining from the keyframe to the exact target frame. */
+const SCRUB_REFINE_MS = 110;
 
 async function nextFrame(): Promise<void> {
 	await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -55,7 +59,9 @@ export class MediaPlayer {
 
 	private file: File;
 	private input: Input;
+	private releaseInput: () => void;
 	private sink: VideoSampleSink | null = null;
+	private packets: EncodedPacketSink | null = null;
 	private videoTrack: InputVideoTrack | null = null;
 	/** Set once the default (often hardware) decoder failed: pictures are decoded by the CPU. */
 	private software = false;
@@ -93,13 +99,18 @@ export class MediaPlayer {
 	/** Incremented on every start and stop: a loop from an older run ends itself. */
 	private run = 0;
 	/** Paused frame requests: one at a time, the latest one wins. */
-	private stillRequest: number | null = null;
+	private stillRequest: { time: number; fast: boolean } | null = null;
 	private stillBusy = false;
+	private lastSeekAt = 0;
+	private lastKeyTimestamp: number | null = null;
+	private refineTimer: ReturnType<typeof setTimeout> | null = null;
 	private disposed = false;
 
 	constructor(file: File) {
 		this.file = file;
-		this.input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+		const shared = acquireSharedInput(file);
+		this.input = shared.input;
+		this.releaseInput = shared.release;
 		this.ready = this.open();
 	}
 
@@ -115,6 +126,7 @@ export class MediaPlayer {
 		if (video && (await canDecode(video))) {
 			this.videoTrack = video;
 			this.sink = new VideoSampleSink(video);
+			this.packets = new EncodedPacketSink(video);
 			const [width, height, first] = await Promise.all([
 				video.getDisplayWidth(),
 				video.getDisplayHeight(),
@@ -244,10 +256,11 @@ export class MediaPlayer {
 	}
 
 	redraw() {
-		if (!this.playing) this.showStill(this.time());
+		if (!this.playing) this.showStill(this.time(), false);
 	}
 
 	async play() {
+		this.clearRefine();
 		await this.ready;
 		await this.audioReady;
 		if (this.disposed || this.playing) return;
@@ -287,9 +300,20 @@ export class MediaPlayer {
 		this.position = target;
 		if (this.audio) this.audio.seek(target);
 		if (!this.playing) {
-			this.showStill(target);
+			const now = performance.now();
+			const scrubbing = now - this.lastSeekAt < SCRUB_WINDOW_MS;
+			this.lastSeekAt = now;
+			this.clearRefine();
+			this.showStill(target, scrubbing);
+			if (scrubbing) {
+				this.refineTimer = setTimeout(() => {
+					this.refineTimer = null;
+					if (!this.disposed && !this.playing) this.showStill(this.position, false);
+				}, SCRUB_REFINE_MS);
+			}
 			return;
 		}
+		this.clearRefine();
 		this.stopPictures();
 		if (!this.audio) {
 			this.anchor = { page: performance.now(), output: toOutput(this.played(), target) };
@@ -301,9 +325,17 @@ export class MediaPlayer {
 
 	dispose() {
 		this.disposed = true;
+		this.clearRefine();
 		this.stopPictures();
 		this.audio?.dispose();
-		this.input.dispose();
+		this.releaseInput();
+	}
+
+	private clearRefine() {
+		if (this.refineTimer !== null) {
+			clearTimeout(this.refineTimer);
+			this.refineTimer = null;
+		}
 	}
 
 	/**
@@ -447,9 +479,13 @@ export class MediaPlayer {
 		if (behind && run === this.run) void this.playPictures(run, this.time());
 	}
 
-	/** Shows the frame at a time while paused. Requests made while one is decoding collapse into the last. */
-	private showStill(time: number) {
-		this.stillRequest = time;
+	/**
+	 * Shows the frame at a time while paused. Requests made while one is decoding collapse into the
+	 * last. During rapid scrubbing (`fast`), decodes only the nearest keyframe (single-frame decode,
+	 * skipping repeats within the same GOP) and relies on the settle timer to refine to the exact frame.
+	 */
+	private showStill(time: number, fast = false) {
+		this.stillRequest = { time, fast };
 		if (this.stillBusy) return;
 		void (async () => {
 			this.stillBusy = true;
@@ -457,10 +493,23 @@ export class MediaPlayer {
 				await this.ready;
 				while (this.stillRequest !== null && !this.disposed) {
 					// Before the first picture, the first picture shows, as in any player.
-					const at = Math.max(this.stillRequest, this.firstPicture);
+					const { time: wanted, fast: keyframeOnly } = this.stillRequest;
+					const at = Math.max(wanted, this.firstPicture);
 					this.stillRequest = null;
 					try {
-						const sample = await this.sink?.getSample(at);
+						let decodeAt = at;
+						if (keyframeOnly && this.packets) {
+							const key = await this.packets.getKeyPacket(at, { metadataOnly: true }).catch(() => null);
+							if (key) {
+								// Same GOP keyframe already on screen: wait for scrub to move or settle.
+								if (this.lastKeyTimestamp === key.timestamp) continue;
+								decodeAt = key.timestamp;
+								this.lastKeyTimestamp = key.timestamp;
+							}
+						} else {
+							this.lastKeyTimestamp = null;
+						}
+						const sample = await this.sink?.getSample(decodeAt);
 						if (sample) {
 							try {
 								if (!this.playing) this.draw(sample);
@@ -469,8 +518,9 @@ export class MediaPlayer {
 							}
 						}
 					} catch (error) {
+						this.lastKeyTimestamp = null;
 						// Tried again with the CPU decoder, unless a newer request came meanwhile.
-						if (this.fallBack(error)) this.stillRequest ??= at;
+						if (this.fallBack(error)) this.stillRequest ??= { time: at, fast: keyframeOnly };
 					}
 				}
 			} catch {

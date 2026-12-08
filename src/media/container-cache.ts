@@ -36,12 +36,11 @@ onFilesClosed(() => {
 });
 
 /**
- * Runs `fn` with a shared Mediabunny `Input` for `file` so opening a large MKV/MP4 doesn't
- * re-parse its container index (`moov` / `Cues`) separately for probing, track listing, source
- * format detection, bitrate sampling and the info report. Disposed automatically when idle or
- * when files are closed.
+ * Acquires a shared Mediabunny `Input` for `file` for long-lived callers such as `MediaPlayer`.
+ * Callers must invoke `release()` when done; the underlying `Input` stays alive while any caller
+ * holds it and is disposed automatically after a short idle period or when files are closed.
  */
-export async function withSharedInput<T>(file: File, fn: (input: Input) => Promise<T>): Promise<T> {
+export function acquireSharedInput(file: File): { input: Input; release: () => void } {
 	let entry = cache.get(file);
 	if (!entry || !live.has(entry)) {
 		entry = { input: new Input({ source: new BlobSource(file), formats: ALL_FORMATS }), active: 0, timer: null };
@@ -53,15 +52,34 @@ export async function withSharedInput<T>(file: File, fn: (input: Input) => Promi
 		entry.timer = null;
 	}
 	entry.active += 1;
+	let released = false;
+	const current = entry;
+	return {
+		input: current.input,
+		release() {
+			if (released) return;
+			released = true;
+			current.active = Math.max(0, current.active - 1);
+			if (current.active === 0 && live.has(current)) {
+				current.timer = setTimeout(() => {
+					if (current.active === 0) drop(file, current);
+				}, IDLE_MS);
+			}
+		},
+	};
+}
+
+/**
+ * Runs `fn` with a shared Mediabunny `Input` for `file` so opening a large MKV/MP4 doesn't
+ * re-parse its container index (`moov` / `Cues`) separately for probing, track listing, source
+ * format detection, bitrate sampling and the info report. Disposed automatically when idle or
+ * when files are closed.
+ */
+export async function withSharedInput<T>(file: File, fn: (input: Input) => Promise<T>): Promise<T> {
+	const { input, release } = acquireSharedInput(file);
 	try {
-		return await fn(entry.input);
+		return await fn(input);
 	} finally {
-		entry.active -= 1;
-		if (entry.active === 0 && live.has(entry)) {
-			const current = entry;
-			current.timer = setTimeout(() => {
-				if (current.active === 0) drop(file, current);
-			}, IDLE_MS);
-		}
+		release();
 	}
 }

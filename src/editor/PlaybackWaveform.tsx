@@ -44,6 +44,11 @@ export function Waveform({ peaks, version, view }: { peaks: Peaks | null; versio
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const size = useBoxSize(canvasRef);
 	const [color = ''] = useCssColors(WAVE_COLORS);
+	useEffect(() => {
+		if (!peaks || peaks.complete) return;
+		peaks.prioritize(view.start, view.end);
+	}, [peaks, view.start, view.end]);
+
 	useLayoutEffect(() => {
 		const canvas = canvasRef.current;
 		const context = canvas?.getContext('2d');

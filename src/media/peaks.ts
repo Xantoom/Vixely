@@ -115,6 +115,23 @@ export class Peaks {
 		return this.segments.some((segment) => index >= segment.from && index < segment.read);
 	}
 
+	/** Requests priority decoding for the visible timeline window when the track isn't fully read yet. */
+	onPrioritize: ((start: number, end: number) => void) | null = null;
+
+	prioritize(start: number, end: number) {
+		if (!this.complete) this.onPrioritize?.(start, end);
+	}
+
+	/** Whether peaks at both edges and the middle of `[from, to]` are already decoded. */
+	hasRange(from: number, to: number): boolean {
+		if (this.complete) return true;
+		if (this.bucketDuration === 0) return false;
+		const first = Math.max(0, Math.floor((from - this.start) / this.bucketDuration));
+		const last = Math.min(this.capacity - 1, Math.ceil((to - this.start) / this.bucketDuration));
+		if (last < first) return true;
+		return this.isRead(first) && this.isRead(Math.floor((first + last) / 2)) && this.isRead(last);
+	}
+
 	/**
 	 * Minimum and maximum between two source times, from −1 to 1, written into `out`. Returns false
 	 * when that part hasn't been read yet. Reads the coarsest level that still has several values
@@ -192,6 +209,10 @@ export function readPeaks(
 	const peaks = new Peaks();
 	const loudness = new Loudness();
 	const workers: Worker[] = [];
+	let priorityWorker: Worker | null = null;
+	let priorityTimer: ReturnType<typeof setTimeout> | null = null;
+	let knownOrigin: PeaksOrigin | null = null;
+	let cancelled = false;
 	let running = 0;
 	let settle: { resolve: () => void; reject: (error: Error) => void } | null = null;
 	const done = new Promise<void>((resolve, reject) => {
@@ -207,7 +228,20 @@ export function readPeaks(
 		});
 	};
 
+	const stopPriority = () => {
+		if (priorityTimer !== null) {
+			clearTimeout(priorityTimer);
+			priorityTimer = null;
+		}
+		if (priorityWorker) {
+			priorityWorker.terminate();
+			priorityWorker = null;
+		}
+	};
+
 	const fail = () => {
+		cancelled = true;
+		stopPriority();
 		if (updateFrame) {
 			cancelAnimationFrame(updateFrame);
 			updateFrame = 0;
@@ -254,6 +288,7 @@ export function readPeaks(
 		{ file, track, origin: null, fromFrame: 0, toFrame: null, measureLoudness },
 		null,
 		(origin) => {
+			knownOrigin = origin;
 			peaks.setOrigin(origin, duration);
 			if (measureLoudness) loudness.reserve(origin.start, duration);
 			const frames = Math.ceil((duration - origin.start) * origin.rate);
@@ -279,11 +314,64 @@ export function readPeaks(
 		},
 	);
 
+	peaks.onPrioritize = (startTime, endTime) => {
+		if (cancelled || peaks.complete || !knownOrigin || peaks.hasRange(startTime, endTime)) return;
+		if (priorityTimer !== null) clearTimeout(priorityTimer);
+		priorityTimer = setTimeout(() => {
+			priorityTimer = null;
+			if (cancelled || peaks.complete || !knownOrigin || peaks.hasRange(startTime, endTime)) return;
+			const origin = knownOrigin;
+			// Clamp priority slice to at most 60s around the visible window so panning stays snappy.
+			const from = Math.max(origin.start, startTime);
+			const to = Math.min(duration, Math.max(from + 1, Math.min(endTime, from + 60)));
+			const fromFrame = Math.floor(((from - origin.start) * origin.rate) / PEAK_FRAMES) * PEAK_FRAMES;
+			const toFrame = Math.ceil(((to - origin.start) * origin.rate) / PEAK_FRAMES) * PEAK_FRAMES;
+			if (toFrame <= fromFrame) return;
+			if (priorityWorker) {
+				priorityWorker.terminate();
+				priorityWorker = null;
+			}
+			const segment = peaks.addSegment(fromFrame / PEAK_FRAMES, toFrame / PEAK_FRAMES);
+			const worker = new Worker(new URL('../workers/media.worker.ts', import.meta.url), {
+				type: 'module',
+				name: 'peaks',
+			});
+			priorityWorker = worker;
+			worker.onmessage = (event: MessageEvent<PeaksMessage>) => {
+				const message = event.data;
+				if (message.type === 'chunk') {
+					peaks.append(segment, message.offset, message.data);
+					scheduleUpdate();
+				} else if (message.type === 'done' || message.type === 'error') {
+					if (message.type === 'done')
+						segment.read = Math.max(segment.read, Math.min(segment.to, peaks.capacity));
+					worker.terminate();
+					if (priorityWorker === worker) priorityWorker = null;
+					scheduleUpdate();
+				}
+			};
+			worker.onerror = () => {
+				worker.terminate();
+				if (priorityWorker === worker) priorityWorker = null;
+			};
+			worker.postMessage({
+				file,
+				track,
+				origin,
+				fromFrame,
+				toFrame,
+				measureLoudness: false,
+			} satisfies PeaksRequest);
+		}, 120);
+	};
+
 	return {
 		peaks,
 		loudness,
 		done,
 		cancel: () => {
+			cancelled = true;
+			stopPriority();
 			if (updateFrame) {
 				cancelAnimationFrame(updateFrame);
 				updateFrame = 0;

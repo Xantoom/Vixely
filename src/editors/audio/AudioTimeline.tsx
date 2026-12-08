@@ -166,6 +166,11 @@ function WaveArea({ engine, trimmable, fill }: { engine: AudioEngine; trimmable:
 
 	// Drawn column by column: each device pixel shows the loudest and quietest moment it covers,
 	// scaled by the volume curve, so gain and fades are visible before they are heard.
+	useEffect(() => {
+		if (!peaks || peaks.complete) return;
+		peaks.prioritize(view.start, view.end);
+	}, [peaks, view.start, view.end]);
+
 	useLayoutEffect(() => {
 		const canvas = canvasRef.current;
 		const context = canvas?.getContext('2d');
