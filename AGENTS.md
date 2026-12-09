@@ -20,8 +20,10 @@ bun run test:rust
 
 - After changing a patched package, delete `node_modules/.vite` and restart the dev server.
 - `FFMPEG=/path/to/ffmpeg bun scripts/app-samples.ts` rewrites the example files the editors offer (`public/samples/`).
-  The home page pictures (`public/shots/`, 1920 and 960 px WebP, light and dark) and `public/og-image.png` are taken from
-  the app by hand.
+  The home page pictures (`public/shots/`, 1920 and 960 px WebP, light and dark, en and fr) and `public/og-image.png` are
+  drawn from the built app in Brave or Chrome: `<canvas content="drawable">` around an `<iframe drawable>` of 1440 × 900,
+  then `drawElementImage()`. 2D canvases are missing from that drawing, so each first gets its `toDataURL()` as its own
+  CSS background.
 - A page can `import('/src/...')` from the dev server but `/@fs` paths fail: put temporary probe modules in `src/` and
   delete them after.
 

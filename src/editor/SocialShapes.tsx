@@ -143,7 +143,7 @@ export function SocialShapes({ chosen, onChoose }: { chosen: string | null; onCh
 				{shown.map(({ network, formats }) => (
 					<div
 						key={network.id}
-						className="border-line grid grid-cols-[7.5rem_minmax(0,1fr)] items-start gap-2 border-b py-2 last:border-b-0 max-[380px]:grid-cols-1"
+						className="border-line grid grid-cols-[6.25rem_minmax(0,1fr)] items-start gap-1.5 border-b py-2 last:border-b-0 max-[380px]:grid-cols-1"
 					>
 						<span className="text-sm flex h-8 min-w-0 items-center gap-2 font-medium">
 							<BrandLogo logo={network.logo} size={20} />
@@ -163,10 +163,10 @@ export function SocialShapes({ chosen, onChoose }: { chosen: string | null; onCh
 										onClick={() => {
 											onChoose(shape);
 										}}
-										className="text-sm text-fg-muted hover:bg-sunken hover:text-fg aria-checked:bg-ed-soft aria-checked:text-fg flex h-8 items-center gap-1.5 rounded-md px-2 shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow] aria-checked:shadow-[inset_0_0_0_1.5px_var(--ed)]"
+										className="text-xs text-fg-muted hover:bg-sunken hover:text-fg aria-checked:bg-ed-soft aria-checked:text-fg flex h-8 max-w-full items-center gap-1.5 rounded-md px-1.5 shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow] aria-checked:shadow-[inset_0_0_0_1.5px_var(--ed)]"
 									>
 										<Glyph width={format.width} height={format.height} />
-										<span className="font-medium whitespace-nowrap">{format.label()}</span>
+										<span className="truncate font-medium">{format.label()}</span>
 										<span className="text-fg-faint x-tabular">{format.aspect}</span>
 									</button>
 								);

@@ -82,12 +82,12 @@ const EN: HomeCopy = {
 				{
 					name: 'video-export',
 					caption: 'Made for Discord',
-					alt: 'The export of a video set up for Discord: MP4, H.264, 720p, within 10 MB.',
+					alt: 'The export of a video set up for Discord: MP4, H.264, 720p, under 20 MB.',
 				},
 				{
 					name: 'video-subtitles',
 					caption: 'Sound and subtitle tracks',
-					alt: 'The tracks of a video: its sound, open on its encoding and volume, and its subtitles in English and French.',
+					alt: 'The export of a video track by track: its sound, then its subtitles in English and French, each kept or left out.',
 				},
 			],
 		},
@@ -289,12 +289,12 @@ const FR: HomeCopy = {
 				{
 					name: 'video-export',
 					caption: 'Réglé pour Discord',
-					alt: 'L’export d’une vidéo réglé pour Discord : MP4, H.264, 720p, sous 10 Mo.',
+					alt: 'L’export d’une vidéo réglé pour Discord : MP4, H.264, 720p, sous 20 Mo.',
 				},
 				{
 					name: 'video-subtitles',
 					caption: 'Pistes son et sous-titres',
-					alt: 'Les pistes d’une vidéo : le son, ouvert sur son encodage et son volume, puis les sous-titres en anglais et en français.',
+					alt: 'L’export d’une vidéo piste par piste : le son, puis les sous-titres en anglais et en français, chacun gardé ou retiré.',
 				},
 			],
 		},
