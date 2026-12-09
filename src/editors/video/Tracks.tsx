@@ -463,8 +463,6 @@ function TrackPage({
 	const burnable = track.kind === 'subtitle' && exportSettings !== null && target !== 'webm';
 	const burned = exportSettings?.burn === track.key;
 	const blocked = blockedReason(track);
-	const field =
-		'border-control-border bg-raised text-sm hover:border-fg-faint h-9 w-full min-w-0 rounded-sm border px-2.5 transition-colors';
 
 	return (
 		<>
@@ -508,7 +506,7 @@ function TrackPage({
 							onKeyDown={(event) => {
 								if (event.key === 'Enter') event.currentTarget.blur();
 							}}
-							className={field}
+							className="x-input"
 						/>
 					</FieldRow>
 					<FieldRow label={m.mux_language()} htmlFor={ids.language}>

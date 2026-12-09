@@ -42,7 +42,7 @@ function useReadFiles(batch: readonly BatchFile[]): ReadonlyMap<number, ReadFile
 }
 
 function StatusMark({ status }: { status: ItemStatus | undefined }) {
-	if (status === 'working') return <span className="bg-ed size-2 animate-pulse rounded-full" aria-hidden="true" />;
+	if (status === 'working') return <span className="x-spinner text-ed-text" data-size="sm" aria-hidden="true" />;
 	if (status === 'done') return <Check size={14} strokeWidth={2.6} className="text-ed-text" aria-hidden="true" />;
 	if (status === 'failed') return <X size={14} strokeWidth={2.6} className="text-danger" aria-hidden="true" />;
 	return null;

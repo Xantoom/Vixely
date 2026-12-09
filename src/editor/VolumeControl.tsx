@@ -5,6 +5,7 @@ import { isTyping } from '@/editor/shortcuts';
 import { formatPercent } from '@/lib/format';
 import { listeningGain, useListening } from '@/media/listening';
 import { m } from '@/paraglide/messages.js';
+import { IconButton } from '@/ui/Button';
 
 /** Volume moved by one notch of the wheel over the button. */
 const WHEEL_STEP = 0.05;
@@ -62,28 +63,15 @@ export function VolumeControl() {
 			// Above the speaker, centred on it like a tooltip.
 			className="[position-area:top] [position-try-fallbacks:flip-block] py-1.5 pr-3.5 pl-1.5"
 			trigger={(props) => (
-				<button
-					{...props}
-					ref={buttonRef}
-					type="button"
-					aria-label={m.volume_title()}
-					data-tip={props['aria-expanded'] ? undefined : m.volume_title()}
-					className="text-fg-faint hover:bg-sunken hover:text-fg aria-expanded:bg-sunken aria-expanded:text-fg grid size-10 flex-none place-items-center rounded-md transition-colors duration-150"
-				>
+				<IconButton {...props} ref={buttonRef} label={m.volume_title()} className="text-fg-faint">
 					<Icon size={18} aria-hidden="true" />
-				</button>
+				</IconButton>
 			)}
 		>
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
-					aria-label={silent ? m.volume_unmute() : m.volume_mute()}
-					data-tip={silent ? m.volume_unmute() : m.volume_mute()}
-					onClick={toggleMute}
-					className="text-fg-muted hover:bg-sunken hover:text-fg grid size-9 flex-none place-items-center rounded-md transition-colors"
-				>
+				<IconButton label={silent ? m.volume_unmute() : m.volume_mute()} onClick={toggleMute}>
 					<Icon className="size-[1.15rem]" aria-hidden="true" />
-				</button>
+				</IconButton>
 				<input
 					// Opened, the slider has the keyboard.
 					autoFocus

@@ -48,14 +48,13 @@ export function Menu<T extends string>({
 	className?: string;
 	buttonClassName?: string;
 }) {
-	const described = items.some((item) => item.description);
 	return (
-		<span className={`inline-flex ${className}`} style={rows === undefined ? undefined : { '--rows': rows + 0.5 }}>
+		<span className={`inline-flex ${className}`}>
 			<DsMenu
 				label={label}
-				className={`${described ? 'w-[min(18rem,calc(100vw-16px))]' : 'min-w-44'} ${
-					rows === undefined ? '' : 'max-h-[calc((var(--x-control)-0.25rem)*var(--rows)+2.5rem)]'
-				}`}
+				// Its title takes a row too.
+				rows={rows === undefined ? undefined : rows + (title ? 1 : 0)}
+				className={items.some((item) => item.description) ? 'w-[min(18rem,calc(100vw-16px))]' : 'min-w-44'}
 				trigger={(props) => (
 					<button
 						{...props}
@@ -74,27 +73,15 @@ export function Menu<T extends string>({
 					<Fragment key={item.value}>
 						<DsMenuItem
 							icon={item.leading}
+							description={item.description}
+							detail={item.detail}
 							checked={value === null ? undefined : item.value === value}
 							disabled={item.disabled}
 							onSelect={() => {
 								if (item.value !== value) onChange(item.value);
 							}}
 						>
-							<span className="flex items-baseline gap-3">
-								<span className={`grid min-w-0 flex-1 gap-0.5 ${item.description ? 'py-1.5' : ''}`}>
-									<span className="truncate">{item.label}</span>
-									{item.description ? (
-										<span className="text-xs text-fg-faint x-tabular truncate">
-											{item.description}
-										</span>
-									) : null}
-								</span>
-								{item.detail ? (
-									<span className="text-fg-faint text-xs flex-none whitespace-nowrap">
-										{item.detail}
-									</span>
-								) : null}
-							</span>
+							{item.label}
 						</DsMenuItem>
 						{item.divider ? <MenuSeparator /> : null}
 					</Fragment>

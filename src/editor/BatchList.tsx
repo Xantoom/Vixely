@@ -9,8 +9,7 @@ import { useDragScroll } from '@/ui/drag-scroll';
 export type { ItemStatus };
 
 function StatusMark({ status }: { status: ItemStatus | undefined }) {
-	if (status === 'working')
-		return <span className="bg-ed size-2 flex-none animate-pulse rounded-full" aria-hidden="true" />;
+	if (status === 'working') return <span className="x-spinner text-ed-text" data-size="sm" aria-hidden="true" />;
 	if (status === 'done')
 		return <Check size={14} strokeWidth={2.6} className="text-ed-text flex-none" aria-hidden="true" />;
 	if (status === 'failed')

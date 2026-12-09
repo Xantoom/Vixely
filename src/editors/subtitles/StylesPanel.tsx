@@ -185,7 +185,7 @@ export function StylesPanel({ title }: { title: string }) {
 									preview((before) => updateStyle(before, index, { name }));
 								}}
 								onBlur={settle}
-								className="border-control-border bg-raised text-sm text-fg hover:border-fg-faint h-8 pointer-coarse:h-10 w-full rounded-sm border px-2.5 transition-colors"
+								className="x-input"
 							/>
 						</label>
 						<FontField

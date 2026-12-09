@@ -114,15 +114,9 @@ function MobileEditorMenu({ onSearch }: { onSearch?: () => void }) {
 				label={m.rail_more()}
 				className="min-w-48"
 				trigger={(props) => (
-					<button
-						{...props}
-						type="button"
-						aria-label={m.rail_more()}
-						data-tip={props['aria-expanded'] ? undefined : m.rail_more()}
-						className="text-fg-muted hover:bg-sunken hover:text-fg aria-expanded:bg-sunken aria-expanded:text-fg x-touch-target relative grid h-10 min-w-10 place-items-center rounded-lg transition-colors duration-150"
-					>
+					<IconButton {...props} label={m.rail_more()}>
 						<EllipsisVertical className="size-[1.15rem]" aria-hidden="true" />
-					</button>
+					</IconButton>
 				)}
 			>
 				{onSearch && (

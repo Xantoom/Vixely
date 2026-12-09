@@ -96,7 +96,8 @@ function TimeBox({
 					}
 					if (event.key === 'Escape') event.currentTarget.value = shown;
 				}}
-				className="border-control-border bg-raised text-fg hover:border-fg-faint x-tabular text-sm h-8 pointer-coarse:h-10 w-[104px] rounded-sm @max-[480px]/edit:w-full @max-[480px]/edit:px-1.5 border px-2 transition-colors disabled:opacity-45"
+				data-size="sm"
+				className="x-input x-tabular w-[104px] @max-[480px]/edit:w-full"
 			/>
 		</label>
 	);
@@ -403,7 +404,7 @@ export function EditBox() {
 								preview((present) => updateCue(present, cue.id, { fields: { ...cue.fields, name } }));
 							}}
 							onBlur={settle}
-							className="border-control-border bg-raised text-sm hover:border-fg-faint placeholder:text-fg-faint h-10 w-36 min-w-0 rounded-sm border px-2.5 transition-colors max-sm:flex-1"
+							className="x-input w-36 min-w-0 max-sm:flex-1"
 						/>
 					)}
 				</div>

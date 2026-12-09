@@ -123,7 +123,7 @@ export function FindPanel() {
 								event.preventDefault();
 								next(event.shiftKey ? -1 : 1);
 							}}
-							className="border-control-border bg-raised text-sm text-fg hover:border-fg-faint aria-invalid:border-danger h-8 pointer-coarse:h-10 w-0 min-w-0 flex-1 rounded-sm border px-2.5 font-mono transition-colors"
+							className="x-input w-0 min-w-0 flex-1 font-mono"
 						/>
 						<IconButton
 							label={m.find_previous()}
@@ -186,7 +186,7 @@ export function FindPanel() {
 						onChange={(event) => {
 							setBy(event.target.value);
 						}}
-						className="border-control-border bg-raised text-sm text-fg hover:border-fg-faint h-8 pointer-coarse:h-10 w-full rounded-sm border px-2.5 font-mono transition-colors"
+						className="x-input font-mono"
 					/>
 				</div>
 				<div className="flex flex-wrap gap-2">

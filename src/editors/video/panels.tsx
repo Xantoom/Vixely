@@ -52,8 +52,6 @@ function MetaField({
 		if (draft !== null && draft !== value && valid) onCommit(draft);
 		setDraft(null);
 	};
-	const field =
-		'border-control-border bg-raised text-sm text-fg hover:border-fg-faint w-full cursor-text rounded-sm border px-2.5 transition-colors';
 	return (
 		<div className="grid gap-1.5">
 			<label htmlFor={id} className="text-sm text-fg-muted">
@@ -68,7 +66,7 @@ function MetaField({
 						setDraft(event.target.value);
 					}}
 					onBlur={commit}
-					className={`${field} resize-y py-1.5`}
+					className="x-input"
 				/>
 			) : (
 				<input
@@ -96,7 +94,7 @@ function MetaField({
 						if (event.key === 'Enter') commit();
 						if (event.key === 'Escape') setDraft(null);
 					}}
-					className={`${field} h-8`}
+					className="x-input"
 				/>
 			)}
 		</div>

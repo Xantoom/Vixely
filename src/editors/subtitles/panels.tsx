@@ -276,7 +276,7 @@ export function OffsetField({ id, value, onChange }: { id: string; value: number
 				if (event.key === 'Enter') commit();
 				if (event.key === 'Escape') setDraft(null);
 			}}
-			className="border-control-border bg-raised text-fg hover:border-fg-faint x-tabular h-8 pointer-coarse:h-10 w-full cursor-text rounded-sm border px-2.5 text-sm transition-colors"
+			className="x-input x-tabular"
 		/>
 	);
 }

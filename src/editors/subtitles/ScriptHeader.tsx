@@ -83,7 +83,7 @@ function CommitText({
 					if (event.key === 'Enter') commit();
 					if (event.key === 'Escape') setDraft(null);
 				}}
-				className="border-control-border bg-raised text-sm text-fg hover:border-fg-faint placeholder:text-fg-faint h-8 pointer-coarse:h-10 w-full min-w-0 cursor-text rounded-sm border px-2.5 transition-colors"
+				className="x-input"
 			/>
 		</div>
 	);
@@ -152,7 +152,7 @@ export function ScriptHeaderSection() {
 						onKeyDown={(event) => {
 							if (event.key === 'Enter') event.currentTarget.blur();
 						}}
-						className="border-control-border bg-raised text-sm text-fg hover:border-fg-faint h-8 pointer-coarse:h-10 w-full min-w-0 cursor-text rounded-sm border px-2.5 transition-colors"
+						className="x-input"
 					/>
 				</div>
 				{CREDITS.map((key) => (

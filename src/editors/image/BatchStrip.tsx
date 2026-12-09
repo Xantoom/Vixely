@@ -67,7 +67,13 @@ function Thumb({ item }: { item: BatchFile }) {
 }
 
 function StatusMark({ status }: { status: ItemStatus | undefined }) {
-	if (status === 'working') return <span className="bg-ed-soft absolute inset-0 animate-pulse" aria-hidden="true" />;
+	if (status === 'working') {
+		return (
+			<span className="bg-overlay absolute inset-0 grid place-items-center text-white" aria-hidden="true">
+				<span className="x-spinner text-white" />
+			</span>
+		);
+	}
 	if (status === 'done') {
 		return (
 			<span

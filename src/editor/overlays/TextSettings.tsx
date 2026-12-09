@@ -49,7 +49,7 @@ export function TextSettings({
 						editing.preview(updateText(text.id, { text: event.target.value }));
 					}}
 					onBlur={editing.settle}
-					className="bg-sunken text-sm focus:shadow-[inset_0_0_0_1.5px_var(--ed)] w-full resize-none rounded-md px-3.5 py-2.5 outline-none"
+					className="x-input resize-none"
 				/>
 			</Section>
 			<Section title={m.text_style()}>

@@ -336,12 +336,7 @@ export function ExportFooter({
 	return (
 		<>
 			{status === 'saving' && (
-				<div className="bg-sunken-2 h-1 overflow-hidden rounded-full" aria-hidden="true">
-					<div
-						className={`bg-ed h-full origin-left transition-transform duration-200 ${progress === null ? 'animate-pulse' : ''}`}
-						style={{ transform: `scaleX(${progress ?? 1})` }}
-					/>
-				</div>
+				<progress className="x-progress h-1" value={progress ?? undefined} aria-hidden="true" />
 			)}
 			<div className="flex gap-2">
 				<Button
