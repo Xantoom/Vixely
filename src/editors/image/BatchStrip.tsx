@@ -127,7 +127,7 @@ export function BatchStrip({ statuses, locked }: { statuses: ReadonlyMap<number,
 							if (made) await navigate({ to: EDITORS.gif.path });
 						});
 					}}
-					className="text-sm text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg ml-auto flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
+					className="text-sm text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg ms-auto flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
 				>
 					<Film size={15} aria-hidden="true" />
 					{m.batch_make_gif()}
@@ -167,7 +167,7 @@ export function BatchStrip({ statuses, locked }: { statuses: ReadonlyMap<number,
 								onClick={() => void select(item)}
 								aria-current={selected}
 								data-tip={item.file.name}
-								className={`bg-sunken-2 relative block h-16 w-24 overflow-hidden rounded-sm transition-shadow ${
+								className={`bg-sunken-strong relative block h-16 w-24 overflow-hidden rounded-sm transition-shadow ${
 									selected
 										? 'shadow-[0_0_0_2px_var(--ed)]'
 										: 'hover:shadow-[0_0_0_2px_var(--x-line-strong)]'

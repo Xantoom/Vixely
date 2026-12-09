@@ -358,7 +358,7 @@ export function EditorLayout({
 					{workspace ? (
 						<section
 							aria-label={m.preview()}
-							className={`bg-canvas min-h-0 min-w-0 overflow-hidden max-md:order-1 md:row-span-2 ${open ? 'max-md:h-[40svh]' : ''}`}
+							className={`bg-stage min-h-0 min-w-0 overflow-hidden max-md:order-1 md:row-span-2 ${open ? 'max-md:h-[40svh]' : ''}`}
 						>
 							{workspace}
 						</section>
@@ -366,7 +366,7 @@ export function EditorLayout({
 						<>
 							<section
 								aria-label={m.preview()}
-								className={`bg-canvas relative flex min-h-0 min-w-0 flex-col overflow-hidden max-md:order-1 ${open ? 'max-md:h-(--stage-h)' : ''}`}
+								className={`bg-stage relative flex min-h-0 min-w-0 flex-col overflow-hidden max-md:order-1 ${open ? 'max-md:h-(--stage-h)' : ''}`}
 							>
 								{ambient && <Ambient bitmap={ambient} className={from ? 'glow-in' : ''} />}
 								{/* A box with a definite size, so the media can be contained in it whatever its resolution. */}

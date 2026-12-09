@@ -12,7 +12,7 @@
 		"build:site": "vite build && bun scripts/prerender.tsx && bun scripts/service-worker.ts",
 		"preview": "vite preview",
 		"typecheck": "tsrs --noEmit",
-		"lint": "oxlint src worker --type-aware --type-check && oxlint scripts vite.config.ts",
+		"lint": "oxlint src worker --type-aware --type-check && oxlint scripts vite.config.ts && xantoom-design lint",
 		"lint:fix": "oxlint src worker --type-aware --type-check --fix && oxlint scripts vite.config.ts --fix",
 		"fmt": "oxfmt src worker scripts vite.config.ts --write",
 		"fmt:check": "oxfmt src worker scripts vite.config.ts --check",

@@ -207,7 +207,7 @@ export function GifTimeline({ engine }: { engine: GifEngine }) {
 							.map((range) => (
 								<div
 									key={range.start}
-									className="bg-canvas/75 pointer-events-none absolute inset-y-0"
+									className="bg-stage/75 pointer-events-none absolute inset-y-0"
 									style={{ left: percent(range.start), width: length(range.end - range.start) }}
 								/>
 							))}

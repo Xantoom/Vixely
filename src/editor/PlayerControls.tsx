@@ -39,21 +39,21 @@ function PlayButton({
 			data-tip={playing ? m.pause() : m.play()}
 			disabled={disabled}
 			onClick={onToggle}
-			className={`bg-ed text-ed-ink ease-spring relative grid ${box} flex-none place-items-center rounded-full transition-[transform,filter] duration-200 motion-safe:enabled:hover:scale-[1.06] enabled:hover:brightness-[1.06] motion-safe:enabled:active:scale-[0.94] disabled:opacity-45 motion-reduce:transition-none`}
+			className={`bg-ed text-ed-ink ease-out relative grid ${box} flex-none place-items-center rounded-full transition-[transform,filter] duration-200 motion-safe:enabled:hover:scale-[1.06] enabled:hover:brightness-[1.06] motion-safe:enabled:active:scale-[0.94] disabled:opacity-45 motion-reduce:transition-none`}
 		>
 			<Play
 				size={icon}
 				fill="currentColor"
 				strokeWidth={0}
 				aria-hidden="true"
-				className={`ease-spring absolute translate-x-px transition-[transform,opacity] duration-200 ${playing ? 'scale-50 -rotate-90 opacity-0' : ''}`}
+				className={`ease-out absolute translate-x-px transition-[transform,opacity] duration-200 ${playing ? 'scale-50 -rotate-90 opacity-0' : ''}`}
 			/>
 			<Pause
 				size={icon}
 				fill="currentColor"
 				strokeWidth={0}
 				aria-hidden="true"
-				className={`ease-spring absolute transition-[transform,opacity] duration-200 ${playing ? '' : 'scale-50 rotate-90 opacity-0'}`}
+				className={`ease-out absolute transition-[transform,opacity] duration-200 ${playing ? '' : 'scale-50 rotate-90 opacity-0'}`}
 			/>
 		</button>
 	);
@@ -298,7 +298,7 @@ function SeekBar() {
 		>
 			<div
 				ref={trackRef}
-				className="ease-out relative h-1.5 bg-[var(--track-base)] w-full rounded-full transition-transform duration-150 group-hover/seek:scale-y-[1.33] group-data-dragging-seek/seek:scale-y-[1.33] motion-reduce:transition-none"
+				className="ease-out relative h-1.5 bg-[var(--x-line-strong)] w-full rounded-full transition-transform duration-150 group-hover/seek:scale-y-[1.33] group-data-dragging-seek/seek:scale-y-[1.33] motion-reduce:transition-none"
 			>
 				<div
 					ref={hoverFillRef}
@@ -313,11 +313,11 @@ function SeekBar() {
 			</div>
 			<div
 				ref={thumbRef}
-				className="ease-spring pointer-events-none absolute top-1/2 left-0 size-3.5 -translate-x-1/2 -translate-y-1/2 scale-75 rounded-full bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.15),0_2px_6px_rgb(0_0_0/0.3)] transition-transform duration-150 group-hover/seek:scale-100 group-focus-visible/seek:scale-100 group-data-dragging-seek/seek:scale-110 motion-reduce:transition-none"
+				className="ease-out pointer-events-none absolute top-1/2 left-0 size-3.5 -translate-x-1/2 -translate-y-1/2 scale-75 rounded-full bg-white shadow-[0_0_0_1px_rgb(0_0_0/0.15),0_2px_6px_rgb(0_0_0/0.3)] transition-transform duration-150 group-hover/seek:scale-100 group-focus-visible/seek:scale-100 group-data-dragging-seek/seek:scale-110 motion-reduce:transition-none"
 			/>
 			<span
 				ref={hoverTipRef}
-				className="bg-tip text-tip-ink x-tabular pointer-events-none absolute bottom-full left-0 mb-1 -translate-x-1/2 rounded-sm px-1.5 py-0.5 text-xs shadow-[0_0_0_1px_var(--tip-line)] font-medium whitespace-nowrap opacity-0"
+				className="bg-fg text-bg x-tabular pointer-events-none absolute bottom-full left-0 mb-1 -translate-x-1/2 rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap opacity-0"
 			/>
 		</div>
 	);
@@ -387,7 +387,7 @@ export function PlayerBar({
 		<div className="@container/player grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 @max-[540px]/player:gap-1.5">
 			{/* All on one line above the timeline, the time lined up with its start. */}
 			<div className="flex min-w-0 items-center gap-1.5">
-				{time && <div className="flex min-w-0 items-center gap-2 overflow-hidden">{time}</div>}
+				{time && <div className="flex min-w-0 items-center gap-2 overflow-x-clip">{time}</div>}
 				{fit}
 			</div>
 			<div className="flex items-center gap-1.5 @max-[540px]/player:gap-0.5">
@@ -415,7 +415,7 @@ export function PlayerBar({
 				)}
 				{around && <div className="hidden @max-[560px]/player:flex">{around[1]}</div>}
 			</div>
-			<div className="-mr-2 flex min-w-0 items-center justify-end gap-0.5">{children}</div>
+			<div className="-me-2 flex min-w-0 items-center justify-end gap-0.5">{children}</div>
 		</div>
 	);
 }

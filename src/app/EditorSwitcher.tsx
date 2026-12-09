@@ -18,7 +18,7 @@ export function EditorSwitcher({ current }: { current: MediaKind }) {
 					{...props}
 					type="button"
 					data-tip={props['aria-expanded'] ? undefined : m.switch_editor()}
-					className="hover:bg-sunken aria-expanded:bg-sunken flex h-11 items-center gap-2.5 rounded-md pr-2.5 pl-1.5 transition-colors"
+					className="hover:bg-sunken aria-expanded:bg-sunken flex h-11 items-center gap-2.5 rounded-md pe-2.5 ps-1.5 transition-colors"
 				>
 					<Tile kind={current} size="lg" />
 					<span className="text-sm font-semibold max-sm:sr-only">{EDITORS[current].label()}</span>

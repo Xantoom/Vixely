@@ -78,3 +78,4 @@ Personal tooling stays out of the repository: `.claude/`, `.impeccable/` and the
 
 This project uses the Xantoom design system. Before any UI work (pages, components, styles, motion, icons,
 layout), load the `xantoom-design` skill (installed on the machine, not in this repository) and follow it.
+`bun run lint` also runs its lint. An exception kept on purpose carries its reason: `x-lint-ignore <rule>: <reason>`.

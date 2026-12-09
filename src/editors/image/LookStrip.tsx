@@ -159,7 +159,7 @@ export function LookStrip({ editing }: { editing: PictureEditing }) {
 									else canvases.current.delete(tile.id);
 								}}
 								style={{ width: TILE, height: TILE }}
-								className="bg-sunken ease-spring group-aria-checked:shadow-[0_0_0_2px_var(--x-bg),0_0_0_4px_var(--ed)] rounded-md transition-[transform,box-shadow] duration-200 motion-safe:group-hover:scale-[1.04] group-active:scale-[0.97] motion-reduce:transition-none"
+								className="bg-sunken ease-out group-aria-checked:shadow-[0_0_0_2px_var(--x-bg),0_0_0_4px_var(--ed)] rounded-md transition-[transform,box-shadow] duration-200 motion-safe:group-hover:scale-[1.04] group-active:scale-[0.97] motion-reduce:transition-none"
 							/>
 							<span className="text-sm text-fg-muted group-aria-checked:text-ed-text font-medium group-aria-checked:font-semibold">
 								{tile.label}

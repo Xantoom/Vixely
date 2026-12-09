@@ -48,7 +48,7 @@ export function FormatGroups({
 							onClick={() => {
 								setOpen(expanded ? null : group.logo);
 							}}
-							className="hover:bg-sunken text-sm grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-md px-2 py-1.5 text-left font-medium transition-colors"
+							className="hover:bg-sunken text-sm grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-md px-2 py-1.5 text-start font-medium transition-colors"
 						>
 							<BrandLogo logo={group.logo} size={26} />
 							<span className="truncate">{group.title}</span>
@@ -64,7 +64,7 @@ export function FormatGroups({
 							/>
 						</button>
 						{expanded && (
-							<div className="menu-in grid gap-1 py-1 pl-[2.6rem]">
+							<div className="menu-in grid gap-1 py-1 ps-[2.6rem]">
 								{group.choices.map((choice) => {
 									const wide = choice.width >= choice.height;
 									return (
@@ -76,7 +76,7 @@ export function FormatGroups({
 											onClick={() => {
 												onChoose(choice.id);
 											}}
-											className="bg-sunken hover:bg-sunken-2 aria-pressed:bg-ed-soft aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)] ease-spring grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left transition-[background-color,transform] duration-200 motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+											className="bg-sunken hover:bg-sunken-strong aria-pressed:bg-ed-soft aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)] ease-out grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-2.5 rounded-md px-2.5 py-1.5 text-start transition-[background-color,transform] duration-200 motion-safe:active:scale-[0.98] motion-reduce:transition-none"
 										>
 											<span className="grid size-6 place-items-center" aria-hidden="true">
 												<span

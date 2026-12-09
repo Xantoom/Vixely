@@ -53,7 +53,7 @@ export function TrimRow({
 				{label}
 			</label>
 			<TimeField id={id} value={value} min={0} max={max} onCommit={onCommit} />
-			<IconButton label={hereLabel} onClick={onHere} className="-mr-2">
+			<IconButton label={hereLabel} onClick={onHere} className="-me-2">
 				<LocateFixed className="size-[1.1rem]" />
 			</IconButton>
 		</div>

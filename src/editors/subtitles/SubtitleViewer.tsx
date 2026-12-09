@@ -111,7 +111,7 @@ function ChooseVideo({ onChoose }: { onChoose: () => void }) {
 		<button
 			type="button"
 			onClick={onChoose}
-			className="group border-line-strong bg-sunken hover:border-fg-muted flex min-h-16 w-full items-center gap-3 rounded-lg border-[1.5px] border-dashed px-4 py-3 text-left transition-colors"
+			className="group border-line-strong bg-sunken hover:border-fg-muted flex min-h-16 w-full items-center gap-3 rounded-lg border-[1.5px] border-dashed px-4 py-3 text-start transition-colors"
 		>
 			<span className="bg-ed text-ed-ink grid size-9 flex-none place-items-center rounded-lg transition-transform duration-200 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none">
 				<Film className="size-5" aria-hidden="true" />

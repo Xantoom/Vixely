@@ -63,7 +63,7 @@ export function TranslatePanel({ fileName }: { fileName: string }) {
 						{m.translate_done({ done: origin.size - left, total: origin.size })}
 					</p>
 					<div
-						className="bg-sunken-2 h-1.5 overflow-hidden rounded-full"
+						className="bg-sunken-strong h-1.5 overflow-hidden rounded-full"
 						role="progressbar"
 						aria-label={m.translate_progress()}
 						aria-valuemin={0}

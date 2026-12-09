@@ -172,7 +172,7 @@ export function QualityBar() {
 				detail: value === 'auto' && chosen && mode === 'auto' ? MODE_LABELS[chosen.profile]() : undefined,
 			}))}
 			onChange={setMode}
-			buttonClassName={`h-8! min-w-8! text-fg-faint ${quiet ? 'hover:bg-sunken-2! aria-expanded:bg-sunken-2!' : ''}`}
+			buttonClassName={`h-8! min-w-8! text-fg-faint ${quiet ? 'hover:bg-sunken-strong! aria-expanded:bg-sunken-strong!' : ''}`}
 		>
 			<SlidersHorizontal className="size-4" aria-hidden="true" />
 		</Menu>
@@ -181,10 +181,10 @@ export function QualityBar() {
 	return (
 		<div className="text-sm flex h-9 min-w-0 flex-none items-center gap-1.5">
 			{chosen === null ? (
-				<span className="text-fg-faint min-w-0 flex-1 truncate pl-1">{m.subs_advice_disabled()}</span>
+				<span className="text-fg-faint min-w-0 flex-1 truncate ps-1">{m.subs_advice_disabled()}</span>
 			) : flagged > 0 ? (
 				<>
-					<TriangleAlert className="text-danger ml-1 size-4 flex-none" aria-hidden="true" />
+					<TriangleAlert className="text-danger ms-1 size-4 flex-none" aria-hidden="true" />
 					<span className="min-w-0 flex-1 truncate font-medium" data-tip={m.subs_check_title()}>
 						{m.subs_check_count({ count: flagged })}
 					</span>

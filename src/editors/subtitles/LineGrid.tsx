@@ -313,7 +313,7 @@ export function LineGrid() {
 								});
 								state.select([created]);
 							}}
-							className="text-sm text-fg-faint hover:text-fg hover:bg-sunken flex w-full items-center gap-2 px-2.5 py-2.5 text-left font-medium transition-colors"
+							className="text-sm text-fg-faint hover:text-fg hover:bg-sunken flex w-full items-center gap-2 px-2.5 py-2.5 text-start font-medium transition-colors"
 						>
 							<Plus size={16} aria-hidden="true" />
 							{m.subs_add_line()}

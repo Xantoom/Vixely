@@ -56,18 +56,18 @@ export function Group({
 	};
 	return (
 		<section className="border-line border-t pt-2">
-			<div className="-mr-2 flex items-center gap-0.5">
+			<div className="-me-2 flex items-center gap-0.5">
 				<button
 					type="button"
 					aria-expanded={open}
 					aria-controls={bodyId}
 					onClick={toggle}
-					className="text-sm text-fg flex flex-1 items-center gap-2 py-1.5 text-left font-semibold"
+					className="text-sm text-fg flex flex-1 items-center gap-2 py-1.5 text-start font-semibold"
 				>
 					{title}
 					<span
 						aria-hidden="true"
-						className={`bg-ed ease-spring size-[0.45rem] rounded-full transition-transform duration-300 ${changed ? 'scale-100' : 'scale-0'}`}
+						className={`bg-ed ease-out size-[0.45rem] rounded-full transition-transform duration-300 ${changed ? 'scale-100' : 'scale-0'}`}
 					/>
 				</button>
 				{onReset && <ResetButton disabled={!changed} onClick={onReset} />}

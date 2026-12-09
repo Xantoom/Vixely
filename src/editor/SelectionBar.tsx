@@ -21,7 +21,7 @@ function BarButton({
 			type="button"
 			data-tip={shortcut ? `${label} (${shortcut})` : label}
 			onClick={onClick}
-			className="text-sm hover:bg-sunken-2 flex h-8 items-center gap-1.5 rounded-sm px-2.5 font-medium transition-colors"
+			className="text-sm hover:bg-sunken-strong flex h-8 items-center gap-1.5 rounded-sm px-2.5 font-medium transition-colors"
 		>
 			{children}
 			{label}
@@ -84,7 +84,7 @@ export function SelectionBar<T extends Kept>({
 				aria-label={m.selection_clear()}
 				data-tip={`${m.selection_clear()} (Esc)`}
 				onClick={onClear}
-				className="text-fg-faint hover:bg-sunken-2 hover:text-fg grid size-8 place-items-center rounded-sm transition-colors"
+				className="text-fg-faint hover:bg-sunken-strong hover:text-fg grid size-8 place-items-center rounded-sm transition-colors"
 			>
 				<X size={15} aria-hidden="true" />
 			</button>

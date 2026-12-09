@@ -66,7 +66,7 @@ function CoverPreview({ source, cover }: { source: ImageBitmap | null; cover: Au
 		canvas.getContext('2d')?.drawImage(source, 0, 0, canvas.width, canvas.height);
 	}, [source, cover]);
 
-	const box = 'size-16 flex-none rounded-sm bg-sunken-2 object-cover shadow-[0_0_0_1px_var(--x-line)]';
+	const box = 'size-16 flex-none rounded-sm bg-sunken-strong object-cover shadow-[0_0_0_1px_var(--x-line)]';
 	if (typeof cover === 'object' && url) return <img src={url} alt="" className={box} />;
 	if (cover === 'keep' && source) return <canvas ref={canvasRef} className={box} />;
 	return (
@@ -252,7 +252,7 @@ export function ExportPanel({
 						<div className="grid gap-1.5">
 							<FieldRow label={m.info_sample_rate()} htmlFor={rateId}>
 								{info.sampleRates.length === 1 ? (
-									<span className="x-tabular text-right text-sm">
+									<span className="x-tabular text-end text-sm">
 										{formatSampleRate(info.sampleRates[0] ?? 48_000)}
 									</span>
 								) : (
@@ -449,7 +449,7 @@ export function ExportFooter({
 	return (
 		<>
 			{status === 'saving' && (
-				<div className="bg-sunken-2 h-1 overflow-hidden rounded-full" aria-hidden="true">
+				<div className="bg-sunken-strong h-1 overflow-hidden rounded-full" aria-hidden="true">
 					<div
 						className="bg-ed h-full origin-left transition-transform duration-200 motion-reduce:transition-none"
 						style={{ transform: `scaleX(${progress})` }}

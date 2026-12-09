@@ -41,7 +41,7 @@ const CREDITS = [
 
 function credits() {
 	return (
-		<ul className="grid list-disc gap-1 pl-5">
+		<ul className="grid list-disc gap-1 ps-5">
 			{CREDITS.map(([name, url]) => (
 				<li key={name}>
 					<TextLink href={url}>{name}</TextLink>

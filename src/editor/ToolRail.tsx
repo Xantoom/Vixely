@@ -76,7 +76,7 @@ export function Rail({
 	return (
 		<nav
 			aria-label={m.editing_tools()}
-			className="border-line bg-bg flex max-md:border-t max-md:pb-[env(safe-area-inset-bottom,0px)] md:h-full md:flex-col md:border-r"
+			className="border-line bg-bg flex max-md:border-t max-md:pb-[env(safe-area-inset-bottom,0px)] md:h-full md:flex-col md:border-e"
 		>
 			<div
 				ref={ref}
@@ -87,7 +87,7 @@ export function Rail({
 			>
 				<span
 					aria-hidden="true"
-					className={`bg-ed-soft pointer-events-none absolute top-0 left-0 rounded-lg ${moved.current ? 'ease-spring transition-[transform,width,height,opacity] duration-300 motion-reduce:transition-none' : ''} ${mark ? 'opacity-100' : 'opacity-0'}`}
+					className={`bg-ed-soft pointer-events-none absolute top-0 left-0 rounded-lg ${moved.current ? 'ease-out transition-[transform,width,height,opacity] duration-300 motion-reduce:transition-none' : ''} ${mark ? 'opacity-100' : 'opacity-0'}`}
 					style={
 						mark
 							? {
@@ -128,7 +128,7 @@ export function Rail({
 								<Icon
 									strokeWidth={1.75}
 									aria-hidden="true"
-									className="ease-spring size-[1.4rem] transition-transform duration-300 motion-safe:group-hover:-translate-y-px motion-reduce:transition-none"
+									className="ease-out size-[1.4rem] transition-transform duration-300 motion-safe:group-hover:-translate-y-px motion-reduce:transition-none"
 								/>
 								{/* Any language fits: a long name goes on two lines rather than past the rail. */}
 								<span className="max-w-full text-center leading-tight text-balance">
@@ -177,7 +177,7 @@ export function Rail({
 				}}
 				className="group text-xs text-ed-text enabled:hover:bg-ed-soft aria-pressed:bg-ed-soft relative m-1.5 grid min-w-15 flex-none md:mx-1.5 md:mt-0 md:mb-3 justify-items-center gap-1.5 rounded-lg px-1 pt-2.5 pb-2.5 font-semibold transition-colors duration-200 disabled:opacity-55"
 			>
-				<span className="bg-ed text-ed-ink ease-spring grid size-8 place-items-center rounded-md transition-transform duration-300 group-enabled:group-hover:-translate-y-px motion-reduce:transition-none">
+				<span className="bg-ed text-ed-ink ease-out grid size-8 place-items-center rounded-md transition-transform duration-300 group-enabled:group-hover:-translate-y-px motion-reduce:transition-none">
 					<Download strokeWidth={2} aria-hidden="true" className="size-[1.1rem]" />
 				</span>
 				<span className="max-w-full text-center leading-tight text-balance">{TOOL_LABELS.export()}</span>
@@ -215,7 +215,7 @@ export function Panel({
 			data-open={open}
 			// Folded away, nothing in it can be reached by the keyboard or clicked.
 			inert={!open}
-			className={`border-line bg-bg flex h-full min-h-0 flex-col overflow-hidden max-md:border-t md:border-r ${open ? '' : 'max-md:hidden'}`}
+			className={`border-line bg-bg flex h-full min-h-0 flex-col overflow-hidden max-md:border-t md:border-e ${open ? '' : 'max-md:hidden'}`}
 		>
 			<PanelContext value={onClose}>
 				<aside
@@ -253,7 +253,7 @@ export function PanelTitle({
 	return (
 		<div
 			data-panel-title
-			className={`bg-bg border-line sticky top-0 z-10 -mx-5 -mb-1 flex h-14 flex-none items-center gap-1 border-b pr-3 max-md:h-12 ${onBack ? 'pl-2' : 'pl-5'}`}
+			className={`bg-bg border-line sticky top-0 z-10 -mx-5 -mb-1 flex h-14 flex-none items-center gap-1 border-b pe-3 max-md:h-12 ${onBack ? 'ps-2' : 'ps-5'}`}
 		>
 			{onBack && (
 				<IconButton label={m.back()} onClick={onBack}>

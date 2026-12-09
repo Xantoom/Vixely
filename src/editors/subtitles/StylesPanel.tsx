@@ -136,7 +136,7 @@ export function StylesPanel({ title }: { title: string }) {
 								onClick={() => {
 									setChosen(at);
 								}}
-								className="hover:bg-sunken aria-checked:bg-ed-soft group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-sm px-2.5 py-2 text-left"
+								className="hover:bg-sunken aria-checked:bg-ed-soft group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-sm px-2.5 py-2 text-start"
 							>
 								<span className="text-sm truncate" style={{ fontFamily: item.fontname }}>
 									{item.name}
@@ -292,7 +292,7 @@ export function StylesPanel({ title }: { title: string }) {
 									onClick={() => {
 										set({ alignment: String(position) });
 									}}
-									className="bg-sunken hover:bg-sunken-2 aria-checked:bg-ed grid h-8 place-items-center rounded-sm transition-colors"
+									className="bg-sunken hover:bg-sunken-strong aria-checked:bg-ed grid h-8 place-items-center rounded-sm transition-colors"
 								>
 									<span className="bg-fg-muted size-1.5 rounded-full" aria-hidden="true" />
 								</button>

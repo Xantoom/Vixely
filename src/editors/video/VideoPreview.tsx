@@ -488,7 +488,7 @@ export function VideoPlayerBar({
 			time={
 				<>
 					<VideoTime />
-					<span className="bg-line ml-1.5 h-5 w-px flex-none @max-[560px]/player:hidden" aria-hidden="true" />
+					<span className="bg-line ms-1.5 h-5 w-px flex-none @max-[560px]/player:hidden" aria-hidden="true" />
 					<CaptureMenu
 						file={opened.file}
 						doc={picture}

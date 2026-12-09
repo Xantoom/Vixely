@@ -527,8 +527,8 @@ export function ZoomStatus({
 					{size.width} × {size.height} px
 				</span>
 			)}
-			{children && <span className="text-xs text-fg-faint x-tabular ml-4 flex gap-4">{children}</span>}
-			<span className="ml-auto flex items-center gap-1">{comparable && <CompareButtons />}</span>
+			{children && <span className="text-xs text-fg-faint x-tabular ms-4 flex gap-4">{children}</span>}
+			<span className="ms-auto flex items-center gap-1">{comparable && <CompareButtons />}</span>
 		</>
 	);
 }

@@ -61,7 +61,7 @@ export function VolumeControl() {
 		<Popover
 			label={m.volume_listening()}
 			// Above the speaker, centred on it like a tooltip.
-			className="[position-area:top] [position-try-fallbacks:flip-block] py-1.5 pr-3.5 pl-1.5"
+			className="[position-area:top] [position-try-fallbacks:flip-block] py-1.5 pe-3.5 ps-1.5"
 			trigger={(props) => (
 				<IconButton {...props} ref={buttonRef} label={m.volume_title()} className="text-fg-faint">
 					<Icon size={18} aria-hidden="true" />
@@ -88,7 +88,7 @@ export function VolumeControl() {
 					className="x-range w-32"
 					style={{ '--_high': `${percent}%` }}
 				/>
-				<output className="text-sm x-tabular text-fg w-12 text-right whitespace-nowrap">{percent} %</output>
+				<output className="text-sm x-tabular text-fg w-12 text-end whitespace-nowrap">{percent} %</output>
 			</div>
 		</Popover>
 	);

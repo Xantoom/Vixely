@@ -160,7 +160,7 @@ function TrackLine({ file, track, onOpen }: { file: File; track: MuxTrack; onOpe
 				onClick={() => {
 					onOpen(track.key);
 				}}
-				className="hover:bg-sunken -mr-2 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-2 pr-1 pl-2 text-left transition-colors"
+				className="hover:bg-sunken -me-2 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-2 pe-1 ps-2 text-start transition-colors"
 			>
 				<span className={`grid min-w-0 flex-1 gap-0.5 ${track.include ? '' : 'opacity-55'}`}>
 					<span className="flex min-w-0 items-center gap-1.5">
@@ -835,7 +835,7 @@ export function AudioTrackActions({ opened, track }: { opened: OpenedFile; track
 	return (
 		<>
 			{status === 'saving' && (
-				<div className="bg-sunken-2 h-1 overflow-hidden rounded-full" aria-hidden="true">
+				<div className="bg-sunken-strong h-1 overflow-hidden rounded-full" aria-hidden="true">
 					<div
 						className="bg-ed h-full origin-left transition-transform duration-200 motion-reduce:transition-none"
 						style={{ transform: `scaleX(${progress})` }}

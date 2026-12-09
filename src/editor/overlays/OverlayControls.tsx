@@ -60,17 +60,19 @@ export function ColorPicker({
 							onChange(swatch);
 						}}
 						style={{ background: swatch }}
-						className="ease-spring x-touch-target relative size-7 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] transition-transform duration-200 motion-safe:hover:scale-110 aria-checked:shadow-[0_0_0_2px_var(--x-bg),0_0_0_4px_var(--ed)] motion-reduce:transition-none"
+						className="ease-out x-touch-target relative size-7 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] transition-transform duration-200 motion-safe:hover:scale-110 aria-checked:shadow-[0_0_0_2px_var(--x-bg),0_0_0_4px_var(--ed)] motion-reduce:transition-none"
 					/>
 				))}
 				<ColorPopover
 					label={m.color_other()}
 					value={current}
 					onChange={onChange}
-					className={`ease-spring size-7 rounded-full bg-[conic-gradient(#ff3b30,#ffe14d,#34c759,#00c7be,#0a84ff,#bf5af2,#ff3b30)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] transition-transform duration-200 motion-safe:hover:scale-110 aria-expanded:shadow-[0_0_0_2px_var(--x-bg),0_0_0_4px_var(--ed)] ${SWATCHES.includes(current) ? '' : 'shadow-[0_0_0_2px_var(--x-bg),0_0_0_4px_var(--ed)]'}`}
+					// x-lint-ignore raw-colour: a colour wheel
+					className={`ease-out size-7 rounded-full bg-[conic-gradient(#ff3b30,#ffe14d,#34c759,#00c7be,#0a84ff,#bf5af2,#ff3b30)] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.15)] transition-transform duration-200 motion-safe:hover:scale-110 aria-expanded:shadow-[0_0_0_2px_var(--x-bg),0_0_0_4px_var(--ed)] ${SWATCHES.includes(current) ? '' : 'shadow-[0_0_0_2px_var(--x-bg),0_0_0_4px_var(--ed)]'}`}
 				>
 					{!SWATCHES.includes(current) && (
 						<span
+							// x-lint-ignore raw-colour: a ring that stands out on any colour of the wheel
 							className="m-auto block size-3.5 rounded-full shadow-[0_0_0_2px_#fff]"
 							style={{ background: current }}
 							aria-hidden="true"
@@ -250,7 +252,7 @@ export function Arrange({ editing, overlay }: { editing: OverlayEditing; overlay
 							editing.apply((list) => list.filter((candidate) => candidate.id !== overlay.id));
 							select(null);
 						}}
-						className="ml-auto"
+						className="ms-auto"
 					>
 						<Trash2 className="size-5" />
 					</IconButton>

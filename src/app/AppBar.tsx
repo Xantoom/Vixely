@@ -59,7 +59,7 @@ function EditorTabs({ current, from }: { current: MediaKind; from: MediaKind | n
 				{ transform: `translateX(${start.left - target.left}px) scaleX(${start.width / target.width})` },
 				{ transform: 'none' },
 			],
-			{ duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+			{ duration: 280, easing: getComputedStyle(highlight).getPropertyValue('--x-ease-out') || 'ease-out' },
 		);
 		return () => {
 			animation.cancel();
@@ -169,7 +169,7 @@ export function AppBar({ editor, fileName, actions, onSearch, heading, from = nu
 			{heading && <h1 className="sr-only">{heading}</h1>}
 			<div className="flex min-w-0 items-center gap-1">
 				{/* In an editor the mark sits over the tools' rail, centred on it, as large as Export's icon. */}
-				<span className={editor ? 'grid flex-none place-items-center md:-ml-3 md:w-(--rail-w)' : 'contents'}>
+				<span className={editor ? 'grid flex-none place-items-center md:-ms-3 md:w-(--rail-w)' : 'contents'}>
 					<Link
 						to="/"
 						aria-label={m.app_home()}
@@ -185,7 +185,7 @@ export function AppBar({ editor, fileName, actions, onSearch, heading, from = nu
 							<EditorSwitcher current={editor} />
 						</span>
 						{actions && (
-							<span className="ml-0.5 flex min-w-0">
+							<span className="ms-0.5 flex min-w-0">
 								<FileMenu editor={editor} fileName={fileName} unsaved={actions.canUndo} />
 							</span>
 						)}

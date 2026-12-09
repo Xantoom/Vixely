@@ -125,9 +125,9 @@ function LayerList({ editing }: { editing: OverlayEditing }) {
 								select(overlay.id);
 							}
 						}}
-						className="hover:bg-sunken aria-pressed:bg-ed-soft aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)] group flex h-12 cursor-pointer items-center gap-3 rounded-md pr-1 pl-2 transition-[background-color,box-shadow] active:cursor-grabbing"
+						className="hover:bg-sunken aria-pressed:bg-ed-soft aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)] group flex h-12 cursor-pointer items-center gap-3 rounded-md pe-1 ps-2 transition-[background-color,box-shadow] active:cursor-grabbing"
 					>
-						<span className="bg-sunken-2 grid size-8 flex-none place-items-center rounded-sm">
+						<span className="bg-sunken-strong grid size-8 flex-none place-items-center rounded-sm">
 							<LayerThumb overlay={overlay} />
 						</span>
 						<span className="text-sm min-w-0 flex-1 truncate font-medium">{layerName(overlay)}</span>

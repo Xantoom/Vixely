@@ -487,7 +487,7 @@ export function ReportExtras({ report }: { report: MediaReport }) {
 							// Two chapters may share a start and a name.
 							// oxlint-disable-next-line react/no-array-index-key
 							<li key={index} className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-baseline gap-2">
-								<span className="text-xs text-fg-faint x-tabular text-right">{index + 1}</span>
+								<span className="text-xs text-fg-faint x-tabular text-end">{index + 1}</span>
 								<span className="text-sm text-fg break-words">{chapter.name || '–'}</span>
 							</li>
 						))}

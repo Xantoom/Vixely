@@ -88,7 +88,7 @@ function TracksSection({ fileName }: { fileName: string }) {
 							onClick={() => {
 								choose(track.key);
 							}}
-							className="enabled:hover:bg-sunken group grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-3 rounded-sm px-2.5 py-2 text-left disabled:cursor-not-allowed disabled:opacity-45"
+							className="enabled:hover:bg-sunken group grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-3 rounded-sm px-2.5 py-2 text-start disabled:cursor-not-allowed disabled:opacity-45"
 						>
 							<span className="size-4 rounded-full shadow-[inset_0_0_0_1.5px_var(--x-line-strong)] group-aria-checked:shadow-[inset_0_0_0_5px_var(--ed)]" />
 							<span className="grid min-w-0">
@@ -359,7 +359,7 @@ export function TimingPanel() {
 					].map(({ id, cue, target, index }) => (
 						<div key={id} className="grid gap-1.5">
 							<p className="text-sm text-fg-muted line-clamp-1">
-								<span className="text-fg-faint x-tabular mr-2 text-xs">
+								<span className="text-fg-faint x-tabular me-2 text-xs">
 									{formatPreciseTime(cue.start / 1000)}
 								</span>
 								{cueLabel(cue, doc.format).replace(/\n/g, ' ')}

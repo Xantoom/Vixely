@@ -24,7 +24,7 @@ export function UpdateButton() {
 				onClick={() => {
 					setAsking(true);
 				}}
-				className="mr-1 h-8 flex-none gap-1.5 px-3 whitespace-nowrap max-lg:w-8 max-lg:px-0"
+				className="me-1 h-8 flex-none gap-1.5 px-3 whitespace-nowrap max-lg:w-8 max-lg:px-0"
 			>
 				<RefreshCw className="size-4 flex-none" aria-hidden="true" />
 				<span className="max-lg:hidden">{m.app_update_short()}</span>

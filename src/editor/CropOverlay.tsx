@@ -124,6 +124,7 @@ export function CropOverlay({ crop, scale, bounds, ratio, onChange, onEnd }: Cro
 			<div className="pointer-events-none absolute inset-0 bg-black/50" style={{ clipPath: scrimClip }} />
 			<div className="absolute touch-none outline-[1.5px] outline-white" style={frame}>
 				<div
+					// x-lint-ignore raw-colour: the thirds grid is drawn over any picture
 					className="absolute inset-0 cursor-move bg-[linear-gradient(to_right,transparent_33.2%,rgb(255_255_255/0.35)_33.2%,rgb(255_255_255/0.35)_33.5%,transparent_33.5%,transparent_66.5%,rgb(255_255_255/0.35)_66.5%,rgb(255_255_255/0.35)_66.8%,transparent_66.8%),linear-gradient(to_bottom,transparent_33.2%,rgb(255_255_255/0.35)_33.2%,rgb(255_255_255/0.35)_33.5%,transparent_33.5%,transparent_66.5%,rgb(255_255_255/0.35)_66.5%,rgb(255_255_255/0.35)_66.8%,transparent_66.8%)]"
 					onPointerDown={(event) => {
 						start(event, 'move');

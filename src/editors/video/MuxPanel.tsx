@@ -128,7 +128,7 @@ export function MuxFooter({
 	return (
 		<>
 			{status === 'saving' && (
-				<div className="bg-sunken-2 h-1 overflow-hidden rounded-full" aria-hidden="true">
+				<div className="bg-sunken-strong h-1 overflow-hidden rounded-full" aria-hidden="true">
 					<div
 						className="bg-ed h-full origin-left transition-transform duration-200 motion-reduce:transition-none"
 						style={{ transform: `scaleX(${progress})` }}

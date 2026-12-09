@@ -140,7 +140,7 @@ function Thumbnail({
 		<canvas
 			ref={ref}
 			style={layout ? { aspectRatio: `${layout.width} / ${layout.height}` } : undefined}
-			className="bg-sunken-2 block h-auto w-full rounded-sm"
+			className="bg-sunken-strong block h-auto w-full rounded-sm"
 		/>
 	);
 }
@@ -411,7 +411,7 @@ export function FramesPanel({ engine, fileName }: { engine: GifEngine; fileName:
 							label={m.frame_delete()}
 							onClick={remove}
 							disabled={chosen.length >= keys.length}
-							className="ml-auto"
+							className="ms-auto"
 						>
 							<Trash2 className="size-5" />
 						</IconButton>
@@ -555,7 +555,7 @@ export function FramesPanel({ engine, fileName }: { engine: GifEngine; fileName:
 							onClick={(event) => {
 								pick(frame, event);
 							}}
-							className={`group hover:bg-sunken aria-selected:bg-ed-soft aria-selected:shadow-[inset_0_0_0_1.5px_var(--ed)] grid content-start gap-1 rounded-md p-1 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_96px] ${several && shown === index ? 'outline-ed outline-2 outline-offset-1' : ''}`}
+							className={`group hover:bg-sunken aria-selected:bg-ed-soft aria-selected:shadow-[inset_0_0_0_1.5px_var(--ed)] grid content-start gap-1 rounded-md p-1 text-start transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_96px] ${several && shown === index ? 'outline-ed outline-2 outline-offset-1' : ''}`}
 						>
 							<Thumbnail engine={engine} frame={frame} composer={composer} />
 							<span className="text-xs text-fg-faint group-aria-selected:text-fg-muted x-tabular flex justify-between px-0.5">

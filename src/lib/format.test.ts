@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getLocale, overwriteGetLocale } from '@/paraglide/runtime.js';
 import {
 	formatBitrate,
 	formatBytes,
@@ -39,6 +40,17 @@ describe('format', () => {
 	it('formats ruler clocks', () => {
 		expect(formatClock(64)).toBe('1:04');
 		expect(formatClock(3730)).toBe('1:02:10');
+	});
+
+	it('writes decimals as the language does, and reads them back', () => {
+		const before = getLocale();
+		overwriteGetLocale(() => 'fr');
+		try {
+			expect(formatPreciseTime(4.25)).toBe('0:04,250');
+			expect(parseTime('0:04,250')).toBe(4.25);
+		} finally {
+			overwriteGetLocale(() => before);
+		}
 	});
 
 	it('formats and reads millisecond times', () => {

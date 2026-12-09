@@ -567,7 +567,7 @@ function Outcome({ upright }: { upright: Size }) {
 					<div key={row.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
 						<dt className="text-sm text-fg-muted">{row.label}</dt>
 						<dd
-							className={`x-tabular text-sm text-right ${row.tone === 'danger' ? 'text-danger' : 'text-fg'}`}
+							className={`x-tabular text-sm text-end ${row.tone === 'danger' ? 'text-danger' : 'text-fg'}`}
 						>
 							{row.value}
 						</dd>

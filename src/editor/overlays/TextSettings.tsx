@@ -182,7 +182,7 @@ export function TextStyles({ onAdd }: { onAdd: (style: TextStyleId) => void }) {
 						onClick={() => {
 							onAdd(style);
 						}}
-						className="bg-sunken hover:bg-sunken-2 ease-spring grid h-16 place-items-center rounded-md px-2 transition-[background-color,transform] duration-200 motion-safe:active:scale-[0.97] motion-reduce:transition-none"
+						className="bg-sunken hover:bg-sunken-strong ease-out grid h-16 place-items-center rounded-md px-2 transition-[background-color,transform] duration-200 motion-safe:active:scale-[0.97] motion-reduce:transition-none"
 					>
 						<span
 							className="truncate text-md leading-none"

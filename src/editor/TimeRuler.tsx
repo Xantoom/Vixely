@@ -1,6 +1,6 @@
 import { type PointerEvent as ReactPointerEvent, useRef } from 'react';
 import type { Range } from '@/document/timemap';
-import { formatClock } from '@/lib/format';
+import { decimalMark, formatClock } from '@/lib/format';
 import { useBoxSize } from '@/ui/use-box-size';
 
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
@@ -18,7 +18,7 @@ function rulerStep(span: number, width: number): number {
 function label(time: number, step: number): string {
 	if (step >= 1) return formatClock(time);
 	const tenths = Math.round(time * 10);
-	return `${formatClock(Math.floor(tenths / 10))}.${tenths % 10}`;
+	return `${formatClock(Math.floor(tenths / 10))}${decimalMark()}${tenths % 10}`;
 }
 
 /**
@@ -63,6 +63,7 @@ export function TimeRuler({ view, onSeek }: { view: Range; onSeek?: (time: numbe
 			{ticks.map((t) => (
 				<span
 					key={t}
+					// x-lint-ignore one-way: time runs left to right in every language
 					className="border-line-strong absolute top-0 h-full border-l pl-1 leading-none whitespace-nowrap"
 					style={{ left: `${((t - view.start) / span) * 100}%` }}
 				>

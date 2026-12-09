@@ -3,7 +3,7 @@
  * grounds, text, status colours, type (Geist, Geist Mono), radii, focus ring, selection and scrollbars.
  *
  * Colours go by the design system's names (`bg-raised`, `text-fg-muted`, `border-line`) through its Tailwind bridge;
- * below are only the colours Vixely adds: recessed fills, tooltips and one colour per media type.
+ * below is only what Vixely adds: one colour per media type.
  * The chrome is neutral and flat; colour only carries meaning. Each media type owns one colour, used wherever
  * that media type appears and on what is active in its editor (the playhead, the chosen tool, the primary action).
  * The media itself is the only vivid thing on screen.
@@ -23,20 +23,6 @@
 @import 'xantoom-design/tailwind.css';
 
 :root {
-	/* Behind the media: a step below the ground. */
-	--canvas: light-dark(color-mix(in oklab, var(--x-bg) 97%, black), color-mix(in oklab, var(--x-bg) 55%, black));
-	/*
-	 * Recessed fills (a segmented control's track, a search field, a hovered row), then a deeper one. What floats or
-	 * takes input (menus, dialogs, fields, the selected pill) sits on --x-raised (bg-raised).
-	 */
-	--sunken: color-mix(in oklab, var(--x-bg) 95%, var(--x-fg));
-	--sunken-2: color-mix(in oklab, var(--x-bg) 90%, var(--x-fg));
-	--track-base: var(--x-line-strong);
-	/* Tooltips: dark in both themes, lifted off the page in the dark one. */
-	--tip-bg: light-dark(#1d1d20, #0b0b0c);
-	--tip-ink: #f3f3f5;
-	--tip-line: light-dark(transparent, #34343a);
-
 	--video-1: light-dark(#2f5bff, #5c86ff);
 	--video-ink: light-dark(#ffffff, #0a0d16);
 	--video-text: light-dark(#2448e6, #8eabff);
@@ -61,14 +47,6 @@
 	--ed: var(--x-fg);
 	--ed-ink: var(--x-bg);
 	--ed-text: var(--x-fg);
-}
-
-:root[data-theme='light'] {
-	color-scheme: light;
-}
-
-:root[data-theme='dark'] {
-	color-scheme: dark;
 }
 
 [data-media='video'] {
@@ -102,7 +80,7 @@
 }
 
 [data-media='batch'] {
-	--ed: var(--sunken-2);
+	--ed: var(--x-sunken-strong);
 	--ed-ink: var(--x-fg);
 	--ed-text: var(--x-fg);
 }
@@ -124,14 +102,10 @@
 }
 
 @theme inline {
-	/* Motion: a spring for things that pop; things that slide use the design system's ease-out. */
-	--ease-spring: cubic-bezier(0.3, 1.35, 0.45, 1);
-
-	--color-canvas: var(--canvas);
-	--color-sunken: var(--sunken);
-	--color-sunken-2: var(--sunken-2);
-	--color-tip: var(--tip-bg);
-	--color-tip-ink: var(--tip-ink);
+	/* Names the design system's Tailwind bridge does not carry yet. */
+	--color-stage: var(--x-stage);
+	--color-sunken: var(--x-sunken);
+	--color-sunken-strong: var(--x-sunken-strong);
 	--color-ed: var(--ed);
 	--color-ed-ink: var(--ed-ink);
 	--color-ed-text: var(--ed-text);
@@ -191,9 +165,7 @@
 /* The picture on the stage: lifted off it on larger screens, edge to edge on a phone. */
 @media (width >= 48rem) {
 	.stage-picture {
-		box-shadow:
-			0 1px 3px rgb(0 0 0 / 0.18),
-			0 12px 40px -12px rgb(0 0 0 / 0.35);
+		box-shadow: var(--x-shadow-lg);
 	}
 }
 

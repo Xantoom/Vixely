@@ -114,7 +114,7 @@ function EditorTabs() {
 							choose(id);
 						}}
 						onKeyDown={onKeyDown}
-						className="text-sm flex items-center gap-2.5 rounded-full py-1.5 pr-4 pl-1.5 font-semibold shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow] duration-150 hover:bg-[var(--sunken)] aria-selected:bg-[var(--sunken)] aria-selected:shadow-[inset_0_0_0_1.5px_var(--ed)]"
+						className="text-sm flex items-center gap-2.5 rounded-full py-1.5 pe-4 ps-1.5 font-semibold shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow] duration-150 hover:bg-[var(--x-sunken)] aria-selected:bg-[var(--x-sunken)] aria-selected:shadow-[inset_0_0_0_1.5px_var(--ed)]"
 					>
 						<Tile kind={id} className="!rounded-full" />
 						{copy.editors[id].title}

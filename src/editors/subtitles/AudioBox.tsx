@@ -305,7 +305,7 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 		<IconButton
 			label={m.subs_play_before()}
 			size={small ? 'sm' : 'md'}
-			className="enabled:hover:bg-sunken-2!"
+			className="enabled:hover:bg-sunken-strong!"
 			disabled={!cue}
 			onClick={() => {
 				if (cue) playRange(Math.max(0, cue.start / 1000 - AROUND), cue.start / 1000);
@@ -318,7 +318,7 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 		<IconButton
 			label={m.subs_play_line()}
 			size={small ? 'sm' : 'md'}
-			className="enabled:hover:bg-sunken-2!"
+			className="enabled:hover:bg-sunken-strong!"
 			disabled={!cue}
 			onClick={() => {
 				if (cue) playRange(cue.start / 1000, cue.end / 1000);
@@ -331,7 +331,7 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 		<IconButton
 			label={m.subs_play_after()}
 			size={small ? 'sm' : 'md'}
-			className="enabled:hover:bg-sunken-2!"
+			className="enabled:hover:bg-sunken-strong!"
 			disabled={!cue}
 			onClick={() => {
 				if (cue) playRange(cue.end / 1000, cue.end / 1000 + AROUND);
@@ -374,7 +374,7 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 					// after the line takes the place of the frame buttons, the line itself goes right.
 					around={[playBefore(true), playAfter(true)]}
 				>
-					<div className="mr-1.5 flex @max-[560px]/player:hidden">{lineButtons}</div>
+					<div className="me-1.5 flex @max-[560px]/player:hidden">{lineButtons}</div>
 					<span className="hidden @max-[560px]/player:flex">{playLine(true)}</span>
 					<VolumeControl />
 					<AudioTrackMenu />

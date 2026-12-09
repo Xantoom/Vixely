@@ -15,6 +15,7 @@ function ClipHead({ poster }: { poster: ImageBitmap }) {
 		canvas.width = Math.round((poster.width / poster.height) * 96);
 		canvas.getContext('2d')?.drawImage(poster, 0, 0, canvas.width, canvas.height);
 	}, [poster]);
+	// x-lint-ignore one-way: time runs left to right in every language
 	return <canvas ref={ref} className="h-full w-auto rounded-l-sm" />;
 }
 

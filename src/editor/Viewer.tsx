@@ -40,7 +40,7 @@ function FromVideo({ kind }: { kind: MediaKind }) {
 			onClick={() => {
 				openFrom('video', kind);
 			}}
-			className="hover:bg-sunken border-line-strong grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors"
+			className="hover:bg-sunken border-line-strong grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border px-4 py-3 text-start transition-colors"
 		>
 			<Tile kind="video" size="lg" />
 			<span className="grid min-w-0">

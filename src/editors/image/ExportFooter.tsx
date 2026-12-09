@@ -188,7 +188,7 @@ export function ExportFooter({ source, file, photo, batch, onStatus, onRunning }
 				</p>
 			)}
 			{batch && status === 'saving' && (
-				<div className="bg-sunken-2 h-1 overflow-hidden rounded-full" aria-hidden="true">
+				<div className="bg-sunken-strong h-1 overflow-hidden rounded-full" aria-hidden="true">
 					<div
 						className="bg-ed h-full origin-left transition-transform duration-300 motion-reduce:transition-none"
 						style={{ transform: `scaleX(${progress.done / Math.max(progress.total, 1)})` }}

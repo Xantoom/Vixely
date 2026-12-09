@@ -32,7 +32,7 @@ export function CapturePopover({
 					data-tip={props['aria-expanded'] ? undefined : m.capture_menu()}
 					disabled={busy}
 					// The icon sits as far from the line before it as the time does.
-					className="text-fg-faint hover:bg-sunken hover:text-fg aria-expanded:bg-sunken aria-expanded:text-fg -ml-1.5 grid size-10 flex-none place-items-center rounded-md transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 max-md:ml-0"
+					className="text-fg-faint hover:bg-sunken hover:text-fg aria-expanded:bg-sunken aria-expanded:text-fg -ms-1.5 grid size-10 flex-none place-items-center rounded-md transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 max-md:ms-0"
 				>
 					<Camera size={17} aria-hidden="true" />
 				</button>
@@ -87,7 +87,7 @@ function CapturePanel({
 							close();
 							onRun(source, action);
 						}}
-						className="text-sm hover:bg-sunken-2 focus-visible:bg-sunken-2 flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left whitespace-nowrap transition-colors duration-100 outline-none"
+						className="text-sm hover:bg-sunken-strong focus-visible:bg-sunken-strong flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-start whitespace-nowrap transition-colors duration-100 outline-none"
 					>
 						<Icon className="text-fg-muted size-4 flex-none" aria-hidden="true" />
 						{label}

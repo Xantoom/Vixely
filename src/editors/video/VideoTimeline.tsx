@@ -217,7 +217,7 @@ function Lanes({ file, aspect, cutting }: { file: File; aspect: number; cutting:
 			{outside.map((range) => (
 				<div
 					key={range.start}
-					className="bg-canvas/70 pointer-events-none absolute inset-y-0"
+					className="bg-stage/70 pointer-events-none absolute inset-y-0"
 					style={rangeBox(range, view)}
 				/>
 			))}
@@ -225,7 +225,7 @@ function Lanes({ file, aspect, cutting }: { file: File; aspect: number; cutting:
 				isVisible(removed, view) ? (
 					<div
 						key={`${removed.start}-${removed.end}`}
-						className="bg-canvas/70 absolute inset-y-0 bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_srgb,var(--x-fg)_12%,transparent)_6px_7px)] shadow-[inset_1px_0_0_var(--x-line-strong),inset_-1px_0_0_var(--x-line-strong)]"
+						className="bg-stage/70 absolute inset-y-0 bg-[repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_srgb,var(--x-fg)_12%,transparent)_6px_7px)] shadow-[inset_1px_0_0_var(--x-line-strong),inset_-1px_0_0_var(--x-line-strong)]"
 						style={rangeBox(removed, view)}
 					>
 						{cutting && (

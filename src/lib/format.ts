@@ -7,10 +7,14 @@ export function groupDigits(value: number): string {
 	return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, THIN_SPACE);
 }
 
+/** What the language writes between a number and its decimals. */
+export function decimalMark(): string {
+	return getLocale() === 'fr' ? ',' : '.';
+}
+
 /** A number with a fixed count of decimals, written as the language writes them: `0.5`, `0,5`. */
 export function decimal(value: number, digits: number): string {
-	const text = value.toFixed(digits);
-	return getLocale() === 'fr' ? text.replace('.', ',') : text;
+	return value.toFixed(digits).replace('.', decimalMark());
 }
 
 /**
@@ -74,14 +78,14 @@ export function formatClock(seconds: number): string {
 
 /**
  * Millisecond time, for audio where there are no frames: `0:04.250`, `12:30.000`, `1:02:10.500`.
- * Rounded to the millisecond first, so 59.9996 reads `1:00.000` rather than `0:60.000`.
+ * French writes `0:04,250`. Rounded to the millisecond first, so 59.9996 reads `1:00.000` rather than `0:60.000`.
  */
 export function formatPreciseTime(seconds: number, like?: number): string {
 	const ms = Math.round(Math.max(0, seconds) * 1000);
 	const whole = Math.floor(ms / 1000);
 	const h = Math.floor(whole / 3600);
 	const mm = Math.floor(whole / 60) % 60;
-	const ss = `${String(whole % 60).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
+	const ss = `${String(whole % 60).padStart(2, '0')}${decimalMark()}${String(ms % 1000).padStart(3, '0')}`;
 	// Written as long as `like` would be, so a time shown beside a length keeps its width.
 	const longest = like === undefined ? 0 : Math.round(Math.max(0, like) * 1000);
 	if (h > 0 || longest >= 3_600_000) return `${h}:${String(mm).padStart(2, '0')}:${ss}`;

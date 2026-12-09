@@ -22,7 +22,7 @@ export function BrandLogo({ logo, size = 28 }: { logo: LogoId; size?: number }) 
 	if (logo === 'email' || logo === 'square' || logo === 'uhd' || logo === 'web') {
 		return (
 			<span
-				className={`${tile} bg-sunken-2 text-fg-muted shadow-[inset_0_0_0_1px_var(--x-line-strong)]`}
+				className={`${tile} bg-sunken-strong text-fg-muted shadow-[inset_0_0_0_1px_var(--x-line-strong)]`}
 				style={{ width: size, height: size }}
 				aria-hidden="true"
 			>
@@ -42,6 +42,7 @@ export function BrandLogo({ logo, size = 28 }: { logo: LogoId; size?: number }) 
 		return (
 			<span
 				className={`${tile} font-bold text-white`}
+				// x-lint-ignore raw-colour: Slack's own colour
 				style={{ width: size, height: size, background: '#4A154B', fontSize: size * 0.56 }}
 				aria-hidden="true"
 			>
@@ -53,6 +54,7 @@ export function BrandLogo({ logo, size = 28 }: { logo: LogoId; size?: number }) 
 		return (
 			<span
 				className={`${tile} font-bold text-white`}
+				// x-lint-ignore raw-colour: LinkedIn's own colour
 				style={{ width: size, height: size, background: '#0A66C2', fontSize: size * 0.5 }}
 				aria-hidden="true"
 			>

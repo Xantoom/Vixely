@@ -218,7 +218,7 @@ export function EditBox() {
 			className="@container/edit bg-raised flex h-full min-h-0 flex-col gap-2.5 rounded-lg p-3 shadow-[inset_0_0_0_1px_var(--x-line)] max-lg:rounded-none max-lg:shadow-none"
 		>
 			<div className="flex flex-wrap items-end gap-x-2 gap-y-2">
-				<p className="text-sm mr-1 grid h-8 items-center font-semibold whitespace-nowrap @max-[480px]/edit:mr-auto">
+				<p className="text-sm me-1 grid h-8 items-center font-semibold whitespace-nowrap @max-[480px]/edit:me-auto">
 					{index >= 0 ? m.subs_line_title({ number: index + 1 }) : m.subs_line_none()}
 				</p>
 				{/* In a narrow box the times take a row of their own under the title and the buttons. */}

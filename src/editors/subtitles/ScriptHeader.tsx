@@ -64,7 +64,7 @@ function CommitText({
 					<IconButton
 						label={m.subs_head_remove({ name: label })}
 						onClick={onRemove}
-						className="-my-1.5 -mr-2"
+						className="-my-1.5 -me-2"
 					>
 						<X size={14} aria-hidden="true" />
 					</IconButton>
@@ -199,7 +199,7 @@ export function ScriptHeaderSection() {
 						onChange={(key) => {
 							save([...entries, { key, value: '' }]);
 						}}
-						buttonClassName="text-sm text-fg-faint -ml-2 justify-self-start px-2 font-medium"
+						buttonClassName="text-sm text-fg-faint -ms-2 justify-self-start px-2 font-medium"
 					>
 						<span className="flex items-center gap-2">
 							<Plus size={16} aria-hidden="true" />
