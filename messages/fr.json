@@ -213,6 +213,8 @@
 	"system_audio_codecs": "Codecs audio",
 	"system_decode": "Décodage",
 	"system_encode": "Encodage",
+	"system_feature": "Fonctionnalité",
+	"system_status": "État",
 	"system_codec": "Codec",
 	"system_checking": "Vérification…",
 	"feature_webcodecs": "WebCodecs",

@@ -1,8 +1,10 @@
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { StatusPage } from 'xantoom-design/react';
 import { GlobalDrop } from '@/app/GlobalDrop';
 import { usePageHead } from '@/app/head';
 import { LocaleContext, useRootLocale } from '@/app/locale';
+import { SiteFooter } from '@/app/SiteFooter';
 import { SiteHeader } from '@/app/SiteHeader';
 import { EDITOR_ORDER, EDITORS } from '@/editors/registry';
 import { m } from '@/paraglide/messages.js';
@@ -23,27 +25,22 @@ function NotFound() {
 	return (
 		<div className="flex min-h-full flex-col">
 			<SiteHeader />
-			<main className="mx-auto grid w-full max-w-[44rem] flex-1 content-center gap-6 px-[clamp(1rem,4vw,2.5rem)] py-16">
-				<p className="text-fg-faint text-5xl font-bold">404</p>
-				<h1 className="text-3xl font-bold">{m.not_found_title()}</h1>
-				<p className="text-md text-fg-faint">{m.not_found_text()}</p>
-				<ul className="border-line grid border-t">
+			<StatusPage code="404" title={m.not_found_title()} text={m.not_found_text()}>
+				<ul className="x-list mb-2 w-[min(24rem,calc(100vw-3rem))] text-start">
 					{EDITOR_ORDER.map((kind) => (
-						<li key={kind} className="border-line border-b">
-							<Link
-								to={EDITORS[kind].path}
-								className="text-sm hover:bg-sunken -mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 font-medium transition-colors"
-							>
+						<li key={kind}>
+							<Link to={EDITORS[kind].path}>
 								<Tile kind={kind} size="sm" />
 								{EDITORS[kind].label()}
 							</Link>
 						</li>
 					))}
 				</ul>
-				<Link to="/" className="text-sm justify-self-start underline underline-offset-[3px]">
+				<Link to="/" className="x-button">
 					{m.back_home()}
 				</Link>
-			</main>
+			</StatusPage>
+			<SiteFooter />
 		</div>
 	);
 }

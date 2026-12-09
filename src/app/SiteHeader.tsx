@@ -22,30 +22,27 @@ export function SiteHeader() {
 		['faq', copy.nav.faq],
 	] as const;
 	return (
-		<header className="border-line sticky top-0 z-30 border-b bg-bg">
-			<div className="mx-auto flex h-16 w-full max-w-[76rem] items-center gap-4 px-[clamp(1rem,4vw,2.5rem)] lg:gap-6">
-				<Link
-					to="/"
-					aria-label={m.app_home()}
-					className="hover:bg-sunken -ml-1.5 flex h-10 items-center gap-2.5 rounded-md px-1.5 transition-colors"
-				>
+		<header className="x-site-header">
+			<div className="x-container">
+				<Link to="/" aria-label={m.app_home()} className="x-site-name">
 					<LogoMark size={30} />
-					<span className="text-md font-bold">Vixely</span>
+					<span translate="no">Vixely</span>
 				</Link>
-				<nav aria-label={copy.nav.label} className="flex gap-5 max-md:hidden lg:gap-6">
+				<nav aria-label={copy.nav.label}>
 					{sections.map(([hash, label]) => (
+						// A part of the home page, not a page: the router's "current" look would stay on after scrolling away.
 						<Link
 							key={hash}
 							to="/"
 							hash={hash}
-							className="text-sm text-fg-muted hover:text-fg flex h-10 items-center font-medium whitespace-nowrap transition-colors"
+							activeOptions={{ includeHash: true }}
+							className="x-navlink aria-[current=page]:not-hover:bg-transparent aria-[current=page]:not-hover:text-fg-muted"
 						>
 							{label}
 						</Link>
 					))}
 				</nav>
-				<div className="flex-1" />
-				<div className="flex items-center gap-1.5">
+				<div data-end="">
 					<UpdateButton />
 					{installable && (
 						<IconButton
@@ -59,40 +56,30 @@ export function SiteHeader() {
 					)}
 					<LanguageMenu />
 					<ThemeMenu />
-					<span className="inline-flex md:hidden">
-						<DsMenu
-							label={copy.nav.label}
-							className="min-w-44"
-							trigger={(props) => (
-								<button
-									{...props}
-									type="button"
-									aria-label={copy.nav.label}
-									data-tip={props['aria-expanded'] ? undefined : copy.nav.label}
-									className="text-fg-muted hover:bg-sunken hover:text-fg aria-expanded:bg-sunken aria-expanded:text-fg x-touch-target relative grid h-10 min-w-10 place-items-center rounded-lg transition-colors duration-150"
-								>
-									<MenuIcon className="size-5" aria-hidden="true" />
-								</button>
-							)}
-						>
-							{sections.map(([hash, label]) => (
-								<DsMenuItem
-									key={hash}
-									onSelect={() => {
-										void navigate({ to: '/', hash });
-									}}
-								>
-									{label}
-								</DsMenuItem>
-							))}
-						</DsMenu>
-					</span>
-					<OpenFileButton
-						reading={copy.reading}
-						className="text-sm ml-1.5 h-10 rounded-md px-4 max-sm:hidden"
+					<DsMenu
+						label={copy.nav.label}
+						className="min-w-44"
+						trigger={(props) => (
+							<IconButton {...props} data-menu="" label={copy.nav.label}>
+								<MenuIcon className="size-5" aria-hidden="true" />
+							</IconButton>
+						)}
 					>
-						{copy.nav.open}
-					</OpenFileButton>
+						{sections.map(([hash, label]) => (
+							<DsMenuItem
+								key={hash}
+								onSelect={() => {
+									void navigate({ to: '/', hash });
+								}}
+							>
+								{label}
+							</DsMenuItem>
+						))}
+					</DsMenu>
+					{/* On phones the page's own drop zone is the way in. */}
+					<span className="ms-1.5 max-sm:hidden">
+						<OpenFileButton reading={copy.reading}>{copy.nav.open}</OpenFileButton>
+					</span>
 				</div>
 			</div>
 		</header>

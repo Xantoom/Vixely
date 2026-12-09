@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Link2, Sparkles } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { EDITOR_ORDER, EDITORS, type MediaKind } from '@/editors/registry';
 import { type OpenError, useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
@@ -43,7 +43,6 @@ export function DropZone({
 	const reading = useSession((state) => state.reading);
 	const error = useSession((state) => state.error);
 	const navigate = useNavigate();
-	const inputRef = useRef<HTMLInputElement>(null);
 
 	const [address, setAddress] = useState('');
 	const [downloading, setDownloading] = useState(false);
@@ -70,41 +69,19 @@ export function DropZone({
 
 	return (
 		<div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-			<div
-				role="button"
-				tabIndex={0}
-				aria-describedby={error ? 'drop-error' : undefined}
-				onClick={() => inputRef.current?.click()}
-				onKeyDown={(event) => {
-					if (event.key === 'Enter' || event.key === ' ') {
-						event.preventDefault();
-						inputRef.current?.click();
-					}
-				}}
-				className={`group grid w-full place-content-center justify-items-center gap-3 rounded-lg border-[1.5px] border-dashed px-5 text-center transition-colors duration-150 ${
-					large
-						? 'min-h-[clamp(20rem,52vh,34rem)] py-12'
-						: compact
-							? 'min-h-[clamp(14rem,34vh,22rem)] py-8'
-							: 'min-h-60 py-8'
-				} border-line-strong bg-raised hover:border-fg-muted`}
+			{/* Dropped files, folders included, are taken anywhere in the window (GlobalDrop): a press here chooses them. */}
+			<label
+				className={`x-dropzone not-hover:bg-raised content-center ${
+					large ? 'min-h-[clamp(20rem,52vh,34rem)]' : compact ? 'min-h-[clamp(14rem,34vh,22rem)]' : 'min-h-60'
+				}`}
 			>
 				{/* In an editor, its own kind of file; on the home page, every kind. Others still open. */}
-				<span className="flex gap-1.5" aria-hidden="true">
-					{(prefer ? [prefer] : EDITOR_ORDER).map((kind, index) => (
-						<Tile
-							key={kind}
-							kind={kind}
-							size="lg"
-							className={`transition-transform duration-200 ${
-								index % 2 === 0
-									? 'motion-safe:group-hover:-translate-y-[3px]'
-									: 'motion-safe:group-hover:translate-y-[3px]'
-							}`}
-						/>
+				<span className="mb-2 flex gap-1.5" aria-hidden="true">
+					{(prefer ? [prefer] : EDITOR_ORDER).map((kind) => (
+						<Tile key={kind} kind={kind} size="lg" />
 					))}
 				</span>
-				<span className="mt-1.5 text-md font-semibold">
+				<strong>
 					{reading ?? (
 						<>
 							<span className="pointer-coarse:hidden">{m.drop_title()}</span>
@@ -112,25 +89,23 @@ export function DropZone({
 							<span className="hidden pointer-coarse:inline">{m.drop_tap()}</span>
 						</>
 					)}
-				</span>
+				</strong>
 				{!reading && (
-					<span className="text-fg-faint text-sm pointer-coarse:hidden">
+					<span className="pointer-coarse:hidden">
 						{m.drop_or()}{' '}
 						<span className="text-fg underline underline-offset-[3px]">{m.drop_choose()}</span>
 					</span>
 				)}
 				<input
-					ref={inputRef}
 					type="file"
 					multiple
-					className="hidden"
-					tabIndex={-1}
+					aria-describedby={error ? 'drop-error' : undefined}
 					onChange={(event) => {
 						void openFiles([...(event.target.files ?? [])]);
 						event.target.value = '';
 					}}
 				/>
-			</div>
+			</label>
 			<div className="flex flex-wrap gap-2">
 				<form
 					className="flex min-w-[min(16rem,100%)] flex-1 gap-2"
@@ -139,19 +114,19 @@ export function DropZone({
 						if (address.trim()) void download(async () => fetchFile(address));
 					}}
 				>
-					<label className="border-control-border bg-raised focus-within:border-fg-faint flex h-10 min-w-0 flex-1 items-center gap-2 rounded-md border px-3 transition-colors">
-						<Link2 className="text-fg-faint size-[1.1rem] flex-none" aria-hidden="true" />
-						<span className="sr-only">{m.url_label()}</span>
+					<span className="x-search min-w-0 flex-1">
+						<Link2 aria-hidden="true" />
 						<input
 							type="url"
+							className="x-input"
+							aria-label={m.url_label()}
 							value={address}
 							placeholder={m.url_placeholder()}
 							onChange={(event) => {
 								setAddress(event.target.value);
 							}}
-							className="text-sm placeholder:text-fg-faint min-w-0 flex-1 bg-transparent outline-none"
 						/>
-					</label>
+					</span>
 					<Button
 						type="submit"
 						busy={downloading}

@@ -23,7 +23,7 @@ export function SitePage({ content }: { content: PageContent }) {
 	return (
 		<div className="flex min-h-full flex-col">
 			<SiteHeader />
-			<main className="mx-auto grid w-full max-w-[76rem] flex-1 content-start px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(3rem,7vw,5rem)]">
+			<main className="x-container grid flex-1 content-start pt-[clamp(3rem,7vw,5rem)]">
 				<article className="grid max-w-[68ch] gap-10">
 					<header className="grid gap-3">
 						<h1 className="x-display">{content.title}</h1>

@@ -20,28 +20,30 @@ function CodecTable({ title, codecs }: { title: string; codecs: CodecSupport[] }
 	return (
 		<section className="grid content-start gap-4">
 			<h2 className="text-xl font-bold">{title}</h2>
-			<table className="text-sm w-full border-collapse">
-				<thead>
-					<tr className="text-sm text-fg-faint border-line border-b text-left">
-						<th className="py-2 pr-3 font-medium">{m.system_codec()}</th>
-						<th className="py-2 pr-3 font-medium">{m.system_decode()}</th>
-						<th className="py-2 font-medium">{m.system_encode()}</th>
-					</tr>
-				</thead>
-				<tbody>
-					{codecs.map((codec) => (
-						<tr key={codec.codec} className="border-line border-b">
-							<td className="py-2.5 pr-3">{codecName(codec.codec)}</td>
-							<td className="py-2.5 pr-3">
-								<State ok={codec.decode} vixely={codec.decodedByVixely} />
-							</td>
-							<td className="py-2.5">
-								<State ok={codec.encode} vixely={codec.encodedByVixely} />
-							</td>
+			<div className="x-table-scroll" role="region" aria-label={title} tabIndex={0}>
+				<table className="x-table">
+					<thead>
+						<tr>
+							<th scope="col">{m.system_codec()}</th>
+							<th scope="col">{m.system_decode()}</th>
+							<th scope="col">{m.system_encode()}</th>
 						</tr>
-					))}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{codecs.map((codec) => (
+							<tr key={codec.codec}>
+								<td>{codecName(codec.codec)}</td>
+								<td>
+									<State ok={codec.decode} vixely={codec.decodedByVixely} />
+								</td>
+								<td>
+									<State ok={codec.encode} vixely={codec.encodedByVixely} />
+								</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
 		</section>
 	);
 }
@@ -91,33 +93,40 @@ function SystemScreen() {
 	return (
 		<div className="flex min-h-full flex-col">
 			<SiteHeader />
-			<main className="mx-auto grid w-full max-w-[76rem] flex-1 content-start gap-12 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(3rem,7vw,5rem)] pb-[clamp(3rem,7vw,5rem)]">
+			<main className="x-container grid flex-1 content-start gap-12 pt-[clamp(3rem,7vw,5rem)]">
 				<div className="grid gap-3.5">
 					<h1 className="x-display max-w-[18ch]">{m.system_title()}</h1>
 					<p className="text-md text-fg-faint max-w-[52ch]">{m.system_lede()}</p>
 				</div>
 
 				{caps ? (
-					<div className="grid gap-12 lg:grid-cols-3">
+					<div className="grid grid-cols-[repeat(auto-fit,minmax(min(22rem,100%),1fr))] gap-x-8 gap-y-12">
 						<section className="grid content-start gap-4">
 							<h2 className="text-xl font-bold">{m.system_features()}</h2>
-							<dl className="text-sm grid">
-								{features.map(([label, value]) => (
-									<div
-										key={label}
-										className="border-line grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b py-2.5"
-									>
-										<dt className="text-fg-muted">{label}</dt>
-										<dd>
-											{typeof value === 'string' ? (
-												<span className="x-tabular">{value}</span>
-											) : (
-												<State ok={value} />
-											)}
-										</dd>
-									</div>
-								))}
-							</dl>
+							<div className="x-table-scroll" role="region" aria-label={m.system_features()} tabIndex={0}>
+								<table className="x-table">
+									<thead>
+										<tr>
+											<th scope="col">{m.system_feature()}</th>
+											<th scope="col">{m.system_status()}</th>
+										</tr>
+									</thead>
+									<tbody>
+										{features.map(([label, value]) => (
+											<tr key={label}>
+												<td>{label}</td>
+												<td>
+													{typeof value === 'string' ? (
+														<span className="x-tabular">{value}</span>
+													) : (
+														<State ok={value} />
+													)}
+												</td>
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
 						</section>
 						<CodecTable title={m.system_video_codecs()} codecs={caps.video} />
 						<CodecTable title={m.system_audio_codecs()} codecs={caps.audio} />

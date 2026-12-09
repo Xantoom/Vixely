@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router';
-import { ChevronDown, Plus } from 'lucide-react';
 import { type KeyboardEvent, useId, useState } from 'react';
 import { EDITOR_ORDER, EDITORS, type MediaKind } from '@/editors/registry';
 import { Tile } from '@/ui/Tile';
@@ -12,7 +11,6 @@ import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { TASKS } from './tasks';
 
-const WRAP = 'mx-auto w-full max-w-[76rem] px-[clamp(1rem,4vw,2.5rem)]';
 const SECTION = 'grid scroll-mt-20 gap-8 pt-[clamp(4rem,8vw,6.5rem)] max-md:gap-5 max-md:pt-14';
 const H2 = 'text-xl font-bold text-balance md:text-3xl';
 
@@ -131,7 +129,7 @@ function EditorTabs() {
 				className="grid items-start gap-[clamp(1.5rem,4vw,3.5rem)] lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
 			>
 				<figure className="grid gap-3">
-					<div className="border-line overflow-hidden rounded-lg border shadow-[0_24px_60px_-30px_rgb(0_0_0/0.4)]">
+					<div className="border-line overflow-hidden rounded-lg border">
 						{current && (
 							<Shot
 								key={current.name}
@@ -150,14 +148,16 @@ function EditorTabs() {
 					<ul className="grid gap-4">
 						{editor.points.map(([title, text]) => (
 							<li key={title} className="grid gap-0.5">
-								<span className="text-sm font-semibold">{title}</span>
+								<span className="text-sm font-bold">{title}</span>
 								<span className="text-sm text-fg-faint">{text}</span>
 							</li>
 						))}
 					</ul>
 					<Link
 						to={EDITORS[kind].path}
-						className="bg-ed text-ed-ink text-sm inline-flex h-11 items-center justify-self-start rounded-md px-5 font-semibold transition-[filter] hover:brightness-[1.07]"
+						className="x-button justify-self-start"
+						data-variant="primary"
+						data-size="lg"
 					>
 						{editor.open}
 					</Link>
@@ -175,18 +175,14 @@ function Tasks() {
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-x-8 gap-y-10 max-md:hidden">
 				{EDITOR_ORDER.map((kind) => (
 					<div key={kind} data-media={kind} className="grid content-start gap-3">
-						<h3 className="text-sm flex items-center gap-2.5 font-semibold">
+						<h3 className="flex items-center gap-2.5 font-bold">
 							<Tile kind={kind} size="sm" />
 							{copy.editors[kind].title}
 						</h3>
-						<ul className="border-line grid border-t">
+						<ul className="x-list text-sm">
 							{TASKS.filter((task) => task.editor === kind).map((task) => (
-								<li key={task.slug} className="border-line border-b">
-									<Link
-										to="/tools/$task"
-										params={{ task: task.slug }}
-										className="text-sm text-fg-muted hover:text-fg decoration-(--ed) block py-2.5 underline-offset-4 transition-colors hover:underline"
-									>
+								<li key={task.slug}>
+									<Link to="/tools/$task" params={{ task: task.slug }}>
 										{task.title()}
 									</Link>
 								</li>
@@ -199,17 +195,13 @@ function Tasks() {
 				{EDITOR_ORDER.map((kind) => {
 					const tasks = TASKS.filter((task) => task.editor === kind);
 					return (
-						<details key={kind} data-media={kind} className="group border-line border-b">
-							<summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+						<details key={kind} data-media={kind} className="x-accordion">
+							<summary>
 								<Tile kind={kind} size="sm" />
-								<span className="text-sm flex-1 font-semibold">{copy.editors[kind].title}</span>
-								<span className="text-xs text-fg-faint x-tabular">{tasks.length}</span>
-								<ChevronDown
-									className="text-fg-faint size-5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-									aria-hidden="true"
-								/>
+								<span className="flex-1">{copy.editors[kind].title}</span>
+								<span className="text-sm text-fg-faint x-tabular">{tasks.length}</span>
 							</summary>
-							<ul className="grid pb-3 pl-10">
+							<ul className="grid ps-10">
 								{tasks.map((task) => (
 									<li key={task.slug}>
 										<Link
@@ -235,18 +227,14 @@ function Formats() {
 	return (
 		<section className={SECTION} aria-labelledby="formats">
 			<SectionHeader id="formats" title={copy.formatsTitle} />
-			<dl className="border-line grid border-t">
+			<dl className="x-list">
 				{copy.formats.map((group) => (
-					<div
-						key={group.kind}
-						data-media={group.kind}
-						className="border-line grid gap-x-8 gap-y-1 border-b py-4 sm:grid-cols-[12rem_minmax(0,1fr)]"
-					>
-						<dt className="text-sm flex items-center gap-2.5 font-semibold">
+					<div key={group.kind} data-media={group.kind}>
+						<dt className="flex items-center gap-2.5">
 							<span className="bg-ed size-2 rounded-full" aria-hidden="true" />
 							{group.title}
 						</dt>
-						<dd className="text-sm text-fg-muted">{group.items.join(', ')}</dd>
+						<dd>{group.items.join(', ')}</dd>
 					</div>
 				))}
 			</dl>
@@ -261,15 +249,9 @@ function Faq() {
 			<SectionHeader id="faq" title={copy.faqTitle} />
 			<div>
 				{copy.faq.map(([question, answer]) => (
-					<details key={question} className="group border-line border-b">
-						<summary className="text-md flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold [&::-webkit-details-marker]:hidden">
-							{question}
-							<Plus
-								className="text-fg-faint size-5 flex-none transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
-								aria-hidden="true"
-							/>
-						</summary>
-						<p className="text-sm text-fg-faint mb-5 max-w-[62ch]">{answer}</p>
+					<details key={question} className="x-accordion">
+						<summary>{question}</summary>
+						<p className="max-w-[62ch]">{answer}</p>
 					</details>
 				))}
 			</div>
@@ -283,7 +265,7 @@ export function HomeScreen() {
 	return (
 		<div className="flex min-h-full flex-col">
 			<SiteHeader />
-			<main className={WRAP}>
+			<main className="x-container">
 				<Hero />
 				<EditorTabs />
 				<Tasks />

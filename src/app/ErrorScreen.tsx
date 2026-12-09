@@ -1,20 +1,16 @@
+import { ErrorPage } from 'xantoom-design/react';
 import { m } from '@/paraglide/messages.js';
-import { Button } from '@/ui/Button';
 
 /** Shown when a screen crashes, in place of the router's own message. */
 export function ErrorScreen() {
 	return (
-		<main className="mx-auto grid min-h-full w-full max-w-[44rem] content-center justify-items-start gap-6 px-[clamp(1rem,4vw,2.5rem)] py-16">
-			<h1 className="text-3xl font-bold">{m.error_title()}</h1>
-			<p className="text-sm text-fg-muted">{m.error_body()}</p>
-			<Button
-				variant="primary"
-				onClick={() => {
-					location.reload();
-				}}
-			>
-				{m.error_reload()}
-			</Button>
-		</main>
+		<ErrorPage
+			title={m.error_title()}
+			text={m.error_body()}
+			retryLabel={m.error_reload()}
+			onRetry={() => {
+				location.reload();
+			}}
+		/>
 	);
 }

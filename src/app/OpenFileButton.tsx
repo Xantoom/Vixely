@@ -3,6 +3,7 @@ import { Upload } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import { EDITORS } from '@/editors/registry';
 import { useSession } from '@/media/session';
+import { Button } from '@/ui/Button';
 
 /**
  * Opens files from a button, in the editor made for them: the way in of the pages around the
@@ -11,12 +12,10 @@ import { useSession } from '@/media/session';
 export function OpenFileButton({
 	children,
 	reading,
-	className = '',
 }: {
 	children: ReactNode;
 	/** Shown while a file is read. */
 	reading: string;
-	className?: string;
 }) {
 	const open = useSession((state) => state.open);
 	const busy = useSession((state) => state.reading !== null);
@@ -24,17 +23,16 @@ export function OpenFileButton({
 	const inputRef = useRef<HTMLInputElement>(null);
 	return (
 		<>
-			<button
-				type="button"
-				aria-disabled={busy || undefined}
+			<Button
+				variant="primary"
+				busy={busy}
 				onClick={() => {
-					if (!busy) inputRef.current?.click();
+					inputRef.current?.click();
 				}}
-				className={`bg-fg text-bg inline-flex items-center justify-center gap-2.5 font-semibold whitespace-nowrap transition-[filter] duration-150 hover:brightness-125 aria-disabled:opacity-60 ${className}`}
 			>
-				<Upload className="size-[1.15em]" aria-hidden="true" />
+				<Upload aria-hidden="true" />
 				{busy ? reading : children}
-			</button>
+			</Button>
 			<input
 				ref={inputRef}
 				type="file"
