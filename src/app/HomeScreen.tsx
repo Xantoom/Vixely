@@ -14,7 +14,7 @@ import { TASKS } from './tasks';
 
 const WRAP = 'mx-auto w-full max-w-[76rem] px-[clamp(1rem,4vw,2.5rem)]';
 const SECTION = 'grid scroll-mt-20 gap-8 pt-[clamp(4rem,8vw,6.5rem)] max-md:gap-5 max-md:pt-14';
-const H2 = 'text-[clamp(1.5rem,3vw,2.25rem)] leading-[1.1] font-semibold tracking-[-0.015em] text-balance';
+const H2 = 'text-[clamp(1.5rem,3vw,2.25rem)] leading-[1.1] font-semibold text-balance';
 
 /** The pictures of an editor, wrapping cleanly so every caption stays readable on phones too. */
 function ShotTabs({
@@ -145,7 +145,7 @@ function EditorTabs() {
 					<ShotTabs key={kind} shots={editor.shots} shot={shot} onShot={setShot} />
 				</figure>
 				<div className="grid gap-5">
-					<h3 className="text-[1.5rem] font-semibold tracking-[-0.015em]">{editor.title}</h3>
+					<h3 className="text-[1.5rem] font-semibold">{editor.title}</h3>
 					<p className="text-lead text-fg-faint">{editor.lede}</p>
 					<ul className="grid gap-4">
 						{editor.points.map(([title, text]) => (

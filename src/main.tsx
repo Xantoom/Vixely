@@ -10,8 +10,8 @@ import { isMediaKind } from './editors/registry';
 import { clearLeftovers } from './media/leftovers';
 import { hasOpenFile, useSession } from './media/session';
 import { routeTree } from './routeTree.gen';
-import '@fontsource-variable/inter';
-import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/geist/wght.css';
+import '@fontsource-variable/geist-mono/wght.css';
 import './styles/app.css';
 
 startLocale();

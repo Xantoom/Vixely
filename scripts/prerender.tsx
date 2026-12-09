@@ -220,7 +220,7 @@ interface Chunk {
 }
 const manifest = JSON.parse(readFileSync(join(DIST, '.vite/manifest.json'), 'utf8')) as Record<string, Chunk>;
 const primaryFont = (manifest['index.html']?.assets ?? []).find((asset) =>
-	/inter-latin-wght-normal-[^/]+\.woff2$/.test(asset),
+	/geist-latin-wght-normal-[^/]+\.woff2$/.test(asset),
 );
 const fontPreload = primaryFont
 	? `<link rel="preload" as="font" href="/${primaryFont}" type="font/woff2" crossorigin />`

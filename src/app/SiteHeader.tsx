@@ -30,7 +30,7 @@ export function SiteHeader() {
 					className="hover:bg-sunken -ml-1.5 flex h-10 items-center gap-2.5 rounded-md px-1.5 transition-colors"
 				>
 					<LogoMark size={30} />
-					<span className="text-lead font-bold tracking-[-0.02em]">Vixely</span>
+					<span className="text-lead font-bold">Vixely</span>
 				</Link>
 				<nav aria-label={copy.nav.label} className="flex gap-5 max-md:hidden lg:gap-6">
 					{sections.map(([hash, label]) => (

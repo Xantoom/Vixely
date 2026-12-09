@@ -20,7 +20,7 @@ export function SiteFooter() {
 				<div className="col-span-2 md:col-span-1">
 					<Link to="/" aria-label={m.app_home()} className="flex items-center gap-2.5">
 						<LogoMark size={28} />
-						<span className="text-lead font-bold tracking-[-0.02em]">Vixely</span>
+						<span className="text-lead font-bold">Vixely</span>
 					</Link>
 					<p className="text-ui text-fg-faint mt-3 max-w-[26ch]">{copy.footer.tagline}</p>
 				</div>

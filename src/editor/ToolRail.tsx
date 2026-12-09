@@ -260,7 +260,7 @@ export function PanelTitle({
 					<ChevronLeft className="size-5" />
 				</IconButton>
 			)}
-			<h2 className="text-lead min-w-0 flex-1 truncate font-semibold tracking-[-0.015em]">{children}</h2>
+			<h2 className="text-lead min-w-0 flex-1 truncate font-semibold">{children}</h2>
 			{action}
 			{close && (
 				<IconButton label={m.close_panel()} onClick={close}>

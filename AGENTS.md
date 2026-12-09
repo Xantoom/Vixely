@@ -47,7 +47,7 @@ bun run test:rust
 
 ## Rules of the interface
 
-- Built on the Xantoom design system (see below): its tokens, Inter and JetBrains Mono, focus ring and scrollbars.
+- Built on the Xantoom design system (see below): its tokens, Geist and Geist Mono, focus ring and scrollbars.
   Quiet flat chrome; colour only carries meaning. No gradients, glows, cards in panels or ALL CAPS.
 - As little text as possible: icons with short tooltips, no marketing copy, no em dashes. Text must fit in both languages.
 - Everything clickable has `cursor: pointer`; what drags sideways has `ew-resize`.

@@ -15,7 +15,7 @@ export function Section({ title, action, children }: { title: string; action?: R
 	return (
 		<section className="border-line grid gap-3.5 border-t pt-4">
 			<div className="-my-1 flex min-h-8 items-center gap-2">
-				<h3 className="text-ui text-fg flex-1 font-semibold tracking-[-0.005em]">{title}</h3>
+				<h3 className="text-ui text-fg flex-1 font-semibold">{title}</h3>
 				{action}
 			</div>
 			{children}
@@ -62,7 +62,7 @@ export function Group({
 					aria-expanded={open}
 					aria-controls={bodyId}
 					onClick={toggle}
-					className="text-ui text-fg flex flex-1 items-center gap-2 py-1.5 text-left font-semibold tracking-[-0.005em]"
+					className="text-ui text-fg flex flex-1 items-center gap-2 py-1.5 text-left font-semibold"
 				>
 					{title}
 					<span

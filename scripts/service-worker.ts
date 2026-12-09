@@ -37,7 +37,7 @@ const files = walk(DIST)
 // heavy per-editor WASM modules and codec encoders/decoders.
 const SUBTITLE_FONTS =
 	/\/(arimo|tinos|cousine|gelasio|comic-neue|carlito|geist|geist-mono|oswald|playfair-display|caveat|anton|bebas-neue|pacifico|permanent-marker)-latin(-ext)?-(400|700)-(normal|italic)-[^/]+\.woff2$|\/default-[^/]+\.woff2$/;
-const NON_LATIN_UI_FONT = /\/(inter|jetbrains-mono)-(cyrillic|greek|vietnamese)[^/]*\.woff2$/;
+const NON_LATIN_UI_FONT = /\/geist(-mono)?-(cyrillic|vietnamese|symbols2)[^/]*-wght-[^/]+\.woff2$/;
 const lazy = files.filter(
 	(path) =>
 		(path.endsWith('.html') && path !== '/index.html') ||

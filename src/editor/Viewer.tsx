@@ -61,7 +61,7 @@ export function EmptyViewer({ kind }: { kind: MediaKind }) {
 			{task && (
 				<div className="grid gap-2">
 					{/* The page's heading is the editor's own (EditorLayout), read once. */}
-					<p className="text-title font-bold tracking-[-0.02em] text-balance" aria-hidden="true">
+					<p className="text-title font-bold text-balance" aria-hidden="true">
 						{task.title()}
 					</p>
 					<p className="text-body text-fg-faint">{task.description()}</p>

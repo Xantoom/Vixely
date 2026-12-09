@@ -1,6 +1,6 @@
 /*
  * The Xantoom design system sits under Tailwind's utilities, so a utility always wins over it. It brings the
- * grounds, text, status colours, type (Inter, JetBrains Mono), radii, focus ring, selection and scrollbars.
+ * grounds, text, status colours, type (Geist, Geist Mono), radii, focus ring, selection and scrollbars.
  *
  * Colours go by the design system's names (`bg-raised`, `text-fg-muted`, `border-line`) through its Tailwind bridge;
  * below are only the colours Vixely adds: recessed fills, tooltips and one colour per media type.
