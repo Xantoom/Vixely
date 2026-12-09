@@ -60,7 +60,7 @@ function Thumb({ item }: { item: BatchFile }) {
 		};
 	}, [item]);
 	return failed ? (
-		<span className="text-caption text-fg-faint grid size-full place-items-center">{item.format}</span>
+		<span className="text-xs text-fg-faint grid size-full place-items-center">{item.format}</span>
 	) : (
 		<canvas ref={ref} className="size-full object-cover" />
 	);
@@ -110,7 +110,7 @@ export function BatchStrip({ statuses, locked }: { statuses: ReadonlyMap<number,
 	return (
 		<section aria-label={m.batch_label()} className="border-line grid gap-2.5 border-t px-4 pt-3 pb-4">
 			<div className="flex items-center justify-between gap-3">
-				<span className="text-ui">
+				<span className="text-sm">
 					<span className="font-semibold">{m.batch_count({ count: batch.length })}</span>
 				</span>
 				<button
@@ -121,7 +121,7 @@ export function BatchStrip({ statuses, locked }: { statuses: ReadonlyMap<number,
 							if (made) await navigate({ to: EDITORS.gif.path });
 						});
 					}}
-					className="text-ui text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg ml-auto flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
+					className="text-sm text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg ml-auto flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
 				>
 					<Film size={15} aria-hidden="true" />
 					{m.batch_make_gif()}
@@ -130,7 +130,7 @@ export function BatchStrip({ statuses, locked }: { statuses: ReadonlyMap<number,
 					type="button"
 					disabled={locked}
 					onClick={() => inputRef.current?.click()}
-					className="text-ui text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
+					className="text-sm text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
 				>
 					<Plus size={15} aria-hidden="true" />
 					{m.batch_add()}
@@ -149,7 +149,7 @@ export function BatchStrip({ statuses, locked }: { statuses: ReadonlyMap<number,
 				/>
 			</div>
 			{error?.reason === 'skipped' && (
-				<p className="text-small text-fg-faint -mt-1">{m.batch_skipped({ count: error.count })}</p>
+				<p className="text-xs text-fg-faint -mt-1">{m.batch_skipped({ count: error.count })}</p>
 			)}
 			<ol ref={dragScroll} className="flex gap-2 overflow-x-auto pb-1">
 				{batch.map((item) => {

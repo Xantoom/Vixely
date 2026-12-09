@@ -417,7 +417,7 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 							}`}
 							style={{ left: `${toX(line.start)}%`, width: `${toX(line.end) - toX(line.start)}%` }}
 						>
-							<span className="text-caption text-fg-muted absolute top-1 right-1 left-1 truncate">
+							<span className="text-xs text-fg-muted absolute top-1 right-1 left-1 truncate">
 								{shortLabel(line)}
 							</span>
 						</div>
@@ -429,7 +429,7 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 						style={{ left: `${toX(cue.start)}%`, width: `${toX(cue.end) - toX(cue.start)}%` }}
 					>
 						{/* Clear of the handles at the top of its edges. */}
-						<span className="text-caption text-fg absolute top-1 right-2.5 left-2.5 truncate">
+						<span className="text-xs text-fg absolute top-1 right-2.5 left-2.5 truncate">
 							{shortLabel(cue)}
 						</span>
 					</div>

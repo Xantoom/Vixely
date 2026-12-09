@@ -21,7 +21,7 @@ function PosterCanvas({ bitmap }: { bitmap: ImageBitmap }) {
 }
 
 function Message({ children }: { children: string }) {
-	return <p className="text-body text-fg-faint">{children}</p>;
+	return <p className="text-sm text-fg-faint">{children}</p>;
 }
 
 /**
@@ -44,8 +44,8 @@ function FromVideo({ kind }: { kind: MediaKind }) {
 		>
 			<Tile kind="video" size="lg" />
 			<span className="grid min-w-0">
-				<span className="text-body font-semibold">{m.use_open_video()}</span>
-				<span className="text-small text-fg-faint truncate" data-tip={video.file.name}>
+				<span className="text-sm font-semibold">{m.use_open_video()}</span>
+				<span className="text-xs text-fg-faint truncate" data-tip={video.file.name}>
 					{video.file.name}
 				</span>
 			</span>
@@ -61,10 +61,10 @@ export function EmptyViewer({ kind }: { kind: MediaKind }) {
 			{task && (
 				<div className="grid gap-2">
 					{/* The page's heading is the editor's own (EditorLayout), read once. */}
-					<p className="text-title font-bold text-balance" aria-hidden="true">
+					<p className="text-xl font-bold text-balance" aria-hidden="true">
 						{task.title()}
 					</p>
-					<p className="text-body text-fg-faint">{task.description()}</p>
+					<p className="text-sm text-fg-faint">{task.description()}</p>
 				</div>
 			)}
 			<FromVideo kind={kind} />
@@ -87,8 +87,8 @@ export function Viewer({ kind, opened }: { kind: MediaKind; opened: OpenedFile |
 			<ol className="grid max-h-full w-full max-w-[560px] content-center gap-1 overflow-auto">
 				{opened.info.cues.slice(0, 8).map((cue) => (
 					<li key={`${cue.start}-${cue.text}`} className="grid grid-cols-[104px_minmax(0,1fr)] gap-4 py-1.5">
-						<span className="text-small text-fg-faint x-tabular">{formatTimecode(cue.start)}</span>
-						<span className="text-body">{cue.text}</span>
+						<span className="text-xs text-fg-faint x-tabular">{formatTimecode(cue.start)}</span>
+						<span className="text-sm">{cue.text}</span>
 					</li>
 				))}
 			</ol>

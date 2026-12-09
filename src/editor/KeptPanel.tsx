@@ -24,7 +24,7 @@ export interface KeptEditing<T extends Kept> {
 function Section({ title, children }: { title: string; children: ReactNode }) {
 	return (
 		<section className="grid gap-3.5">
-			<h3 className="text-ui font-semibold">{title}</h3>
+			<h3 className="text-sm font-semibold">{title}</h3>
 			{children}
 		</section>
 	);
@@ -49,7 +49,7 @@ export function TrimRow({
 	const id = useId();
 	return (
 		<div className="grid grid-cols-[minmax(0,1fr)_9rem_auto] items-center gap-2">
-			<label htmlFor={id} className="text-ui text-fg-muted">
+			<label htmlFor={id} className="text-sm text-fg-muted">
 				{label}
 			</label>
 			<TimeField id={id} value={value} min={0} max={max} onCommit={onCommit} />
@@ -119,7 +119,7 @@ export function KeptPanel<T extends Kept>({ editing }: { editing: KeptEditing<T>
 								key={`${removed.start}-${removed.end}`}
 								className="border-line flex items-center justify-between gap-3 border-b py-1 last:border-b-0"
 							>
-								<span className="x-tabular text-small">
+								<span className="x-tabular text-sm">
 									{formatPreciseTime(removed.start)} → {formatPreciseTime(removed.end)}
 								</span>
 								<IconButton

@@ -55,9 +55,9 @@ export function FileMenu({
 					fileName && (
 						<div className="grid max-w-80 gap-0.5">
 							{/* The whole name, which the bar cuts short: long names wrap anywhere. */}
-							<span className="text-ui text-fg font-medium [overflow-wrap:anywhere]">{fileName}</span>
+							<span className="text-sm text-fg font-medium [overflow-wrap:anywhere]">{fileName}</span>
 							{opened && (
-								<span className="text-small text-fg-faint x-tabular">
+								<span className="text-xs text-fg-faint x-tabular">
 									{opened.format.toUpperCase()}, {formatBytes(opened.file.size)}
 								</span>
 							)}
@@ -73,7 +73,7 @@ export function FileMenu({
 					else run(action);
 				}}
 				className="min-w-0"
-				buttonClassName="text-ui flex! h-9! min-w-0! max-w-full items-center gap-1.5 px-2 font-medium"
+				buttonClassName="text-sm flex! h-9! min-w-0! max-w-full items-center gap-1.5 px-2 font-medium"
 			>
 				<FileIcon className="size-4 flex-none md:hidden" aria-hidden="true" />
 				<span className="relative top-px min-w-0 truncate max-md:sr-only">{fileName ?? m.file_menu()}</span>

@@ -92,7 +92,7 @@ function TracksSection({ fileName }: { fileName: string }) {
 						>
 							<span className="size-4 rounded-full shadow-[inset_0_0_0_1.5px_var(--x-line-strong)] group-aria-checked:shadow-[inset_0_0_0_5px_var(--ed)]" />
 							<span className="grid min-w-0">
-								<span className="text-body flex min-w-0 items-center gap-1.5">
+								<span className="text-sm flex min-w-0 items-center gap-1.5">
 									<span className="truncate">{projectTrackName(track, fileName)}</span>
 									{track.edited && (
 										<span
@@ -103,7 +103,7 @@ function TracksSection({ fileName }: { fileName: string }) {
 									)}
 								</span>
 								{info && (info.default || info.forced) && (
-									<span className="text-small text-fg-faint">
+									<span className="text-xs text-fg-faint">
 										{[
 											info.default ? m.subs_track_default() : '',
 											info.forced ? m.subs_track_forced() : '',
@@ -113,7 +113,7 @@ function TracksSection({ fileName }: { fileName: string }) {
 									</span>
 								)}
 							</span>
-							<span className="text-small text-fg-faint flex items-center gap-1.5">
+							<span className="text-xs text-fg-faint flex items-center gap-1.5">
 								{!usable && info && <Ban size={13} aria-hidden="true" />}
 								{info ? (
 									codecLabel(info)
@@ -127,7 +127,7 @@ function TracksSection({ fileName }: { fileName: string }) {
 					);
 				})}
 			</div>
-			{listFailed && <p className="text-small text-danger">{m.subs_tracks_failed()}</p>}
+			{listFailed && <p className="text-sm text-danger">{m.subs_tracks_failed()}</p>}
 		</Section>
 	);
 }
@@ -161,7 +161,7 @@ export function TrackPicker({ fileName }: { fileName: string }) {
 				const track = tracks.find((each) => String(each.key) === value);
 				if (track) choose(track.key);
 			}}
-			buttonClassName="flex! h-8 max-w-full justify-start gap-1.5 px-2 text-ui"
+			buttonClassName="flex! h-8 max-w-full justify-start gap-1.5 px-2 text-sm"
 		>
 			<span className="truncate">{chosen ? projectTrackName(chosen, fileName) : m.subs_tracks()}</span>
 			<ChevronDown size={14} className="flex-none" aria-hidden="true" />
@@ -276,7 +276,7 @@ export function OffsetField({ id, value, onChange }: { id: string; value: number
 				if (event.key === 'Enter') commit();
 				if (event.key === 'Escape') setDraft(null);
 			}}
-			className="border-control-border bg-raised text-fg hover:border-fg-faint x-tabular h-8 pointer-coarse:h-10 w-full cursor-text rounded-sm border px-2.5 text-small transition-colors"
+			className="border-control-border bg-raised text-fg hover:border-fg-faint x-tabular h-8 pointer-coarse:h-10 w-full cursor-text rounded-sm border px-2.5 text-sm transition-colors"
 		/>
 	);
 }
@@ -358,8 +358,8 @@ export function TimingPanel() {
 						{ id: secondId, cue: second, target: secondTarget, index: 1 },
 					].map(({ id, cue, target, index }) => (
 						<div key={id} className="grid gap-1.5">
-							<p className="text-ui text-fg-muted line-clamp-1">
-								<span className="text-fg-faint x-tabular mr-2 text-caption">
+							<p className="text-sm text-fg-muted line-clamp-1">
+								<span className="text-fg-faint x-tabular mr-2 text-xs">
 									{formatPreciseTime(cue.start / 1000)}
 								</span>
 								{cueLabel(cue, doc.format).replace(/\n/g, ' ')}
@@ -392,14 +392,14 @@ export function TimingPanel() {
 						</div>
 					))}
 					{sync ? (
-						<p className="text-small text-fg-faint x-tabular">
+						<p className="text-xs text-fg-faint x-tabular">
 							{m.subs_sync_result({
 								percent: `${sync.scale >= 1 ? '+' : '−'}${formatPercent(decimal(Math.abs(sync.scale - 1) * 100, 2))}`,
 								offset: signedSeconds(Math.round(sync.offset)),
 							})}
 						</p>
 					) : (
-						<p className="text-small text-danger">{m.subs_sync_invalid()}</p>
+						<p className="text-sm text-danger">{m.subs_sync_invalid()}</p>
 					)}
 					<Button
 						disabled={!syncChanges}
@@ -456,7 +456,7 @@ export function TimingPanel() {
 
 function Warning({ children }: { children: string }) {
 	return (
-		<p className="text-small text-ed-text flex items-start gap-1.5 font-medium">
+		<p className="text-sm text-ed-text flex items-start gap-1.5 font-medium">
 			<TriangleAlert size={14} aria-hidden="true" className="mt-0.5 flex-none" />
 			{children}
 		</p>
@@ -624,7 +624,7 @@ function SubtitleFileFooter() {
 			</Button>
 			<ExportAnnounce status={status} />
 			{status === 'failed' && (
-				<p role="alert" className="text-small text-danger">
+				<p role="alert" className="text-sm text-danger">
 					{m.subs_export_failed()}
 				</p>
 			)}

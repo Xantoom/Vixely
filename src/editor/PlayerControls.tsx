@@ -163,7 +163,7 @@ export function PlayTime({
 		<span
 			role="timer"
 			aria-label={m.playhead()}
-			className="text-small x-tabular whitespace-nowrap [text-box:trim-both_cap_alphabetic]"
+			className="text-sm x-tabular whitespace-nowrap [text-box:trim-both_cap_alphabetic]"
 		>
 			<span className="text-fg font-medium">{formatPreciseTime(Math.min(time, length), length)}</span>
 			{/* In a narrow bar the time alone fits without crowding the centre controls. */}
@@ -317,7 +317,7 @@ function SeekBar() {
 			/>
 			<span
 				ref={hoverTipRef}
-				className="bg-tip text-tip-ink x-tabular pointer-events-none absolute bottom-full left-0 mb-1 -translate-x-1/2 rounded-sm px-1.5 py-0.5 text-caption shadow-[0_0_0_1px_var(--tip-line)] font-medium whitespace-nowrap opacity-0"
+				className="bg-tip text-tip-ink x-tabular pointer-events-none absolute bottom-full left-0 mb-1 -translate-x-1/2 rounded-sm px-1.5 py-0.5 text-xs shadow-[0_0_0_1px_var(--tip-line)] font-medium whitespace-nowrap opacity-0"
 			/>
 		</div>
 	);

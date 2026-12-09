@@ -19,10 +19,10 @@ function State({ ok, vixely = false }: { ok: boolean; vixely?: boolean }) {
 function CodecTable({ title, codecs }: { title: string; codecs: CodecSupport[] }) {
 	return (
 		<section className="grid content-start gap-4">
-			<h2 className="text-title font-bold">{title}</h2>
-			<table className="text-body w-full border-collapse">
+			<h2 className="text-xl font-bold">{title}</h2>
+			<table className="text-sm w-full border-collapse">
 				<thead>
-					<tr className="text-ui text-fg-faint border-line border-b text-left">
+					<tr className="text-sm text-fg-faint border-line border-b text-left">
 						<th className="py-2 pr-3 font-medium">{m.system_codec()}</th>
 						<th className="py-2 pr-3 font-medium">{m.system_decode()}</th>
 						<th className="py-2 font-medium">{m.system_encode()}</th>
@@ -93,17 +93,15 @@ function SystemScreen() {
 			<SiteHeader />
 			<main className="mx-auto grid w-full max-w-[76rem] flex-1 content-start gap-12 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(3rem,7vw,5rem)] pb-[clamp(3rem,7vw,5rem)]">
 				<div className="grid gap-3.5">
-					<h1 className="max-w-[18ch] text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.02] font-bold text-balance">
-						{m.system_title()}
-					</h1>
-					<p className="text-lead text-fg-faint max-w-[52ch]">{m.system_lede()}</p>
+					<h1 className="x-display max-w-[18ch]">{m.system_title()}</h1>
+					<p className="text-md text-fg-faint max-w-[52ch]">{m.system_lede()}</p>
 				</div>
 
 				{caps ? (
 					<div className="grid gap-12 lg:grid-cols-3">
 						<section className="grid content-start gap-4">
-							<h2 className="text-title font-bold">{m.system_features()}</h2>
-							<dl className="text-body grid">
+							<h2 className="text-xl font-bold">{m.system_features()}</h2>
+							<dl className="text-sm grid">
 								{features.map(([label, value]) => (
 									<div
 										key={label}
@@ -125,7 +123,7 @@ function SystemScreen() {
 						<CodecTable title={m.system_audio_codecs()} codecs={caps.audio} />
 					</div>
 				) : (
-					<p className="text-body text-fg-faint">{m.system_checking()}</p>
+					<p className="text-sm text-fg-faint">{m.system_checking()}</p>
 				)}
 			</main>
 			<SiteFooter />

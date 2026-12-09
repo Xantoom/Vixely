@@ -21,7 +21,7 @@ function BarButton({
 			type="button"
 			data-tip={shortcut ? `${label} (${shortcut})` : label}
 			onClick={onClick}
-			className="text-ui hover:bg-sunken-2 flex h-8 items-center gap-1.5 rounded-sm px-2.5 font-medium transition-colors"
+			className="text-sm hover:bg-sunken-2 flex h-8 items-center gap-1.5 rounded-sm px-2.5 font-medium transition-colors"
 		>
 			{children}
 			{label}
@@ -57,7 +57,7 @@ export function SelectionBar<T extends Kept>({
 			className="menu-in bg-raised absolute -top-11 z-20 flex items-center gap-0.5 rounded-md p-1 whitespace-nowrap shadow-[0_0_0_1px_var(--x-line-strong),0_10px_28px_-10px_rgb(0_0_0/0.35)]"
 			style={{ left: `${middle * 100}%`, transform: `translateX(-${middle * 100}%)` }}
 		>
-			<span className="text-caption text-fg-faint x-tabular px-2">
+			<span className="text-xs text-fg-faint x-tabular px-2">
 				{formatPreciseTime(selection.end - selection.start)}
 			</span>
 			<BarButton

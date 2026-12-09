@@ -87,7 +87,7 @@ function CapturePanel({
 							close();
 							onRun(source, action);
 						}}
-						className="text-ui hover:bg-sunken-2 focus-visible:bg-sunken-2 flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left whitespace-nowrap transition-colors duration-100 outline-none"
+						className="text-sm hover:bg-sunken-2 focus-visible:bg-sunken-2 flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left whitespace-nowrap transition-colors duration-100 outline-none"
 					>
 						<Icon className="text-fg-muted size-4 flex-none" aria-hidden="true" />
 						{label}

@@ -45,14 +45,14 @@ export function BatchList({ statuses, locked, count, addLabel, accept }: BatchLi
 	return (
 		<section aria-label={m.batch_label()} className="border-line grid gap-2 border-t px-4 pt-3 pb-1">
 			<div className="flex items-center justify-between gap-3">
-				<span className="text-ui">
+				<span className="text-sm">
 					<span className="font-semibold">{count(batch.length)}</span>
 				</span>
 				<button
 					type="button"
 					disabled={locked}
 					onClick={() => inputRef.current?.click()}
-					className="text-ui text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg flex h-8 flex-none items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
+					className="text-sm text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg flex h-8 flex-none items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
 				>
 					<Plus size={15} aria-hidden="true" />
 					{addLabel}
@@ -71,7 +71,7 @@ export function BatchList({ statuses, locked, count, addLabel, accept }: BatchLi
 				/>
 			</div>
 			{error?.reason === 'skipped' && (
-				<p className="text-small text-fg-faint -mt-1">{m.batch_skipped({ count: error.count })}</p>
+				<p className="text-xs text-fg-faint -mt-1">{m.batch_skipped({ count: error.count })}</p>
 			)}
 			<ol ref={dragScroll} className="flex gap-1.5 overflow-x-auto pb-2">
 				{batch.map((item) => {
@@ -83,7 +83,7 @@ export function BatchList({ statuses, locked, count, addLabel, accept }: BatchLi
 								onClick={() => void select(item)}
 								aria-current={selected}
 								data-tip={item.file.name}
-								className={`text-ui flex h-8 max-w-56 items-center gap-2 rounded-md px-3 transition-colors ${
+								className={`text-sm flex h-8 max-w-56 items-center gap-2 rounded-md px-3 transition-colors ${
 									selected
 										? 'bg-ed-soft text-ed-text font-medium'
 										: 'text-fg-muted hover:bg-sunken hover:text-fg shadow-[inset_0_0_0_1px_var(--x-line)]'

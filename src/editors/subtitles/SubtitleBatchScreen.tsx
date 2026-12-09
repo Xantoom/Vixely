@@ -68,12 +68,12 @@ function BatchTable({
 	return (
 		<div className="flex h-full min-h-0 flex-col gap-3 p-3">
 			<div className="flex items-center justify-between gap-3">
-				<span className="text-ui font-semibold">{m.batch_count_subtitles({ count: batch.length })}</span>
+				<span className="text-sm font-semibold">{m.batch_count_subtitles({ count: batch.length })}</span>
 				<button
 					type="button"
 					disabled={locked}
 					onClick={() => inputRef.current?.click()}
-					className="text-ui text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
+					className="text-sm text-fg-muted enabled:hover:bg-sunken enabled:hover:text-fg flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors disabled:opacity-40"
 				>
 					<Plus size={15} aria-hidden="true" />
 					{m.batch_add_audio()}
@@ -98,7 +98,7 @@ function BatchTable({
 			>
 				<div
 					role="row"
-					className="bg-sunken border-line text-caption text-fg-faint sticky top-0 grid h-7 items-center border-b font-medium"
+					className="bg-sunken border-line text-xs text-fg-faint sticky top-0 grid h-7 items-center border-b font-medium"
 					style={{ gridTemplateColumns: columns }}
 				>
 					{(
@@ -126,7 +126,7 @@ function BatchTable({
 						<div
 							key={item.id}
 							role="row"
-							className="border-line/60 grid h-8 items-center border-b text-small"
+							className="border-line/60 grid h-8 items-center border-b text-sm"
 							style={{ gridTemplateColumns: columns }}
 						>
 							<span role="cell" className="truncate px-2" data-tip={item.file.name}>
@@ -346,7 +346,7 @@ export function SubtitleBatchScreen({ batch }: { batch: readonly BatchFile[] }) 
 					</Button>
 					<ExportAnnounce status={status} />
 					{status === 'failed' && (
-						<p role="alert" className="text-small text-danger">
+						<p role="alert" className="text-sm text-danger">
 							{m.subs_export_failed()}
 						</p>
 					)}

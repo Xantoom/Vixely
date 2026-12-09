@@ -72,11 +72,11 @@ export function SharedResizePanel({
 				<div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
 					<div className="grid gap-2">
 						<label className="grid grid-cols-[minmax(min-content,1fr)_minmax(112px,136px)] items-center gap-2">
-							<span className="text-ui text-fg-muted">{m.field_width()}</span>
+							<span className="text-sm text-fg-muted">{m.field_width()}</span>
 							<NumberField value={current.width} unit="px" min={1} max={maxSide} onCommit={setWidth} />
 						</label>
 						<label className="grid grid-cols-[minmax(min-content,1fr)_minmax(112px,136px)] items-center gap-2">
-							<span className="text-ui text-fg-muted">{m.field_height()}</span>
+							<span className="text-sm text-fg-muted">{m.field_height()}</span>
 							<NumberField value={current.height} unit="px" min={1} max={maxSide} onCommit={setHeight} />
 						</label>
 					</div>

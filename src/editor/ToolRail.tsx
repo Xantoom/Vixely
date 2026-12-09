@@ -123,7 +123,7 @@ export function Rail({
 										behavior: 'smooth',
 									});
 								}}
-								className={`group text-caption enabled:hover:bg-sunken enabled:hover:text-fg disabled:opacity-55 aria-pressed:text-ed-text relative grid min-w-[4.5rem] aria-pressed:hover:bg-transparent flex-1 justify-items-center gap-1.5 rounded-lg px-1 pt-3 pb-2.5 font-medium text-fg-faint transition-colors duration-200 md:flex-none ${hidden ? 'max-md:hidden' : ''}`}
+								className={`group text-xs enabled:hover:bg-sunken enabled:hover:text-fg disabled:opacity-55 aria-pressed:text-ed-text relative grid min-w-[4.5rem] aria-pressed:hover:bg-transparent flex-1 justify-items-center gap-1.5 rounded-lg px-1 pt-3 pb-2.5 font-medium text-fg-faint transition-colors duration-200 md:flex-none ${hidden ? 'max-md:hidden' : ''}`}
 							>
 								<Icon
 									strokeWidth={1.75}
@@ -143,7 +143,7 @@ export function Rail({
 						<button
 							type="button"
 							disabled
-							className="text-caption text-fg-faint grid min-w-[4.5rem] flex-1 justify-items-center gap-1.5 rounded-lg px-1 pt-3 pb-2.5 font-medium opacity-40 md:hidden"
+							className="text-xs text-fg-faint grid min-w-[4.5rem] flex-1 justify-items-center gap-1.5 rounded-lg px-1 pt-3 pb-2.5 font-medium opacity-40 md:hidden"
 						>
 							{moreFace}
 						</button>
@@ -161,7 +161,7 @@ export function Rail({
 							})}
 							onChange={onSelect}
 							className="min-w-[4.5rem] flex-1 md:hidden"
-							buttonClassName={`text-caption h-auto! w-full items-start gap-1.5 rounded-lg! px-1 pt-3 pb-2.5 font-medium ${foldedOpen ? 'bg-ed-soft text-ed-text! hover:bg-ed-soft!' : 'text-fg-faint!'}`}
+							buttonClassName={`text-xs h-auto! w-full items-start gap-1.5 rounded-lg! px-1 pt-3 pb-2.5 font-medium ${foldedOpen ? 'bg-ed-soft text-ed-text! hover:bg-ed-soft!' : 'text-fg-faint!'}`}
 						>
 							{moreFace}
 						</Menu>
@@ -175,7 +175,7 @@ export function Rail({
 				onClick={() => {
 					onSelect('export');
 				}}
-				className="group text-caption text-ed-text enabled:hover:bg-ed-soft aria-pressed:bg-ed-soft relative m-1.5 grid min-w-15 flex-none md:mx-1.5 md:mt-0 md:mb-3 justify-items-center gap-1.5 rounded-lg px-1 pt-2.5 pb-2.5 font-semibold transition-colors duration-200 disabled:opacity-55"
+				className="group text-xs text-ed-text enabled:hover:bg-ed-soft aria-pressed:bg-ed-soft relative m-1.5 grid min-w-15 flex-none md:mx-1.5 md:mt-0 md:mb-3 justify-items-center gap-1.5 rounded-lg px-1 pt-2.5 pb-2.5 font-semibold transition-colors duration-200 disabled:opacity-55"
 			>
 				<span className="bg-ed text-ed-ink ease-spring grid size-8 place-items-center rounded-md transition-transform duration-300 group-enabled:group-hover:-translate-y-px motion-reduce:transition-none">
 					<Download strokeWidth={2} aria-hidden="true" className="size-[1.1rem]" />
@@ -260,7 +260,7 @@ export function PanelTitle({
 					<ChevronLeft className="size-5" />
 				</IconButton>
 			)}
-			<h2 className="text-lead min-w-0 flex-1 truncate font-semibold">{children}</h2>
+			<h2 className="text-md min-w-0 flex-1 truncate font-semibold">{children}</h2>
 			{action}
 			{close && (
 				<IconButton label={m.close_panel()} onClick={close}>

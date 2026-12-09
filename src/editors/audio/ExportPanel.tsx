@@ -70,9 +70,7 @@ function CoverPreview({ source, cover }: { source: ImageBitmap | null; cover: Au
 	if (typeof cover === 'object' && url) return <img src={url} alt="" className={box} />;
 	if (cover === 'keep' && source) return <canvas ref={canvasRef} className={box} />;
 	return (
-		<span className={`${box} text-caption text-fg-faint grid place-items-center p-1 text-center`}>
-			{m.cover_none()}
-		</span>
+		<span className={`${box} text-xs text-fg-faint grid place-items-center p-1 text-center`}>{m.cover_none()}</span>
 	);
 }
 
@@ -84,7 +82,7 @@ function CoverField({ source }: { source: ImageBitmap | null }) {
 
 	return (
 		<div className="grid gap-1.5">
-			<span className="text-ui text-fg-muted">{m.cover()}</span>
+			<span className="text-sm text-fg-muted">{m.cover()}</span>
 			<div className="flex items-center gap-3">
 				<CoverPreview source={source} cover={cover} />
 				<div className="flex flex-wrap gap-2">
@@ -229,7 +227,7 @@ export function ExportPanel({
 								setExport({ format, bitrate: AUDIO_FORMATS[format].defaultBitrate });
 							}}
 						/>
-						{opus === false && <p className="text-small text-fg-faint">{m.opus_unavailable()}</p>}
+						{opus === false && <p className="text-xs text-fg-faint">{m.opus_unavailable()}</p>}
 					</div>
 
 					<div className="grid gap-3.5">
@@ -254,7 +252,7 @@ export function ExportPanel({
 						<div className="grid gap-1.5">
 							<FieldRow label={m.info_sample_rate()} htmlFor={rateId}>
 								{info.sampleRates.length === 1 ? (
-									<span className="x-tabular text-right text-small">
+									<span className="x-tabular text-right text-sm">
 										{formatSampleRate(info.sampleRates[0] ?? 48_000)}
 									</span>
 								) : (
@@ -309,14 +307,14 @@ export function ExportPanel({
 
 			{bytes !== null && (
 				<div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
-					<span className="text-ui text-fg-muted">{m.export_estimate()}</span>
-					<span className="x-tabular text-small">≈ {formatBytes(Math.round(bytes))}</span>
+					<span className="text-sm text-fg-muted">{m.export_estimate()}</span>
+					<span className="x-tabular text-sm">≈ {formatBytes(Math.round(bytes))}</span>
 				</div>
 			)}
 
 			<Group title={m.export_metadata()} defaultOpen={false}>
 				{batch || !settings.tags ? (
-					<p className="text-small text-fg-faint">{m.batch_tags_kept()}</p>
+					<p className="text-xs text-fg-faint">{m.batch_tags_kept()}</p>
 				) : (
 					<MetadataFields tags={settings.tags} cover={cover} />
 				)}
@@ -476,7 +474,7 @@ export function ExportFooter({
 			</div>
 			<ExportAnnounce status={status} />
 			{status === 'failed' && (
-				<p role="alert" className="text-small text-danger">
+				<p role="alert" className="text-sm text-danger">
 					{m.export_audio_failed()}
 				</p>
 			)}

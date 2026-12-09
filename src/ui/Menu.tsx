@@ -84,13 +84,13 @@ export function Menu<T extends string>({
 								<span className={`grid min-w-0 flex-1 gap-0.5 ${item.description ? 'py-1.5' : ''}`}>
 									<span className="truncate">{item.label}</span>
 									{item.description ? (
-										<span className="text-caption text-fg-faint x-tabular truncate">
+										<span className="text-xs text-fg-faint x-tabular truncate">
 											{item.description}
 										</span>
 									) : null}
 								</span>
 								{item.detail ? (
-									<span className="text-fg-faint text-small flex-none whitespace-nowrap">
+									<span className="text-fg-faint text-xs flex-none whitespace-nowrap">
 										{item.detail}
 									</span>
 								) : null}

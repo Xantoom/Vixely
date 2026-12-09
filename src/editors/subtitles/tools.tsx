@@ -59,7 +59,7 @@ export function TranslatePanel({ fileName }: { fileName: string }) {
 			<PanelTitle>{m.tool_translate()}</PanelTitle>
 			{origin && (
 				<Section title={m.translate_progress()}>
-					<p className="text-body x-tabular">
+					<p className="text-sm x-tabular">
 						{m.translate_done({ done: origin.size - left, total: origin.size })}
 					</p>
 					<div
@@ -136,7 +136,7 @@ export function TranslatePanel({ fileName }: { fileName: string }) {
 			)}
 			<Section title={m.translate_new()}>
 				{texts.length === 0 ? (
-					<p className="text-ui text-fg-faint">{m.translate_nothing()}</p>
+					<p className="text-sm text-fg-faint">{m.translate_nothing()}</p>
 				) : (
 					<div className="grid gap-2.5">
 						<FieldRow label={m.translate_from()} htmlFor={ids.source}>

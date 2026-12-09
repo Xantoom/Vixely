@@ -154,7 +154,7 @@ export function GifTimeline({ engine }: { engine: GifEngine }) {
 				time={
 					<span className="flex items-center gap-3 whitespace-nowrap">
 						<GifTime length={engine.length} />
-						<span className="text-small text-fg-faint x-tabular @max-[680px]/player:hidden">
+						<span className="text-xs text-fg-faint x-tabular @max-[680px]/player:hidden">
 							{output.width} × {output.height} px
 						</span>
 					</span>

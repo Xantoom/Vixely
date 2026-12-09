@@ -14,7 +14,7 @@ import { TASKS } from './tasks';
 
 const WRAP = 'mx-auto w-full max-w-[76rem] px-[clamp(1rem,4vw,2.5rem)]';
 const SECTION = 'grid scroll-mt-20 gap-8 pt-[clamp(4rem,8vw,6.5rem)] max-md:gap-5 max-md:pt-14';
-const H2 = 'text-[clamp(1.5rem,3vw,2.25rem)] leading-[1.1] font-semibold text-balance';
+const H2 = 'text-xl font-bold text-balance md:text-3xl';
 
 /** The pictures of an editor, wrapping cleanly so every caption stays readable on phones too. */
 function ShotTabs({
@@ -36,7 +36,7 @@ function ShotTabs({
 					onClick={() => {
 						onShot(index);
 					}}
-					className="text-ui text-fg-faint hover:text-fg aria-pressed:bg-sunken aria-pressed:text-fg rounded-full px-3.5 py-1.5 font-medium transition-colors"
+					className="text-sm text-fg-faint hover:text-fg aria-pressed:bg-sunken aria-pressed:text-fg rounded-full px-3.5 py-1.5 font-medium transition-colors"
 				>
 					{item.caption}
 				</button>
@@ -51,7 +51,7 @@ function SectionHeader({ id, title, lede }: { id: string; title: string; lede?: 
 			<h2 id={id} className={H2}>
 				{title}
 			</h2>
-			{lede && <p className="text-lead text-fg-faint">{lede}</p>}
+			{lede && <p className="text-md text-fg-faint">{lede}</p>}
 		</header>
 	);
 }
@@ -116,7 +116,7 @@ function EditorTabs() {
 							choose(id);
 						}}
 						onKeyDown={onKeyDown}
-						className="text-body flex items-center gap-2.5 rounded-full py-1.5 pr-4 pl-1.5 font-semibold shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow] duration-150 hover:bg-[var(--sunken)] aria-selected:bg-[var(--sunken)] aria-selected:shadow-[inset_0_0_0_1.5px_var(--ed)]"
+						className="text-sm flex items-center gap-2.5 rounded-full py-1.5 pr-4 pl-1.5 font-semibold shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow] duration-150 hover:bg-[var(--sunken)] aria-selected:bg-[var(--sunken)] aria-selected:shadow-[inset_0_0_0_1.5px_var(--ed)]"
 					>
 						<Tile kind={id} className="!rounded-full" />
 						{copy.editors[id].title}
@@ -145,19 +145,19 @@ function EditorTabs() {
 					<ShotTabs key={kind} shots={editor.shots} shot={shot} onShot={setShot} />
 				</figure>
 				<div className="grid gap-5">
-					<h3 className="text-[1.5rem] font-semibold">{editor.title}</h3>
-					<p className="text-lead text-fg-faint">{editor.lede}</p>
+					<h3 className="text-xl font-bold">{editor.title}</h3>
+					<p className="text-md text-fg-faint">{editor.lede}</p>
 					<ul className="grid gap-4">
 						{editor.points.map(([title, text]) => (
 							<li key={title} className="grid gap-0.5">
-								<span className="text-body font-semibold">{title}</span>
-								<span className="text-ui text-fg-faint">{text}</span>
+								<span className="text-sm font-semibold">{title}</span>
+								<span className="text-sm text-fg-faint">{text}</span>
 							</li>
 						))}
 					</ul>
 					<Link
 						to={EDITORS[kind].path}
-						className="bg-ed text-ed-ink text-body inline-flex h-11 items-center justify-self-start rounded-md px-5 font-semibold transition-[filter] hover:brightness-[1.07]"
+						className="bg-ed text-ed-ink text-sm inline-flex h-11 items-center justify-self-start rounded-md px-5 font-semibold transition-[filter] hover:brightness-[1.07]"
 					>
 						{editor.open}
 					</Link>
@@ -175,7 +175,7 @@ function Tasks() {
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-x-8 gap-y-10 max-md:hidden">
 				{EDITOR_ORDER.map((kind) => (
 					<div key={kind} data-media={kind} className="grid content-start gap-3">
-						<h3 className="text-body flex items-center gap-2.5 font-semibold">
+						<h3 className="text-sm flex items-center gap-2.5 font-semibold">
 							<Tile kind={kind} size="sm" />
 							{copy.editors[kind].title}
 						</h3>
@@ -185,7 +185,7 @@ function Tasks() {
 									<Link
 										to="/tools/$task"
 										params={{ task: task.slug }}
-										className="text-body text-fg-muted hover:text-fg decoration-(--ed) block py-2.5 underline-offset-4 transition-colors hover:underline"
+										className="text-sm text-fg-muted hover:text-fg decoration-(--ed) block py-2.5 underline-offset-4 transition-colors hover:underline"
 									>
 										{task.title()}
 									</Link>
@@ -202,8 +202,8 @@ function Tasks() {
 						<details key={kind} data-media={kind} className="group border-line border-b">
 							<summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
 								<Tile kind={kind} size="sm" />
-								<span className="text-body flex-1 font-semibold">{copy.editors[kind].title}</span>
-								<span className="text-small text-fg-faint x-tabular">{tasks.length}</span>
+								<span className="text-sm flex-1 font-semibold">{copy.editors[kind].title}</span>
+								<span className="text-xs text-fg-faint x-tabular">{tasks.length}</span>
 								<ChevronDown
 									className="text-fg-faint size-5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
 									aria-hidden="true"
@@ -215,7 +215,7 @@ function Tasks() {
 										<Link
 											to="/tools/$task"
 											params={{ task: task.slug }}
-											className="text-body text-fg-muted active:text-fg block py-2.5"
+											className="text-sm text-fg-muted active:text-fg block py-2.5"
 										>
 											{task.title()}
 										</Link>
@@ -242,11 +242,11 @@ function Formats() {
 						data-media={group.kind}
 						className="border-line grid gap-x-8 gap-y-1 border-b py-4 sm:grid-cols-[12rem_minmax(0,1fr)]"
 					>
-						<dt className="text-body flex items-center gap-2.5 font-semibold">
+						<dt className="text-sm flex items-center gap-2.5 font-semibold">
 							<span className="bg-ed size-2 rounded-full" aria-hidden="true" />
 							{group.title}
 						</dt>
-						<dd className="text-body text-fg-muted">{group.items.join(', ')}</dd>
+						<dd className="text-sm text-fg-muted">{group.items.join(', ')}</dd>
 					</div>
 				))}
 			</dl>
@@ -262,14 +262,14 @@ function Faq() {
 			<div>
 				{copy.faq.map(([question, answer]) => (
 					<details key={question} className="group border-line border-b">
-						<summary className="text-lead flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold [&::-webkit-details-marker]:hidden">
+						<summary className="text-md flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold [&::-webkit-details-marker]:hidden">
 							{question}
 							<Plus
 								className="text-fg-faint size-5 flex-none transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
 								aria-hidden="true"
 							/>
 						</summary>
-						<p className="text-body text-fg-faint mb-5 max-w-[62ch]">{answer}</p>
+						<p className="text-sm text-fg-faint mb-5 max-w-[62ch]">{answer}</p>
 					</details>
 				))}
 			</div>

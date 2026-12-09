@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 export function Row({ label, value }: { label: string; value: string }) {
 	return (
 		<div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-2">
-			<dt className="text-small text-fg-faint whitespace-nowrap">{label}</dt>
-			<dd className="text-ui text-fg x-tabular text-right font-medium">{value}</dd>
+			<dt className="text-sm text-fg-faint whitespace-nowrap">{label}</dt>
+			<dd className="text-sm text-fg x-tabular text-right font-medium">{value}</dd>
 		</div>
 	);
 }
@@ -14,8 +14,8 @@ export function Row({ label, value }: { label: string; value: string }) {
 export function TextRow({ label, value }: { label: string; value: string }) {
 	return (
 		<div className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-baseline gap-3">
-			<dt className="text-small text-fg-faint">{label}</dt>
-			<dd className="text-ui text-fg text-right font-medium break-words">{value}</dd>
+			<dt className="text-sm text-fg-faint">{label}</dt>
+			<dd className="text-sm text-fg text-right font-medium break-words">{value}</dd>
 		</div>
 	);
 }
@@ -26,7 +26,7 @@ export function Facts({ title, aside, children }: { title?: string; aside?: Reac
 		<section className="border-line grid gap-2.5 border-t pt-4">
 			{title && (
 				<div className="flex items-center justify-between gap-3">
-					<h3 className="text-ui font-semibold">{title}</h3>
+					<h3 className="text-sm font-semibold">{title}</h3>
 					{aside}
 				</div>
 			)}

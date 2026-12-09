@@ -113,7 +113,7 @@ export function LineIssues({ issues, label }: { issues: readonly IssueId[]; labe
 	if (issues.length === 0) return null;
 	const sorted = [...issues].sort((a, b) => Number(HINTS.has(a)) - Number(HINTS.has(b)));
 	return (
-		<ul className="text-small grid gap-0.5" aria-label={m.subs_check_title()}>
+		<ul className="text-sm grid gap-0.5" aria-label={m.subs_check_title()}>
 			{sorted.map((issue) => (
 				<li
 					key={issue}
@@ -179,7 +179,7 @@ export function QualityBar() {
 	);
 	if (quiet) return <div className="absolute top-0.5 right-3.5 z-20 max-lg:right-6.5">{menu}</div>;
 	return (
-		<div className="text-small flex h-9 min-w-0 flex-none items-center gap-1.5">
+		<div className="text-sm flex h-9 min-w-0 flex-none items-center gap-1.5">
 			{chosen === null ? (
 				<span className="text-fg-faint min-w-0 flex-1 truncate pl-1">{m.subs_advice_disabled()}</span>
 			) : flagged > 0 ? (

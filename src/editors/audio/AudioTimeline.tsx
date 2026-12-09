@@ -94,11 +94,11 @@ function Transport({ engine }: { engine: AudioEngine }) {
 					<span className="flex min-w-0 items-center gap-3">
 						<AudioTime />
 						{failed ? (
-							<span className="text-small text-danger truncate">{m.waveform_failed()}</span>
+							<span className="text-sm text-danger truncate">{m.waveform_failed()}</span>
 						) : (
 							progress < 1 &&
 							peaks && (
-								<span className="text-small text-fg-faint x-tabular truncate">
+								<span className="text-xs text-fg-faint x-tabular truncate">
 									{m.waveform_reading({ percent: Math.floor(progress * 100) })}
 								</span>
 							)

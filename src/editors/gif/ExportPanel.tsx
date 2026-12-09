@@ -117,7 +117,7 @@ export function ExportPanel({ engine, isGif }: { engine: GifEngine; isGif: boole
 								setExport({ format: value });
 							}}
 						/>
-						{note && <p className="text-small text-ed-text font-medium">{note}</p>}
+						{note && <p className="text-sm text-ed-text font-medium">{note}</p>}
 					</div>
 
 					<div className="grid gap-4">
@@ -361,12 +361,12 @@ export function ExportFooter({
 			</div>
 			<ExportAnnounce status={status} />
 			{status === 'failed' && (
-				<p role="alert" className="text-small text-danger">
+				<p role="alert" className="text-sm text-danger">
 					{m.export_gif_failed()}
 				</p>
 			)}
 			{fit && status !== 'saving' && (
-				<p role="status" className={`text-small font-medium ${fit.fits ? 'text-ed-text' : 'text-danger'}`}>
+				<p role="status" className={`text-sm font-medium ${fit.fits ? 'text-ed-text' : 'text-danger'}`}>
 					{fit.fits
 						? m.size_fitted({ width: fit.width, size: formatBytes(settings.maxBytes ?? fit.size) })
 						: m.size_unreachable({ width: fit.width, size: formatBytes(fit.size) })}

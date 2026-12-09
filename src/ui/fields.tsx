@@ -18,7 +18,7 @@ export function FieldRow({ label, htmlFor, children }: { label: string; htmlFor?
 	return (
 		<div className="grid grid-cols-[minmax(min-content,1fr)_minmax(120px,168px)] items-center gap-3">
 			{/* The id lets a design-system Select read "label, choice". */}
-			<label htmlFor={htmlFor} id={htmlFor ? `${htmlFor}-label` : undefined} className="text-ui text-fg-muted">
+			<label htmlFor={htmlFor} id={htmlFor ? `${htmlFor}-label` : undefined} className="text-sm text-fg-muted">
 				{label}
 			</label>
 			{children}
@@ -225,13 +225,13 @@ export function OptionList<T extends string>({
 							onChange(option.value);
 						}}
 					/>
-					<span className="text-body">{option.label}</span>
-					<span className="text-small text-fg-faint flex items-center gap-1.5">
+					<span className="text-sm">{option.label}</span>
+					<span className="text-xs text-fg-faint flex items-center gap-1.5">
 						{option.disabled && option.reason && <Lock size={12} aria-hidden="true" />}
 						{option.detail}
 					</span>
 					{option.description && (
-						<span className="text-small text-fg-faint col-start-2 col-end-4 text-pretty">
+						<span className="text-xs text-fg-faint col-start-2 col-end-4 text-pretty">
 							{option.description}
 						</span>
 					)}

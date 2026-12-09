@@ -334,7 +334,7 @@ export function FramesPanel({ engine, fileName }: { engine: GifEngine; fileName:
 					{ownFrames && key !== null && (
 						<div className="flex flex-wrap items-end gap-2">
 							<label className="grid min-w-28 flex-1 gap-1.5">
-								<span className="text-ui text-fg-muted">{m.frame_duration()}</span>
+								<span className="text-sm text-fg-muted">{m.frame_duration()}</span>
 								<NumberField
 									value={Math.round(current.duration * 1000)}
 									unit="ms"
@@ -558,7 +558,7 @@ export function FramesPanel({ engine, fileName }: { engine: GifEngine; fileName:
 							className={`group hover:bg-sunken aria-selected:bg-ed-soft aria-selected:shadow-[inset_0_0_0_1.5px_var(--ed)] grid content-start gap-1 rounded-md p-1 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_96px] ${several && shown === index ? 'outline-ed outline-2 outline-offset-1' : ''}`}
 						>
 							<Thumbnail engine={engine} frame={frame} composer={composer} />
-							<span className="text-caption text-fg-faint group-aria-selected:text-fg-muted x-tabular flex justify-between px-0.5">
+							<span className="text-xs text-fg-faint group-aria-selected:text-fg-muted x-tabular flex justify-between px-0.5">
 								<span>{shown + 1}</span>
 								<span>{Math.round(frame.duration * 1000)} ms</span>
 							</span>

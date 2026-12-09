@@ -150,7 +150,7 @@ function More({ children }: { children: ReactNode }) {
 	const section = use(SectionTitle);
 	return (
 		<details className="group mt-1">
-			<summary className="text-small text-fg-faint hover:text-fg x-touch-target relative flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm [&::-webkit-details-marker]:hidden">
+			<summary className="text-sm text-fg-faint hover:text-fg x-touch-target relative flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm [&::-webkit-details-marker]:hidden">
 				<ChevronRight
 					className="size-4 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
 					strokeWidth={2}
@@ -179,7 +179,7 @@ function Section({
 	return (
 		<section className="border-line grid gap-3.5 border-t pt-5">
 			<div className="flex min-h-6 items-center justify-between gap-3">
-				<h3 className="text-ui font-semibold">{title}</h3>
+				<h3 className="text-sm font-semibold">{title}</h3>
 				{aside}
 			</div>
 			<dl className="grid gap-2.5">{children}</dl>
@@ -481,14 +481,14 @@ export function ReportExtras({ report }: { report: MediaReport }) {
 			))}
 			{report.chapters.length > 0 && (
 				<section className="border-line grid gap-3.5 border-t pt-5">
-					<h3 className="text-ui font-semibold">{m.info_chapters()}</h3>
+					<h3 className="text-sm font-semibold">{m.info_chapters()}</h3>
 					<ol className="grid gap-2.5">
 						{report.chapters.map((chapter, index) => (
 							// Two chapters may share a start and a name.
 							// oxlint-disable-next-line react/no-array-index-key
 							<li key={index} className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-baseline gap-2">
-								<span className="text-small text-fg-faint x-tabular text-right">{index + 1}</span>
-								<span className="text-ui text-fg break-words">{chapter.name || '–'}</span>
+								<span className="text-xs text-fg-faint x-tabular text-right">{index + 1}</span>
+								<span className="text-sm text-fg break-words">{chapter.name || '–'}</span>
 							</li>
 						))}
 					</ol>

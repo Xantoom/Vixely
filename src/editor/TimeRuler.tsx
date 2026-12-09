@@ -50,7 +50,7 @@ export function TimeRuler({ view, onSeek }: { view: Range; onSeek?: (time: numbe
 		<div
 			ref={ref}
 			aria-hidden="true"
-			className={`text-caption text-fg-faint relative h-[18px] overflow-hidden select-none ${onSeek ? 'cursor-pointer' : ''}`}
+			className={`text-xs text-fg-faint relative h-[18px] overflow-hidden select-none ${onSeek ? 'cursor-pointer' : ''}`}
 			onPointerDown={(event) => {
 				if (!onSeek || event.button !== 0) return;
 				event.currentTarget.setPointerCapture(event.pointerId);

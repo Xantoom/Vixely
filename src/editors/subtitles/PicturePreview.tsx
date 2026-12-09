@@ -56,7 +56,7 @@ export function PictureThumb({ picture }: { picture: Picture }) {
 				className="h-6 max-w-full min-w-0 rounded-[3px] bg-black object-contain px-1"
 				aria-label={picture.forced ? m.subs_picture_forced() : m.subs_picture()}
 			/>
-			{picture.forced && <span className="text-small text-fg-faint flex-none">{m.subs_forced()}</span>}
+			{picture.forced && <span className="text-xs text-fg-faint flex-none">{m.subs_forced()}</span>}
 		</span>
 	);
 }

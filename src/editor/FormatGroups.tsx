@@ -48,14 +48,14 @@ export function FormatGroups({
 							onClick={() => {
 								setOpen(expanded ? null : group.logo);
 							}}
-							className="hover:bg-sunken text-ui grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-md px-2 py-1.5 text-left font-medium transition-colors"
+							className="hover:bg-sunken text-sm grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-md px-2 py-1.5 text-left font-medium transition-colors"
 						>
 							<BrandLogo logo={group.logo} size={26} />
 							<span className="truncate">{group.title}</span>
 							{holds ? (
 								<span className="bg-ed size-1.5 rounded-full" aria-hidden="true" />
 							) : (
-								<span className="text-caption text-fg-faint x-tabular">{group.choices.length}</span>
+								<span className="text-xs text-fg-faint x-tabular">{group.choices.length}</span>
 							)}
 							<ChevronDown
 								size={16}
@@ -92,10 +92,8 @@ export function FormatGroups({
 												/>
 											</span>
 											<span className="grid min-w-0">
-												<span className="text-ui truncate">{choice.label}</span>
-												<span className="text-caption text-fg-faint x-tabular">
-													{choice.detail}
-												</span>
+												<span className="text-sm truncate">{choice.label}</span>
+												<span className="text-xs text-fg-faint x-tabular">{choice.detail}</span>
 											</span>
 										</button>
 									);

@@ -164,11 +164,11 @@ export function MuxFooter({
 			{status === 'failed' &&
 				(gpuFailed ? (
 					<div role="alert" className="grid gap-2">
-						<p className="text-small text-danger">{m.encoder_gpu_failed()}</p>
+						<p className="text-sm text-danger">{m.encoder_gpu_failed()}</p>
 						<Button onClick={retryInSoftware}>{m.encoder_software_retry()}</Button>
 					</div>
 				) : (
-					<p role="alert" className="text-small text-danger">
+					<p role="alert" className="text-sm text-danger">
 						{runner.error ?? m.mux_failed()}
 					</p>
 				))}

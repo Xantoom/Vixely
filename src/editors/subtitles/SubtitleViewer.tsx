@@ -116,7 +116,7 @@ function ChooseVideo({ onChoose }: { onChoose: () => void }) {
 			<span className="bg-ed text-ed-ink grid size-9 flex-none place-items-center rounded-lg transition-transform duration-200 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none">
 				<Film className="size-5" aria-hidden="true" />
 			</span>
-			<span className="text-ui font-semibold">{m.subs_video_load()}</span>
+			<span className="text-sm font-semibold">{m.subs_video_load()}</span>
 		</button>
 	);
 }
@@ -133,13 +133,13 @@ function VideoBar({ name, onReplace, onRemove }: { name: string; onReplace: () =
 	return (
 		<div className="flex min-w-0 items-center gap-2 max-lg:px-3">
 			<Film className="text-fg-faint size-4 flex-none" aria-hidden="true" />
-			<span className="text-small text-fg-muted min-w-0 flex-1 truncate" data-tip={name}>
+			<span className="text-sm text-fg-muted min-w-0 flex-1 truncate" data-tip={name}>
 				{name}
 			</span>
 			<button
 				type="button"
 				onClick={onReplace}
-				className="text-small text-fg-muted hover:bg-sunken hover:text-fg flex h-8 flex-none items-center gap-1.5 rounded-md px-2 font-medium transition-colors"
+				className="text-sm text-fg-muted hover:bg-sunken hover:text-fg flex h-8 flex-none items-center gap-1.5 rounded-md px-2 font-medium transition-colors"
 			>
 				<Replace className="size-4" aria-hidden="true" />
 				<span className="max-sm:sr-only">{m.subs_video_replace()}</span>
@@ -147,7 +147,7 @@ function VideoBar({ name, onReplace, onRemove }: { name: string; onReplace: () =
 			<button
 				type="button"
 				onClick={onRemove}
-				className="text-small text-fg-muted hover:bg-sunken hover:text-danger flex h-8 flex-none items-center gap-1.5 rounded-md px-2 font-medium transition-colors"
+				className="text-sm text-fg-muted hover:bg-sunken hover:text-danger flex h-8 flex-none items-center gap-1.5 rounded-md px-2 font-medium transition-colors"
 			>
 				<Trash2 className="size-4" aria-hidden="true" />
 				<span className="max-sm:sr-only">{m.subs_video_remove()}</span>

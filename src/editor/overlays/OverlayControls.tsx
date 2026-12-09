@@ -46,7 +46,7 @@ export function ColorPicker({
 	const current = value.slice(0, 7).toLowerCase();
 	return (
 		<div className="grid gap-2">
-			<span className="text-ui text-fg-muted">{label}</span>
+			<span className="text-sm text-fg-muted">{label}</span>
 			<div role="radiogroup" aria-label={label} className="flex flex-wrap items-center gap-1.5">
 				{SWATCHES.map((swatch) => (
 					<button

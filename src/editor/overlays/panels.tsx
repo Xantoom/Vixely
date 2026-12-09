@@ -130,9 +130,9 @@ function LayerList({ editing }: { editing: OverlayEditing }) {
 						<span className="bg-sunken-2 grid size-8 flex-none place-items-center rounded-sm">
 							<LayerThumb overlay={overlay} />
 						</span>
-						<span className="text-ui min-w-0 flex-1 truncate font-medium">{layerName(overlay)}</span>
+						<span className="text-sm min-w-0 flex-1 truncate font-medium">{layerName(overlay)}</span>
 						{editing.timing && (
-							<span className="text-caption text-fg-faint x-tabular flex-none">
+							<span className="text-xs text-fg-faint x-tabular flex-none">
 								{overlay.span
 									? `${formatClock(overlay.span.start)}–${formatClock(overlay.span.end)}`
 									: m.layers_always()}
@@ -234,7 +234,7 @@ export function LayersPanel({
 						select(null);
 						setAdding(null);
 					}}
-					className="text-ui text-fg-muted hover:text-fg hover:bg-sunken -mx-2 -mt-2 flex h-9 items-center gap-1.5 justify-self-start rounded-md px-2 font-medium"
+					className="text-sm text-fg-muted hover:text-fg hover:bg-sunken -mx-2 -mt-2 flex h-9 items-center gap-1.5 justify-self-start rounded-md px-2 font-medium"
 				>
 					<ChevronLeft className="size-4" aria-hidden="true" />
 					{m.layers_all({ count: editing.overlays.length })}
@@ -278,7 +278,7 @@ export function LayersPanel({
 				<Section
 					title={m.layers_applied()}
 					action={
-						<span className="bg-sunken text-small x-tabular grid h-6 min-w-6 place-items-center rounded-full px-2 font-semibold">
+						<span className="bg-sunken text-sm x-tabular grid h-6 min-w-6 place-items-center rounded-full px-2 font-semibold">
 							{editing.overlays.length}
 						</span>
 					}
@@ -303,7 +303,7 @@ export function LayersPanel({
 								onClick={() => {
 									setAdding(adding === kind ? null : kind);
 								}}
-								className="text-caption text-fg-muted hover:bg-sunken hover:text-fg aria-pressed:bg-ed-soft aria-pressed:text-fg grid justify-items-center gap-1.5 rounded-md px-1 pt-2.5 pb-2 font-medium shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow,color] aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)]"
+								className="text-xs text-fg-muted hover:bg-sunken hover:text-fg aria-pressed:bg-ed-soft aria-pressed:text-fg grid justify-items-center gap-1.5 rounded-md px-1 pt-2.5 pb-2 font-medium shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow,color] aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)]"
 							>
 								<Icon size={18} aria-hidden="true" />
 								{ADD_LABELS[kind]()}

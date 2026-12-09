@@ -178,7 +178,7 @@ export function ExportFooter({ source, file, photo, batch, onStatus, onRunning }
 	return (
 		<>
 			{!batch && status !== 'saving' && (
-				<p className="text-small text-fg-faint x-tabular text-center" aria-live="polite">
+				<p className="text-xs text-fg-faint x-tabular text-center" aria-live="polite">
 					{estimate === null
 						? m.weight_estimating()
 						: m.weight_estimate({
@@ -212,7 +212,7 @@ export function ExportFooter({ source, file, photo, batch, onStatus, onRunning }
 			</div>
 			<ExportAnnounce status={status} />
 			{batch && weights && weights.after > 0 && status !== 'saving' && (
-				<p className="text-small text-fg-faint x-tabular text-center">
+				<p className="text-xs text-fg-faint x-tabular text-center">
 					{m.weight_change({
 						before: formatBytes(weights.before),
 						after: formatBytes(weights.after),
@@ -221,12 +221,12 @@ export function ExportFooter({ source, file, photo, batch, onStatus, onRunning }
 				</p>
 			)}
 			{weights && settings.maxKb !== null && weights.after > settings.maxKb * 1000 && status !== 'saving' && (
-				<p role="status" className="text-small text-danger text-center">
+				<p role="status" className="text-sm text-danger text-center">
 					{m.weight_over_limit({ limit: formatBytes(settings.maxKb * 1000) })}
 				</p>
 			)}
 			{status === 'failed' && (
-				<p role="alert" className="text-small text-danger">
+				<p role="alert" className="text-sm text-danger">
 					{m.export_failed()}
 				</p>
 			)}

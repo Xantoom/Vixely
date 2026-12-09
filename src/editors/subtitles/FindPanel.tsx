@@ -104,7 +104,7 @@ export function FindPanel() {
 			<PanelTitle>{m.tool_find()}</PanelTitle>
 			<div className="grid gap-3">
 				<div className="grid gap-1.5">
-					<label htmlFor="find-text" className="text-ui text-fg-muted">
+					<label htmlFor="find-text" className="text-sm text-fg-muted">
 						{m.find_text()}
 					</label>
 					<div className="flex items-center gap-1">
@@ -123,7 +123,7 @@ export function FindPanel() {
 								event.preventDefault();
 								next(event.shiftKey ? -1 : 1);
 							}}
-							className="border-control-border bg-raised text-ui text-fg hover:border-fg-faint aria-invalid:border-danger h-8 pointer-coarse:h-10 w-0 min-w-0 flex-1 rounded-sm border px-2.5 font-mono transition-colors"
+							className="border-control-border bg-raised text-sm text-fg hover:border-fg-faint aria-invalid:border-danger h-8 pointer-coarse:h-10 w-0 min-w-0 flex-1 rounded-sm border px-2.5 font-mono transition-colors"
 						/>
 						<IconButton
 							label={m.find_previous()}
@@ -146,7 +146,7 @@ export function FindPanel() {
 					</div>
 					<p
 						role="status"
-						className={`text-small x-tabular font-mono ${status ? 'min-h-5' : 'sr-only'} ${invalid ? 'text-danger' : 'text-fg-faint'}`}
+						className={`text-sm x-tabular font-mono ${status ? 'min-h-5' : 'sr-only'} ${invalid ? 'text-danger' : 'text-fg-faint'}`}
 					>
 						{status}
 					</p>
@@ -175,7 +175,7 @@ export function FindPanel() {
 					/>
 				</div>
 				<div className="grid gap-1.5">
-					<label htmlFor="find-replace" className="text-ui text-fg-muted">
+					<label htmlFor="find-replace" className="text-sm text-fg-muted">
 						{m.find_replace_with()}
 					</label>
 					<input
@@ -186,7 +186,7 @@ export function FindPanel() {
 						onChange={(event) => {
 							setBy(event.target.value);
 						}}
-						className="border-control-border bg-raised text-ui text-fg hover:border-fg-faint h-8 pointer-coarse:h-10 w-full rounded-sm border px-2.5 font-mono transition-colors"
+						className="border-control-border bg-raised text-sm text-fg hover:border-fg-faint h-8 pointer-coarse:h-10 w-full rounded-sm border px-2.5 font-mono transition-colors"
 					/>
 				</div>
 				<div className="flex flex-wrap gap-2">

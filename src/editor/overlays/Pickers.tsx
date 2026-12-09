@@ -104,7 +104,7 @@ export function StickerPicker({ onAdd }: { onAdd: (overlay: Overlay) => void }) 
 					</div>
 				</Section>
 			))}
-			<p className="text-caption text-fg-faint">{m.stickers_credit()}</p>
+			<p className="text-xs text-fg-faint">{m.stickers_credit()}</p>
 		</>
 	);
 }
@@ -135,7 +135,7 @@ export function ZoneEffects({
 					onClick={() => {
 						onChoose(id);
 					}}
-					className="text-ui text-fg-muted hover:bg-sunken aria-checked:bg-ed-soft aria-checked:text-fg ease-spring flex h-11 items-center justify-center gap-2 rounded-md font-medium shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow,transform] duration-200 motion-safe:active:scale-[0.98] aria-checked:shadow-[inset_0_0_0_1.5px_var(--ed)] motion-reduce:transition-none"
+					className="text-sm text-fg-muted hover:bg-sunken aria-checked:bg-ed-soft aria-checked:text-fg ease-spring flex h-11 items-center justify-center gap-2 rounded-md font-medium shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow,transform] duration-200 motion-safe:active:scale-[0.98] aria-checked:shadow-[inset_0_0_0_1.5px_var(--ed)] motion-reduce:transition-none"
 				>
 					<Icon size={18} aria-hidden="true" />
 					{name()}

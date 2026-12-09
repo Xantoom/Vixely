@@ -89,7 +89,7 @@ function AspectTiles({
 								style={{ width: Math.max(8, width), height: Math.max(8, height) }}
 							/>
 						</span>
-						<span className="text-caption font-semibold">{label}</span>
+						<span className="text-xs font-semibold">{label}</span>
 					</button>
 				);
 			})}
@@ -139,7 +139,7 @@ export function CropPanel({
 
 	const field = (key: keyof Rect, label: string, max: number, min = 0) => (
 		<label className="grid gap-1">
-			<span className="text-caption text-fg-faint">{label}</span>
+			<span className="text-xs text-fg-faint">{label}</span>
 			<NumberField
 				value={crop[key]}
 				unit="px"
@@ -201,7 +201,7 @@ export function CropPanel({
 						}}
 					/>
 				)}
-				<p className="text-small text-fg-faint x-tabular">
+				<p className="text-xs text-fg-faint x-tabular">
 					{m.crop_result({ size: `${crop.width} × ${crop.height}` })}
 				</p>
 			</Section>
@@ -398,7 +398,7 @@ export function ExportPanel({ source, photo }: { source: ImageBitmap; photo: Pho
 		<>
 			<PanelTitle>{m.export()}</PanelTitle>
 			{preset && (
-				<p className="bg-ed-soft text-ed-text text-ui rounded-md px-3.5 py-2.5 font-medium">
+				<p className="bg-ed-soft text-ed-text text-sm rounded-md px-3.5 py-2.5 font-medium">
 					{m.preset_chosen({ name: `${presetGroupTitle(preset.id)} · ${preset.label()}` })}
 				</p>
 			)}
@@ -504,7 +504,7 @@ export function ExportPanel({ source, photo }: { source: ImageBitmap; photo: Pho
 					)}
 				</div>
 			)}
-			<p className="text-small text-fg-faint">
+			<p className="text-xs text-fg-faint">
 				{settings.format === 'ico'
 					? m.export_output({ size: iconSizes.join(', ') })
 					: m.export_output({ size: `${current.width} × ${current.height}` })}

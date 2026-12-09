@@ -103,9 +103,9 @@ export function Timeline({ file, info, poster }: { file: File; info: MediaInfo |
 
 	return (
 		<section aria-label={m.timeline()} className="border-line grid gap-1.5 border-t px-4 pt-2.5 pb-4">
-			<div className="text-ui flex items-baseline gap-2">
+			<div className="text-sm flex items-baseline gap-2">
 				<span className="text-fg-faint">{m.info_duration()}</span>
-				<span className="x-tabular text-small">{duration === null ? '–' : formatTimecode(duration, fps)}</span>
+				<span className="x-tabular text-sm">{duration === null ? '–' : formatTimecode(duration, fps)}</span>
 			</div>
 
 			{duration !== null && duration > 0 && (

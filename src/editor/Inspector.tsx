@@ -22,7 +22,7 @@ import { AudioFacts, aspectName, FileFacts, ReportExtras, useMediaReport, VideoF
 function Playback({ supported }: { supported: boolean }) {
 	if (supported) return null;
 	return (
-		<span className="text-caption bg-danger/10 text-danger inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium">
+		<span className="text-xs bg-danger/10 text-danger inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium">
 			<X className="size-3.5" strokeWidth={2.5} aria-hidden="true" />
 			{m.info_plays_not()}
 		</span>
@@ -99,7 +99,7 @@ function CameraSection({ photo }: { photo: PhotoMetadata }) {
 					<Row key={label} label={label} value={value} />
 				))}
 			</Facts>
-			{photo.location && <p className="text-small text-ed-text font-medium">{m.location_warning()}</p>}
+			{photo.location && <p className="text-sm text-ed-text font-medium">{m.location_warning()}</p>}
 		</div>
 	);
 }
@@ -222,7 +222,7 @@ export function ToolLater({ kind, tool }: { kind: MediaKind; tool: ToolId }) {
 	return (
 		<>
 			<PanelTitle>{TOOL_LABELS[tool]()}</PanelTitle>
-			<p className="text-ui text-fg-faint -mt-3">{m.tool_later({ editor: EDITORS[kind].label() })}</p>
+			<p className="text-sm text-fg-faint -mt-3">{m.tool_later({ editor: EDITORS[kind].label() })}</p>
 		</>
 	);
 }

@@ -15,7 +15,7 @@ export function Section({ title, action, children }: { title: string; action?: R
 	return (
 		<section className="border-line grid gap-3.5 border-t pt-4">
 			<div className="-my-1 flex min-h-8 items-center gap-2">
-				<h3 className="text-ui text-fg flex-1 font-semibold">{title}</h3>
+				<h3 className="text-sm text-fg flex-1 font-semibold">{title}</h3>
 				{action}
 			</div>
 			{children}
@@ -62,7 +62,7 @@ export function Group({
 					aria-expanded={open}
 					aria-controls={bodyId}
 					onClick={toggle}
-					className="text-ui text-fg flex flex-1 items-center gap-2 py-1.5 text-left font-semibold"
+					className="text-sm text-fg flex flex-1 items-center gap-2 py-1.5 text-left font-semibold"
 				>
 					{title}
 					<span
@@ -146,7 +146,7 @@ export function SpeedChoices({
 					onClick={() => {
 						onChange(choice);
 					}}
-					className="text-ui x-tabular text-fg-muted hover:bg-sunken aria-checked:bg-ed-soft aria-checked:text-fg h-9 rounded-md font-medium shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow] aria-checked:shadow-[inset_0_0_0_1.5px_var(--ed)]"
+					className="text-sm x-tabular text-fg-muted hover:bg-sunken aria-checked:bg-ed-soft aria-checked:text-fg h-9 rounded-md font-medium shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-[background-color,box-shadow] aria-checked:shadow-[inset_0_0_0_1.5px_var(--ed)]"
 				>
 					{format.format(choice)}×
 				</button>

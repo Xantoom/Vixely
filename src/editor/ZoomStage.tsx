@@ -463,10 +463,10 @@ function CompareLine() {
 	};
 	return (
 		<>
-			<span className="pointer-events-none absolute top-2 left-2 rounded-sm bg-black/60 px-1.5 py-0.5 text-caption font-medium text-white">
+			<span className="pointer-events-none absolute top-2 left-2 rounded-sm bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white">
 				{m.compare_original()}
 			</span>
-			<span className="pointer-events-none absolute top-2 right-2 rounded-sm bg-black/60 px-1.5 py-0.5 text-caption font-medium text-white">
+			<span className="pointer-events-none absolute top-2 right-2 rounded-sm bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white">
 				{m.compare_result()}
 			</span>
 			<div
@@ -523,11 +523,11 @@ export function ZoomStatus({
 	return (
 		<>
 			{size && (
-				<span className="text-small text-fg-faint x-tabular">
+				<span className="text-xs text-fg-faint x-tabular">
 					{size.width} × {size.height} px
 				</span>
 			)}
-			{children && <span className="text-small text-fg-faint x-tabular ml-4 flex gap-4">{children}</span>}
+			{children && <span className="text-xs text-fg-faint x-tabular ml-4 flex gap-4">{children}</span>}
 			<span className="ml-auto flex items-center gap-1">{comparable && <CompareButtons />}</span>
 		</>
 	);

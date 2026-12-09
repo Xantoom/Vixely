@@ -81,7 +81,7 @@ function TimeBox({
 	};
 	return (
 		<label className="grid gap-0.5 @max-[480px]/edit:min-w-0 @max-[480px]/edit:flex-1">
-			<span className="text-caption text-fg-faint">{label}</span>
+			<span className="text-xs text-fg-faint">{label}</span>
 			<input
 				ref={ref}
 				defaultValue={shown}
@@ -96,7 +96,7 @@ function TimeBox({
 					}
 					if (event.key === 'Escape') event.currentTarget.value = shown;
 				}}
-				className="border-control-border bg-raised text-fg hover:border-fg-faint x-tabular text-small h-8 pointer-coarse:h-10 w-[104px] rounded-sm @max-[480px]/edit:w-full @max-[480px]/edit:px-1.5 border px-2 transition-colors disabled:opacity-45"
+				className="border-control-border bg-raised text-fg hover:border-fg-faint x-tabular text-sm h-8 pointer-coarse:h-10 w-[104px] rounded-sm @max-[480px]/edit:w-full @max-[480px]/edit:px-1.5 border px-2 transition-colors disabled:opacity-45"
 			/>
 		</label>
 	);
@@ -217,7 +217,7 @@ export function EditBox() {
 			className="@container/edit bg-raised flex h-full min-h-0 flex-col gap-2.5 rounded-lg p-3 shadow-[inset_0_0_0_1px_var(--x-line)] max-lg:rounded-none max-lg:shadow-none"
 		>
 			<div className="flex flex-wrap items-end gap-x-2 gap-y-2">
-				<p className="text-ui mr-1 grid h-8 items-center font-semibold whitespace-nowrap @max-[480px]/edit:mr-auto">
+				<p className="text-sm mr-1 grid h-8 items-center font-semibold whitespace-nowrap @max-[480px]/edit:mr-auto">
 					{index >= 0 ? m.subs_line_title({ number: index + 1 }) : m.subs_line_none()}
 				</p>
 				{/* In a narrow box the times take a row of their own under the title and the buttons. */}
@@ -295,7 +295,7 @@ export function EditBox() {
 			{cue && origin?.has(cue.id) && (
 				<p
 					aria-label={m.subs_original()}
-					className="bg-sunken text-body text-fg-muted max-h-20 overflow-auto rounded-md px-3 py-2 whitespace-pre-wrap"
+					className="bg-sunken text-sm text-fg-muted max-h-20 overflow-auto rounded-md px-3 py-2 whitespace-pre-wrap"
 				>
 					{origin.get(cue.id)}
 				</p>
@@ -323,7 +323,7 @@ export function EditBox() {
 						})}
 						<span className="flex-1" />
 						{cue && (
-							<span className="text-caption x-tabular text-fg-faint px-2 whitespace-nowrap">
+							<span className="text-xs x-tabular text-fg-faint px-2 whitespace-nowrap">
 								{m.subs_characters({ count: characters })}
 								{' · '}
 								<span
@@ -369,7 +369,7 @@ export function EditBox() {
 							}
 						}}
 						onBlur={settle}
-						className="text-fg placeholder:text-fg-faint min-h-12 w-full flex-1 resize-none bg-transparent px-3 py-2.5 text-[1.0625rem] leading-snug outline-none disabled:opacity-45"
+						className="text-fg placeholder:text-fg-faint min-h-12 w-full flex-1 resize-none bg-transparent px-3 py-2.5 text-md leading-snug outline-none disabled:opacity-45"
 					/>
 				</div>
 			)}
@@ -403,7 +403,7 @@ export function EditBox() {
 								preview((present) => updateCue(present, cue.id, { fields: { ...cue.fields, name } }));
 							}}
 							onBlur={settle}
-							className="border-control-border bg-raised text-ui hover:border-fg-faint placeholder:text-fg-faint h-10 w-36 min-w-0 rounded-sm border px-2.5 transition-colors max-sm:flex-1"
+							className="border-control-border bg-raised text-sm hover:border-fg-faint placeholder:text-fg-faint h-10 w-36 min-w-0 rounded-sm border px-2.5 transition-colors max-sm:flex-1"
 						/>
 					)}
 				</div>

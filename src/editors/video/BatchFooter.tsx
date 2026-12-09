@@ -90,7 +90,7 @@ export function VideoBatchFooter({
 			</div>
 			<ExportAnnounce status={runner.status} />
 			{runner.status === 'failed' && (
-				<p role="alert" className="text-small text-danger">
+				<p role="alert" className="text-sm text-danger">
 					{m.mux_failed()}
 				</p>
 			)}

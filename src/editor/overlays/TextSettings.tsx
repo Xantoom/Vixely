@@ -49,7 +49,7 @@ export function TextSettings({
 						editing.preview(updateText(text.id, { text: event.target.value }));
 					}}
 					onBlur={editing.settle}
-					className="bg-sunken text-body focus:shadow-[inset_0_0_0_1.5px_var(--ed)] w-full resize-none rounded-md px-3.5 py-2.5 outline-none"
+					className="bg-sunken text-sm focus:shadow-[inset_0_0_0_1.5px_var(--ed)] w-full resize-none rounded-md px-3.5 py-2.5 outline-none"
 				/>
 			</Section>
 			<Section title={m.text_style()}>
@@ -147,7 +147,7 @@ export function TextSettings({
 							onClick={() => {
 								change(next);
 							}}
-							className="text-ui aria-pressed:bg-ed-soft aria-pressed:text-ed-text aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)] rounded-full px-3.5 py-1.5 font-medium shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-colors"
+							className="text-sm aria-pressed:bg-ed-soft aria-pressed:text-ed-text aria-pressed:shadow-[inset_0_0_0_1.5px_var(--ed)] rounded-full px-3.5 py-1.5 font-medium shadow-[inset_0_0_0_1px_var(--x-line-strong)] transition-colors"
 						>
 							{label}
 						</button>
@@ -185,7 +185,7 @@ export function TextStyles({ onAdd }: { onAdd: (style: TextStyleId) => void }) {
 						className="bg-sunken hover:bg-sunken-2 ease-spring grid h-16 place-items-center rounded-md px-2 transition-[background-color,transform] duration-200 motion-safe:active:scale-[0.97] motion-reduce:transition-none"
 					>
 						<span
-							className="truncate text-[1.2rem] leading-none"
+							className="truncate text-md leading-none"
 							style={{ fontFamily: `"${font.family}"`, fontWeight: look.bold && font.bold ? 700 : 400 }}
 						>
 							{STYLE_LABELS[style]()}

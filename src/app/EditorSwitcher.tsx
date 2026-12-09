@@ -21,7 +21,7 @@ export function EditorSwitcher({ current }: { current: MediaKind }) {
 					className="hover:bg-sunken aria-expanded:bg-sunken flex h-11 items-center gap-2.5 rounded-md pr-2.5 pl-1.5 transition-colors"
 				>
 					<Tile kind={current} size="lg" />
-					<span className="text-body font-semibold max-sm:sr-only">{EDITORS[current].label()}</span>
+					<span className="text-sm font-semibold max-sm:sr-only">{EDITORS[current].label()}</span>
 					<ChevronDown size={14} className="text-fg-faint" aria-hidden="true" />
 				</button>
 			)}

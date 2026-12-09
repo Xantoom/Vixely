@@ -193,7 +193,7 @@ export function LineGrid() {
 		>
 			<div
 				role="row"
-				className="bg-sunken border-line text-caption text-fg-faint sticky top-0 z-10 grid border-b font-medium"
+				className="bg-sunken border-line text-xs text-fg-faint sticky top-0 z-10 grid border-b font-medium"
 				style={{ gridTemplateColumns: columns, height: ROW }}
 			>
 				{header.map((label) => (
@@ -224,7 +224,7 @@ export function LineGrid() {
 								if (event.button === 0) pick(index, event);
 							}}
 							data-tip={flagged?.map((issue) => label(issue)).join('\n')}
-							className={`border-line/60 absolute inset-x-0 grid cursor-pointer border-b text-ui ${
+							className={`border-line/60 absolute inset-x-0 grid cursor-pointer border-b text-sm ${
 								line.id === active
 									? 'bg-ed/25'
 									: selected
@@ -252,7 +252,7 @@ export function LineGrid() {
 							</span>
 							<span
 								role="gridcell"
-								className={`x-tabular flex items-center px-2 ${compact ? 'text-small px-1.5' : ''}`}
+								className={`x-tabular flex items-center px-2 ${compact ? 'text-sm px-1.5' : ''}`}
 							>
 								{formatPreciseTime(line.start / 1000)}
 							</span>
@@ -313,7 +313,7 @@ export function LineGrid() {
 								});
 								state.select([created]);
 							}}
-							className="text-ui text-fg-faint hover:text-fg hover:bg-sunken flex w-full items-center gap-2 px-2.5 py-2.5 text-left font-medium transition-colors"
+							className="text-sm text-fg-faint hover:text-fg hover:bg-sunken flex w-full items-center gap-2 px-2.5 py-2.5 text-left font-medium transition-colors"
 						>
 							<Plus size={16} aria-hidden="true" />
 							{m.subs_add_line()}

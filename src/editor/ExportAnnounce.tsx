@@ -11,7 +11,7 @@ export function ExportAnnounce({ status }: { status: 'idle' | 'saving' | 'saved'
 	useWakeLock(status === 'saving');
 	if (status === 'failed' && ranOutOfStorage()) {
 		return (
-			<p role="alert" className="text-small text-danger">
+			<p role="alert" className="text-sm text-danger">
 				{m.export_storage_full()}
 			</p>
 		);

@@ -100,7 +100,7 @@ export function VolumeControl() {
 					className="x-range w-32"
 					style={{ '--_high': `${percent}%` }}
 				/>
-				<output className="text-small x-tabular text-fg w-12 text-right whitespace-nowrap">{percent} %</output>
+				<output className="text-sm x-tabular text-fg w-12 text-right whitespace-nowrap">{percent} %</output>
 			</div>
 		</Popover>
 	);

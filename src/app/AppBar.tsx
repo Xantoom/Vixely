@@ -76,7 +76,7 @@ function EditorTabs({ current, from }: { current: MediaKind; from: MediaKind | n
 						data-media={kind}
 						aria-current={kind === current ? 'page' : undefined}
 						data-tip={EDITORS[kind].label()}
-						className="group text-ui text-fg-faint hover:text-fg aria-[current=page]:text-fg relative flex h-8 items-center gap-2 rounded-[0.45rem] px-3 font-medium transition-colors duration-150 max-xl:px-2.5"
+						className="group text-sm text-fg-faint hover:text-fg aria-[current=page]:text-fg relative flex h-8 items-center gap-2 rounded-[0.45rem] px-3 font-medium transition-colors duration-150 max-xl:px-2.5"
 					>
 						{kind === current && (
 							// Under every tab's words, its own and the others' it slides past.

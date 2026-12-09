@@ -114,7 +114,7 @@ export function DropZone({
 					)}
 				</span>
 				{!reading && (
-					<span className="text-fg-faint text-body pointer-coarse:hidden">
+					<span className="text-fg-faint text-sm pointer-coarse:hidden">
 						{m.drop_or()}{' '}
 						<span className="text-fg underline underline-offset-[3px]">{m.drop_choose()}</span>
 					</span>
@@ -149,7 +149,7 @@ export function DropZone({
 							onChange={(event) => {
 								setAddress(event.target.value);
 							}}
-							className="text-ui placeholder:text-fg-faint min-w-0 flex-1 bg-transparent outline-none"
+							className="text-sm placeholder:text-fg-faint min-w-0 flex-1 bg-transparent outline-none"
 						/>
 					</label>
 					<Button
@@ -174,7 +174,7 @@ export function DropZone({
 				)}
 			</div>
 			{fetchError && (
-				<p role="alert" className="text-body text-danger max-w-[70ch]">
+				<p role="alert" className="text-sm text-danger max-w-[70ch]">
 					{fetchError}
 				</p>
 			)}
@@ -182,7 +182,7 @@ export function DropZone({
 				<p
 					id="drop-error"
 					role="alert"
-					className={`text-body max-w-[70ch] ${error.reason === 'skipped' ? 'text-fg-faint' : 'text-danger'}`}
+					className={`text-sm max-w-[70ch] ${error.reason === 'skipped' ? 'text-fg-faint' : 'text-danger'}`}
 				>
 					{errorMessage(error)}
 				</p>
