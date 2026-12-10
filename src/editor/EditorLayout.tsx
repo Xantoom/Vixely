@@ -116,12 +116,13 @@ export function EditorLayout({
 	const zoomable = status !== undefined;
 	// On a phone, from the top: the preview (or workspace), the timeline, the open panel, the tools.
 	// With the panel shut, the stage takes what the timeline leaves so there is no gap above the rail.
+	// With it open, the panel keeps a height of its own and a tall picture shrinks to leave it.
 	const phoneRows = workspace
 		? open
 			? 'max-md:grid-rows-[auto_minmax(0,1fr)_auto]'
 			: 'max-md:grid-rows-[minmax(0,1fr)_auto]'
 		: open
-			? 'max-md:grid-rows-[auto_auto_minmax(0,1fr)_auto]'
+			? 'max-md:grid-rows-[minmax(0,var(--stage-h))_auto_minmax(var(--panel-min),1fr)_auto]'
 			: 'max-md:grid-rows-[minmax(0,1fr)_auto_auto]';
 
 	useEffect(() => {
@@ -328,6 +329,7 @@ export function EditorLayout({
 			<div
 				style={{
 					'--stage-h': stageHeight(aspect, open),
+					'--panel-min': panelMinHeight(Boolean(inspectorFooter)),
 					'--editor-side': from ? entranceSide(from, kind) : undefined,
 				}}
 				// The panel's column slides open and shut, the stage following it (sizes measured in
@@ -366,7 +368,7 @@ export function EditorLayout({
 						<>
 							<section
 								aria-label={m.preview()}
-								className={`bg-stage relative flex min-h-0 min-w-0 flex-col overflow-hidden max-md:order-1 ${open ? 'max-md:h-(--stage-h)' : ''}`}
+								className="bg-stage relative flex min-h-0 min-w-0 flex-col overflow-hidden max-md:order-1"
 							>
 								{ambient && <Ambient bitmap={ambient} className={from ? 'glow-in' : ''} />}
 								{/* A box with a definite size, so the media can be contained in it whatever its resolution. */}
@@ -400,11 +402,20 @@ export function EditorLayout({
 
 /**
  * How tall the preview is on a phone: the picture at the full width of the screen, up to half
- * the screen for tall pictures while a tool is open below it.
+ * the screen for tall pictures while a tool is open below it, less when the panel needs the room.
  */
 function stageHeight(aspect: number | undefined, open: boolean): string {
 	if (!aspect || !Number.isFinite(aspect) || aspect <= 0) return '40svh';
 	return `min(calc(100vw / ${aspect.toFixed(4)}), ${open ? 50 : 70}svh)`;
+}
+
+/**
+ * The least height of the open panel on a phone: over a third of the screen, or what a 16:9 picture
+ * at full width leaves (19.25rem is the app bar, the timeline and the tools), and always enough to
+ * show its title, a choice or two and its footer.
+ */
+function panelMinHeight(footer: boolean): string {
+	return `max(${footer ? 12.5 : 8.25}rem, min(36svh, 100svh - 56.25vw - 19.25rem))`;
 }
 
 /** The panel's heading, with an optional action (reset) and the button closing the panel. */
