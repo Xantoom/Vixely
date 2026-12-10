@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Film } from 'lucide-react';
 import { useEffect, useId } from 'react';
+import { Radios } from 'xantoom-design/react';
 import { isShortened, keptRanges } from '@/document/kept';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { Group, Section } from '@/editor/panel-parts';
@@ -13,7 +14,7 @@ import { type OpenedFile, useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { BrandLogo } from '@/ui/BrandLogo';
 import { Button } from '@/ui/Button';
-import { FieldRow, NumberField, OptionList, Select } from '@/ui/fields';
+import { FieldRow, NumberField, Select } from '@/ui/fields';
 import { carryVideoEdits } from '../gif/from-video';
 import { copiedRanges, copiesParts } from './copy-tracks';
 import { pictureChange, timeShaped, videoLength } from './document';
@@ -736,16 +737,18 @@ export function VideoExportPanel({
 			{(open) => (
 				<>
 					<PanelTitle>{m.export()}</PanelTitle>
-					<OptionList
-						label={m.export_encoding()}
+					<Radios
+						hideLegend
+						legend={m.export_encoding()}
 						value={mode}
 						options={[
 							{
 								value: 'copy',
 								label: m.encoding_copy(),
-								description: blocker ?? m.encoding_copy_description(),
+								description: m.encoding_copy_description(),
 								detail: muxContainer(opened.format).toUpperCase(),
 								disabled: blocker !== null,
+								reason: blocker,
 							},
 							{
 								value: 'encode',

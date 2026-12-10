@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Radios } from 'xantoom-design/react';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { Row } from '@/editor/facts';
 import { FilePanel } from '@/editor/Inspector';
@@ -8,7 +9,7 @@ import { decimal, formatFrameRate } from '@/lib/format';
 import { type GifInfo, readGifInfo } from '@/media/gif-info';
 import type { OpenedFile } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
-import { FieldRow, OptionList, Select, Slider } from '@/ui/fields';
+import { FieldRow, Select, Slider } from '@/ui/fields';
 import {
 	type Direction,
 	type FadeColor,
@@ -111,8 +112,9 @@ function FadeSection({ length }: { length: number }) {
 		>
 			{slider('in', m.fade_in())}
 			{slider('out', m.fade_out())}
-			<OptionList
-				label={m.fade_color()}
+			<Radios
+				hideLegend
+				legend={m.fade_color()}
 				value={doc.fade.color}
 				options={FADE_COLORS.map((color) => ({ value: color.value, label: color.label() }))}
 				onChange={(color) => {
@@ -229,8 +231,9 @@ function SpeedSection({ animated }: { animated: boolean }) {
 					apply((current) => ({ ...current, speed: choice }));
 				}}
 			/>
-			<OptionList
-				label={m.direction()}
+			<Radios
+				hideLegend
+				legend={m.direction()}
 				value={doc.direction}
 				options={DIRECTIONS.map((direction) => ({ value: direction.value, label: direction.label() }))}
 				onChange={(direction) => {

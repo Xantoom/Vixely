@@ -1,8 +1,8 @@
+import { Radios } from 'xantoom-design/react';
 import { Section } from '@/editor/panel-parts';
 import type { Size } from '@/editor/picture/document';
 import { SharedResizePanel } from '@/editor/ResizePanel';
 import { m } from '@/paraglide/messages.js';
-import { OptionList } from '@/ui/fields';
 import { naturalSize } from './document';
 import { exportLayout } from './export';
 import { useGifDoc, useGifEditor } from './store';
@@ -53,8 +53,9 @@ export function GifResizePanel({ source }: { source: Size }) {
 			}}
 			common={
 				<Section title={m.resize_common()}>
-					<OptionList
-						label={m.resize_common()}
+					<Radios
+						hideLegend
+						legend={m.resize_common()}
 						value={common}
 						options={[
 							{

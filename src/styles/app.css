@@ -102,10 +102,6 @@
 }
 
 @theme inline {
-	/* Names the design system's Tailwind bridge does not carry yet. */
-	--color-stage: var(--x-stage);
-	--color-sunken: var(--x-sunken);
-	--color-sunken-strong: var(--x-sunken-strong);
 	--color-ed: var(--ed);
 	--color-ed-ink: var(--ed-ink);
 	--color-ed-text: var(--ed-text);

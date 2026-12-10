@@ -1,5 +1,4 @@
-import { Lock } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import type { ReactNode } from 'react';
 import {
 	type Choice,
 	DurationField,
@@ -185,59 +184,6 @@ export function Slider({
 			onChange={onChange}
 			onCommit={onEnd}
 		/>
-	);
-}
-
-/** A list of mutually exclusive choices (native radios), each with an optional technical detail on the right. */
-export function OptionList<T extends string>({
-	label,
-	value,
-	options,
-	onChange,
-}: {
-	label: string;
-	value: T;
-	/**
-	 * `description` says what the choice does, under its label; `reason` says why a disabled
-	 * choice can't be picked, in its tooltip.
-	 */
-	options: { value: T; label: string; description?: string; detail?: string; disabled?: boolean; reason?: string }[];
-	onChange: (value: T) => void;
-}) {
-	const name = useId();
-	return (
-		<fieldset className="-mx-2.5 grid gap-0.5">
-			<legend className="sr-only">{label}</legend>
-			{options.map((option) => (
-				<label
-					key={option.value}
-					data-tip={option.disabled ? option.reason : undefined}
-					className="has-enabled:hover:bg-sunken grid cursor-pointer grid-cols-[16px_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 rounded-sm px-2.5 py-2 has-disabled:cursor-not-allowed has-disabled:opacity-45"
-				>
-					<input
-						type="radio"
-						className="x-radio translate-y-0.5 self-start"
-						name={name}
-						value={option.value}
-						checked={option.value === value}
-						disabled={option.disabled}
-						onChange={() => {
-							onChange(option.value);
-						}}
-					/>
-					<span className="text-sm">{option.label}</span>
-					<span className="text-xs text-fg-faint flex items-center gap-1.5">
-						{option.disabled && option.reason && <Lock size={12} aria-hidden="true" />}
-						{option.detail}
-					</span>
-					{option.description && (
-						<span className="text-xs text-fg-faint col-start-2 col-end-4 text-pretty">
-							{option.description}
-						</span>
-					)}
-				</label>
-			))}
-		</fieldset>
 	);
 }
 

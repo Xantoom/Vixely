@@ -10,6 +10,7 @@ import {
 	TriangleAlert,
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import { Radios } from 'xantoom-design/react';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
 import { Row } from '@/editor/facts';
@@ -22,7 +23,7 @@ import { saveFile } from '@/media/save';
 import { type OpenedFile, useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button, IconButton } from '@/ui/Button';
-import { FieldRow, OptionList, Select, TimeField } from '@/ui/fields';
+import { FieldRow, Select, TimeField } from '@/ui/fields';
 import { Menu } from '@/ui/Menu';
 import { muxContainer } from '../video/mux';
 import { MuxFooter } from '../video/MuxPanel';
@@ -472,8 +473,9 @@ export function SubtitleExportPanel({ opened }: { opened: OpenedFile }) {
 		<>
 			<PanelTitle>{m.export()}</PanelTitle>
 			{fromVideo && (
-				<OptionList
-					label={m.subs_export_target()}
+				<Radios
+					hideLegend
+					legend={m.subs_export_target()}
 					value={settings.target}
 					options={[
 						{
@@ -526,8 +528,9 @@ function SubtitleFileSettings() {
 	return (
 		<>
 			<Section title={m.export_format()}>
-				<OptionList
-					label={m.export_format()}
+				<Radios
+					hideLegend
+					legend={m.export_format()}
 					value={settings.format}
 					options={formats.map((format) => ({
 						value: format,

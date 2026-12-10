@@ -1,5 +1,6 @@
 import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { Radios } from 'xantoom-design/react';
 import type { ItemStatus } from '@/editor/BatchList';
 import { EditorLayout, PanelTitle } from '@/editor/EditorLayout';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
@@ -10,7 +11,7 @@ import { isPickerCancel } from '@/media/save';
 import { type BatchFile, useSession } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button } from '@/ui/Button';
-import { FieldRow, OptionList, Select } from '@/ui/fields';
+import { FieldRow, Select } from '@/ui/fields';
 import {
 	exportSubtitleBatch,
 	firstStart,
@@ -233,8 +234,9 @@ function BatchPanel() {
 				</FieldRow>
 			</Section>
 			<Section title={m.export_format()}>
-				<OptionList
-					label={m.export_format()}
+				<Radios
+					hideLegend
+					legend={m.export_format()}
 					value={settings.format}
 					options={[
 						{ value: 'source', label: m.encoding_copy() },

@@ -1,5 +1,6 @@
 import { Scissors } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
+import { Radios } from 'xantoom-design/react';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { KeptPanel } from '@/editor/KeptPanel';
 import { Group, ResetButton, SpeedChoices } from '@/editor/panel-parts';
@@ -8,7 +9,7 @@ import { EQ_BANDS, EQ_PRESET_IDS, EQ_PRESETS, EQ_RANGE, type EqPresetId, FLAT_EQ
 import { PITCH_RANGE } from '@/media/stretch';
 import { m } from '@/paraglide/messages.js';
 import { Button } from '@/ui/Button';
-import { OptionList, Select, Slider } from '@/ui/fields';
+import { Select, Slider } from '@/ui/fields';
 import {
 	AUDIO_SPEEDS,
 	audioLength,
@@ -144,8 +145,9 @@ function VolumeGroup({ engine }: { engine: AudioEngine }) {
 				apply((current) => ({ ...current, gain: 0, normalize: null, compress: 0 }));
 			}}
 		>
-			<OptionList
-				label={m.level_title()}
+			<Radios
+				hideLegend
+				legend={m.level_title()}
 				value={doc.normalize === null ? 'off' : String(doc.normalize)}
 				options={[
 					{ value: 'off', label: m.level_as_is() },

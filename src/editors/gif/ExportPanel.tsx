@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import { Radios } from 'xantoom-design/react';
 import type { ItemStatus } from '@/editor/BatchList';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
@@ -14,7 +15,7 @@ import { outputName, saveFile } from '@/media/save';
 import type { BatchFile } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button } from '@/ui/Button';
-import { FieldRow, OptionList, Select, Slider, Switch } from '@/ui/fields';
+import { FieldRow, Select, Slider, Switch } from '@/ui/fields';
 import { exportGifBatch } from './batch-export';
 import type { GifEngine } from './engine';
 import { browserEncodesWebp, copyBlocker, exportLayout, exportWithinLimit, FORMAT_FILES, videoCodec } from './export';
@@ -72,8 +73,9 @@ export function ExportPanel({ engine, isGif }: { engine: GifEngine; isGif: boole
 			<PanelTitle>{m.export()}</PanelTitle>
 
 			<div className="grid gap-2">
-				<OptionList
-					label={m.export_encoding()}
+				<Radios
+					hideLegend
+					legend={m.export_encoding()}
 					value={copying ? 'copy' : 'encode'}
 					options={[
 						{
@@ -100,8 +102,9 @@ export function ExportPanel({ engine, isGif }: { engine: GifEngine; isGif: boole
 			{!copying && (
 				<div className="grid gap-6">
 					<div className="grid gap-2">
-						<OptionList
-							label={m.export_format()}
+						<Radios
+							hideLegend
+							legend={m.export_format()}
 							value={settings.format}
 							options={FORMATS.map((option) => ({
 								value: option.value,

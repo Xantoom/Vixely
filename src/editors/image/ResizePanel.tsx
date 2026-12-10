@@ -1,8 +1,8 @@
+import { Radios } from 'xantoom-design/react';
 import { Group } from '@/editor/panel-parts';
 import { effectiveCrop, fitWithin, type Size } from '@/editor/picture/document';
 import { SharedResizePanel } from '@/editor/ResizePanel';
 import { m } from '@/paraglide/messages.js';
-import { OptionList } from '@/ui/fields';
 import { outputSize } from './export';
 import { useImageDoc, useImageEditor } from './store';
 
@@ -68,8 +68,9 @@ export function ResizePanel({ source }: { source: Size }) {
 					changed={settings.longestSide !== null}
 					defaultOpen={settings.longestSide !== null}
 				>
-					<OptionList
-						label={m.resize_common()}
+					<Radios
+						hideLegend
+						legend={m.resize_common()}
 						value={common}
 						options={[
 							{ value: 'original', label: m.size_original(), detail: `${crop.width} × ${crop.height}` },

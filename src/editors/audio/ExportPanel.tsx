@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { Radios } from 'xantoom-design/react';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
 import { Group } from '@/editor/panel-parts';
@@ -10,7 +11,7 @@ import { openBatchDestination, openSaveTarget } from '@/media/save-target';
 import type { BatchFile } from '@/media/session';
 import { m } from '@/paraglide/messages.js';
 import { Button } from '@/ui/Button';
-import { FieldRow, OptionList, Select, TextField } from '@/ui/fields';
+import { FieldRow, Select, TextField } from '@/ui/fields';
 import { useBlobUrl } from '@/ui/use-blob-url';
 import { exportAudioBatch, type ItemStatus } from './batch-export';
 import { type AudioDoc, audioLength } from './document';
@@ -190,8 +191,9 @@ export function ExportPanel({
 			<PanelTitle>{m.export()}</PanelTitle>
 
 			<div className="grid gap-2">
-				<OptionList
-					label={m.export_encoding()}
+				<Radios
+					hideLegend
+					legend={m.export_encoding()}
 					value={copying ? 'copy' : 'encode'}
 					options={[
 						{
@@ -213,8 +215,9 @@ export function ExportPanel({
 			{!copying && (
 				<div className="grid gap-6">
 					<div className="grid gap-2">
-						<OptionList
-							label={m.export_format()}
+						<Radios
+							hideLegend
+							legend={m.export_format()}
 							value={settings.format}
 							options={AUDIO_FORMAT_ORDER.filter((format) => format !== 'opus' || opus !== false).map(
 								(format) => ({

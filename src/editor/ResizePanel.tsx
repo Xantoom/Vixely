@@ -1,10 +1,11 @@
 import { Link2, Unlink2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { Radios } from 'xantoom-design/react';
 import type { Size } from '@/editor/picture/document';
 import type { Sampling } from '@/editor/picture/renderer';
 import { m } from '@/paraglide/messages.js';
 import { IconButton } from '@/ui/Button';
-import { NumberField, OptionList } from '@/ui/fields';
+import { NumberField } from '@/ui/fields';
 import { PanelTitle } from './EditorLayout';
 import { ResetButton, Section } from './panel-parts';
 import { ScaleChoices } from './ResizeParts';
@@ -95,8 +96,9 @@ export function SharedResizePanel({
 			{common}
 
 			<Section title={m.resize_sampling()}>
-				<OptionList
-					label={m.resize_sampling()}
+				<Radios
+					hideLegend
+					legend={m.resize_sampling()}
 					value={sampling}
 					options={[
 						{ value: 'smooth', label: m.sampling_smooth(), detail: m.sampling_smooth_detail() },
