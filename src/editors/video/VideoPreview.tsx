@@ -489,16 +489,22 @@ export function VideoPlayerBar({
 				<>
 					<VideoTime />
 					<span className="bg-line ms-1.5 h-5 w-px flex-none @max-[560px]/player:hidden" aria-hidden="true" />
-					<CaptureMenu
-						file={opened.file}
-						doc={picture}
-						subtitles={{ offered: projectReady && offered !== null, shown: shown && projectReady }}
-					/>
+					{/* On a phone, gives its place to the button back to the default zoom. */}
+					<div className="flex @max-[385px]/player:group-has-[[data-fit]]/start:hidden @max-[300px]/player:hidden">
+						<CaptureMenu
+							file={opened.file}
+							doc={picture}
+							subtitles={{ offered: projectReady && offered !== null, shown: shown && projectReady }}
+						/>
+					</div>
 				</>
 			}
 			fit={<VideoFit />}
 		>
-			<VolumeControl />
+			{/* The narrowest phones have their own volume buttons. */}
+			<div className="flex @max-[340px]/player:hidden">
+				<VolumeControl />
+			</div>
 			<AudioTrackMenu />
 			{projectReady && <SubtitleMenu file={opened.file} shown={shown} onShown={onSubtitles} />}
 			<span className="bg-line mx-1.5 h-5 w-px @max-[560px]/player:hidden" aria-hidden="true" />

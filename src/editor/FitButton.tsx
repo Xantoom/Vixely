@@ -18,6 +18,7 @@ export function FitButton({
 	return (
 		<button
 			type="button"
+			data-fit=""
 			aria-label={label}
 			data-tip={label}
 			onClick={onFit}

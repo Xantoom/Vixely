@@ -159,13 +159,24 @@ export function PlayTime({
 	/** The time alone, without the length: for a bar too narrow for both. */
 	short?: boolean;
 }) {
+	const now = formatPreciseTime(Math.min(time, length), length);
 	return (
 		<span
 			role="timer"
 			aria-label={m.playhead()}
 			className="text-sm x-tabular whitespace-nowrap [text-box:trim-both_cap_alphabetic]"
 		>
-			<span className="text-fg font-medium">{formatPreciseTime(Math.min(time, length), length)}</span>
+			<span className="text-fg font-medium">
+				{length < 3600 ? (
+					now
+				) : (
+					// Hours leave no room for the milliseconds in a narrow bar.
+					<>
+						{now.slice(0, -4)}
+						<span className="@max-[540px]/player:hidden">{now.slice(-4)}</span>
+					</>
+				)}
+			</span>
 			{/* In a narrow bar the time alone fits without crowding the centre controls. */}
 			{!short && (
 				<span className="text-fg-faint max-sm:hidden @max-[540px]/player:hidden">
@@ -384,38 +395,47 @@ export function PlayerBar({
 }) {
 	const stepClass = around ? '@max-[560px]/player:hidden' : '';
 	return (
-		<div className="@container/player grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 @max-[540px]/player:gap-1.5">
-			{/* All on one line above the timeline, the time lined up with its start. */}
-			<div className="flex min-w-0 items-center gap-1.5">
-				{time && <div className="flex min-w-0 items-center gap-2 overflow-x-clip">{time}</div>}
-				{fit}
+		<div className="@container/player min-w-0">
+			{/* Play stays in the middle while both sides fit; in a narrow bar it gives way to the fuller one. */}
+			<div className="grid grid-cols-[minmax(min-content,1fr)_auto_minmax(min-content,1fr)] items-center gap-3 @max-[540px]/player:gap-1.5 @max-[300px]/player:gap-0.5">
+				{/* All on one line above the timeline, the time lined up with its start. */}
+				<div className="group/start flex min-w-0 items-center gap-1.5 @max-[300px]/player:gap-0">
+					{time && (
+						<div className="flex min-w-0 items-center gap-2 overflow-x-clip @max-[540px]/player:gap-1.5">
+							{time}
+						</div>
+					)}
+					{fit}
+				</div>
+				<div className="flex items-center gap-1.5 @max-[540px]/player:gap-0.5 @max-[300px]/player:gap-0">
+					{around && <div className="hidden @max-[560px]/player:flex">{around[0]}</div>}
+					{onStep && (
+						<StepButton
+							direction={-1}
+							disabled={disabled}
+							className={stepClass}
+							onStep={() => {
+								onStep(-1);
+							}}
+						/>
+					)}
+					<PlayButton playing={playing} onToggle={onToggle} disabled={disabled} />
+					{onStep && (
+						<StepButton
+							direction={1}
+							disabled={disabled}
+							className={stepClass}
+							onStep={() => {
+								onStep(1);
+							}}
+						/>
+					)}
+					{around && <div className="hidden @max-[560px]/player:flex">{around[1]}</div>}
+				</div>
+				<div className="-me-2 flex min-w-0 items-center justify-end gap-0.5 @max-[360px]/player:gap-0">
+					{children}
+				</div>
 			</div>
-			<div className="flex items-center gap-1.5 @max-[540px]/player:gap-0.5">
-				{around && <div className="hidden @max-[560px]/player:flex">{around[0]}</div>}
-				{onStep && (
-					<StepButton
-						direction={-1}
-						disabled={disabled}
-						className={stepClass}
-						onStep={() => {
-							onStep(-1);
-						}}
-					/>
-				)}
-				<PlayButton playing={playing} onToggle={onToggle} disabled={disabled} />
-				{onStep && (
-					<StepButton
-						direction={1}
-						disabled={disabled}
-						className={stepClass}
-						onStep={() => {
-							onStep(1);
-						}}
-					/>
-				)}
-				{around && <div className="hidden @max-[560px]/player:flex">{around[1]}</div>}
-			</div>
-			<div className="-me-2 flex min-w-0 items-center justify-end gap-0.5">{children}</div>
 		</div>
 	);
 }

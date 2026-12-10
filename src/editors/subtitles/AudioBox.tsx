@@ -376,7 +376,10 @@ export function AudioBox({ transport = true }: { transport?: boolean }) {
 				>
 					<div className="me-1.5 flex @max-[560px]/player:hidden">{lineButtons}</div>
 					<span className="hidden @max-[560px]/player:flex">{playLine(true)}</span>
-					<VolumeControl />
+					{/* The narrowest phones have their own volume buttons. */}
+					<div className="flex @max-[330px]/player:hidden">
+						<VolumeControl />
+					</div>
 					<AudioTrackMenu />
 				</PlayerControls>
 			) : (
