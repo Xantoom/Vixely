@@ -143,9 +143,9 @@ export function SocialShapes({ chosen, onChoose }: { chosen: string | null; onCh
 				{shown.map(({ network, formats }) => (
 					<div
 						key={network.id}
-						className="border-line grid grid-cols-[6.25rem_minmax(0,1fr)] items-start gap-1.5 border-b py-2 last:border-b-0 max-[380px]:grid-cols-1"
+						className="border-line grid grid-cols-[6.375rem_minmax(0,1fr)] items-start gap-1.5 border-b py-2 last:border-b-0 max-[380px]:grid-cols-1"
 					>
-						<span className="text-sm flex h-8 min-w-0 items-center gap-2 font-medium">
+						<span className="text-sm flex h-8 min-w-0 items-center gap-1.5 font-medium">
 							<BrandLogo logo={network.logo} size={20} />
 							<span className="truncate">{network.name}</span>
 						</span>
