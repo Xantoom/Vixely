@@ -237,7 +237,7 @@ export function LineGrid() {
 						>
 							<span
 								role="gridcell"
-								className={`x-tabular flex items-center gap-1 px-2 ${flagged ? `${alarm} font-semibold` : quiet} ${
+								className={`x-tabular flex items-center gap-1 px-2 ${flagged ? `${alarm} font-medium` : quiet} ${
 									index === current
 										? 'shadow-[inset_3px_0_0_var(--ed)]'
 										: flagged
@@ -265,7 +265,7 @@ export function LineGrid() {
 								<span
 									role="gridcell"
 									className={`x-tabular flex items-center px-2 ${
-										speed > FAST_READING ? `${alarm} font-semibold` : quiet
+										speed > FAST_READING ? `${alarm} font-medium` : quiet
 									}`}
 								>
 									{Math.round(speed)}

@@ -179,7 +179,7 @@ function Section({
 	return (
 		<section className="border-line grid gap-3.5 border-t pt-5">
 			<div className="flex min-h-6 items-center justify-between gap-3">
-				<h3 className="text-sm font-semibold">{title}</h3>
+				<h3 className="text-sm font-bold">{title}</h3>
 				{aside}
 			</div>
 			<dl className="grid gap-2.5">{children}</dl>
@@ -481,7 +481,7 @@ export function ReportExtras({ report }: { report: MediaReport }) {
 			))}
 			{report.chapters.length > 0 && (
 				<section className="border-line grid gap-3.5 border-t pt-5">
-					<h3 className="text-sm font-semibold">{m.info_chapters()}</h3>
+					<h3 className="text-sm font-bold">{m.info_chapters()}</h3>
 					<ol className="grid gap-2.5">
 						{report.chapters.map((chapter, index) => (
 							// Two chapters may share a start and a name.

@@ -116,7 +116,7 @@ function ChooseVideo({ onChoose }: { onChoose: () => void }) {
 			<span className="bg-ed text-ed-ink grid size-9 flex-none place-items-center rounded-lg transition-transform duration-200 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none">
 				<Film className="size-5" aria-hidden="true" />
 			</span>
-			<span className="text-sm font-semibold">{m.subs_video_load()}</span>
+			<span className="text-sm font-medium">{m.subs_video_load()}</span>
 		</button>
 	);
 }

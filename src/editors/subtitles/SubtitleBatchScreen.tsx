@@ -69,7 +69,7 @@ function BatchTable({
 	return (
 		<div className="flex h-full min-h-0 flex-col gap-3 p-3">
 			<div className="flex items-center justify-between gap-3">
-				<span className="text-sm font-semibold">{m.batch_count_subtitles({ count: batch.length })}</span>
+				<span className="text-sm font-medium">{m.batch_count_subtitles({ count: batch.length })}</span>
 				<button
 					type="button"
 					disabled={locked}

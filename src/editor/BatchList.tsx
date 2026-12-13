@@ -45,7 +45,7 @@ export function BatchList({ statuses, locked, count, addLabel, accept }: BatchLi
 		<section aria-label={m.batch_label()} className="border-line grid gap-2 border-t px-4 pt-3 pb-1">
 			<div className="flex items-center justify-between gap-3">
 				<span className="text-sm">
-					<span className="font-semibold">{count(batch.length)}</span>
+					<span className="font-bold">{count(batch.length)}</span>
 				</span>
 				<button
 					type="button"

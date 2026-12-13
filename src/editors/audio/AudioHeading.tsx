@@ -46,7 +46,7 @@ export function AudioHeading({ opened }: { opened: OpenedFile }) {
 				{opened.poster ? <Cover bitmap={opened.poster} /> : <AudioLines size={26} strokeWidth={1.75} />}
 			</div>
 			<div className="grid min-w-0 gap-0.5">
-				<p className="text-xl truncate font-semibold">{tags?.title || opened.file.name}</p>
+				<p className="text-xl truncate font-bold">{tags?.title || opened.file.name}</p>
 				{byline && <p className="text-sm text-fg-faint truncate">{byline}</p>}
 			</div>
 		</div>
@@ -90,7 +90,7 @@ export function AudioStage({ opened }: { opened: OpenedFile }) {
 				{(tags?.title || tags?.artist || tags?.album) && (
 					<div className="grid min-w-0 gap-1 md:gap-1.5">
 						{tags.title && (
-							<p className="text-xl md:text-3xl leading-tight font-semibold [overflow-wrap:anywhere]">
+							<p className="text-xl md:text-3xl leading-tight font-bold [overflow-wrap:anywhere]">
 								{tags.title}
 							</p>
 						)}

@@ -93,7 +93,7 @@ export function ShortcutHelp({ groups, onClose }: { groups: ShortcutGroup[]; onC
 			<div className="grid gap-6">
 				{groups.map((group) => (
 					<section key={group.title} className="grid gap-1">
-						<h2 className="text-sm font-semibold">{group.title}</h2>
+						<h2 className="text-sm font-bold">{group.title}</h2>
 						{group.shortcuts.map(([label, keys]) => (
 							<div
 								key={label}

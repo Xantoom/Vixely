@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import {
 	type Choice,
-	DurationField,
 	NumberField as DsNumberField,
 	Select as DsSelect,
 	Slider as DsSlider,
@@ -11,6 +10,7 @@ import {
 } from 'xantoom-design/react';
 import { m } from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
+import { DurationField } from './DurationField';
 
 /** A label and its control on one row: the label reads left, the value sits right. */
 export function FieldRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
@@ -103,7 +103,7 @@ export function TextField({
 
 /**
  * A time to the millisecond (m:ss.mmm): typed as people write it (`1:04.25`, `64.25`, `64,25`), applied on Enter or
- * when leaving the field. The design system's DurationField.
+ * when leaving the field.
  */
 export function TimeField({
 	id,

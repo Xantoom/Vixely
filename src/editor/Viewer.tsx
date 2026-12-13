@@ -44,7 +44,7 @@ function FromVideo({ kind }: { kind: MediaKind }) {
 		>
 			<Tile kind="video" size="lg" />
 			<span className="grid min-w-0">
-				<span className="text-sm font-semibold">{m.use_open_video()}</span>
+				<span className="text-sm font-medium">{m.use_open_video()}</span>
 				<span className="text-xs text-fg-faint truncate" data-tip={video.file.name}>
 					{video.file.name}
 				</span>

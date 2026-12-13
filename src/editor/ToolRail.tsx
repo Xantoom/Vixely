@@ -175,7 +175,7 @@ export function Rail({
 				onClick={() => {
 					onSelect('export');
 				}}
-				className="group text-xs text-ed-text enabled:hover:bg-ed-soft aria-pressed:bg-ed-soft relative m-1.5 grid min-w-15 flex-none md:mx-1.5 md:mt-0 md:mb-3 justify-items-center gap-1.5 rounded-lg px-1 pt-2.5 pb-2.5 font-semibold transition-colors duration-200 disabled:opacity-55"
+				className="group text-xs text-ed-text enabled:hover:bg-ed-soft aria-pressed:bg-ed-soft relative m-1.5 grid min-w-15 flex-none md:mx-1.5 md:mt-0 md:mb-3 justify-items-center gap-1.5 rounded-lg px-1 pt-2.5 pb-2.5 font-medium transition-colors duration-200 disabled:opacity-55"
 			>
 				<span className="bg-ed text-ed-ink ease-out grid size-8 place-items-center rounded-md transition-transform duration-300 group-enabled:group-hover:-translate-y-px motion-reduce:transition-none">
 					<Download strokeWidth={2} aria-hidden="true" className="size-[1.1rem]" />
@@ -260,7 +260,7 @@ export function PanelTitle({
 					<ChevronLeft className="size-5" />
 				</IconButton>
 			)}
-			<h2 className="text-md min-w-0 flex-1 truncate font-semibold">{children}</h2>
+			<h2 className="text-md min-w-0 flex-1 truncate font-bold">{children}</h2>
 			{action}
 			{close && (
 				<IconButton label={m.close_panel()} onClick={close}>

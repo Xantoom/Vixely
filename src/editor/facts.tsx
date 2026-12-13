@@ -26,7 +26,7 @@ export function Facts({ title, aside, children }: { title?: string; aside?: Reac
 		<section className="border-line grid gap-2.5 border-t pt-4">
 			{title && (
 				<div className="flex items-center justify-between gap-3">
-					<h3 className="text-sm font-semibold">{title}</h3>
+					<h3 className="text-sm font-bold">{title}</h3>
 					{aside}
 				</div>
 			)}

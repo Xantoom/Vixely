@@ -24,7 +24,7 @@ export interface KeptEditing<T extends Kept> {
 function Section({ title, children }: { title: string; children: ReactNode }) {
 	return (
 		<section className="grid gap-3.5">
-			<h3 className="text-sm font-semibold">{title}</h3>
+			<h3 className="text-sm font-bold">{title}</h3>
 			{children}
 		</section>
 	);

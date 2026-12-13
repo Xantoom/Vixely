@@ -86,14 +86,16 @@
 }
 
 /*
- * The design system's filled components (a primary button, a checked switch) take the editor's colour; outside an
- * editor --ed is the ink, so they stay neutral there. In an editor its accent (focus ring, current choice) does too.
- * Declared on each scope, so var(--ed) resolves where it is set.
+ * In an editor, the design system's filled components (a primary button, a checked switch) take the editor's colour,
+ * and so does its accent (focus ring, current choice). Outside one they keep the theme's: the logo's gradient on the
+ * primary button, its violet on checked controls. Declared on each scope, so var(--ed) resolves where it is set.
  */
-:root,
 [data-media] {
 	--x-fill: linear-gradient(var(--ed) 0 0);
+	--x-fill-1: var(--ed);
 	--x-fill-2: var(--ed);
+	--x-fill-3: var(--ed);
+	--x-fill-solid: var(--ed);
 	--x-on-fill: var(--ed-ink);
 }
 
@@ -151,11 +153,6 @@
 	button[aria-disabled='true'] {
 		cursor: progress;
 	}
-}
-
-/* Disabled primary buttons stay legible in light mode over bright grounds. */
-.x-button[data-variant='primary']:disabled {
-	opacity: 0.62;
 }
 
 /* The picture on the stage: lifted off it on larger screens, edge to edge on a phone. */

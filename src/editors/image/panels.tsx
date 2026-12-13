@@ -89,7 +89,7 @@ function AspectTiles({
 								style={{ width: Math.max(8, width), height: Math.max(8, height) }}
 							/>
 						</span>
-						<span className="text-xs font-semibold">{label}</span>
+						<span className="text-xs font-medium">{label}</span>
 					</button>
 				);
 			})}
@@ -469,7 +469,7 @@ export function ExportPanel({ source, photo }: { source: ImageBitmap; photo: Pho
 					defaultValue={85}
 					format={String}
 					hint={
-						<b className="text-ed-text font-semibold">
+						<b className="text-ed-text font-medium">
 							{lossless ? m.quality_lossless() : qualityLevel(settings.quality)}
 						</b>
 					}

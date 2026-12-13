@@ -278,7 +278,7 @@ export function LayersPanel({
 				<Section
 					title={m.layers_applied()}
 					action={
-						<span className="bg-sunken text-sm x-tabular grid h-6 min-w-6 place-items-center rounded-full px-2 font-semibold">
+						<span className="bg-sunken text-sm x-tabular grid h-6 min-w-6 place-items-center rounded-full px-2 font-medium">
 							{editing.overlays.length}
 						</span>
 					}
