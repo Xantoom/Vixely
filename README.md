@@ -34,7 +34,7 @@ bun run dev
 ```
 
 ```bash
-bun run typecheck && bun run lint && bun run test && bun run test:rust
+bun run typecheck && bun run lint && bun run fmt:check && bun run test && bun run test:rust
 ```
 
 The site is served by Cloudflare Workers as static assets: see `wrangler.jsonc`.

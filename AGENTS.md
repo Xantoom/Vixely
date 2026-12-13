@@ -49,15 +49,15 @@ bun run test:rust
 
 ## Rules of the interface
 
-- Built on the Xantoom design system (see below): its tokens, Geist and Geist Mono, focus ring and scrollbars.
-  Quiet flat chrome; colour only carries meaning. The only gradient is the logo's, on the main button outside the
+- Built on the Xantoom design system: load its skill (`xantoom-design`, installed on the machine) and the
+  `frontend-design` skill before any UI work, and follow them. `bun run lint` runs its lint; an exception kept on
+  purpose carries its reason (`x-lint-ignore <rule>: <reason>`). Quiet flat chrome; colour only carries meaning. The only gradient is the logo's, on the main button outside the
   editors; inside an editor, filled controls take its colour (`--ed`). No glows, cards in panels or ALL CAPS.
 - As little text as possible: icons with short tooltips, no marketing copy, no em dashes. Text must fit in both languages.
-- Everything clickable has `cursor: pointer`; what drags sideways has `ew-resize`.
-- Alerts are in-app dialogs, never `alert()` or `confirm()`. Scrollbars come from the design system.
+- What drags sideways has `ew-resize`.
 - Export is a tab of the tool rail. Zoom has no buttons, only wheel and keyboard. Every editor can close its file.
 - Phones: media full width at the top, then the timeline, the panel and the tool bar at the bottom.
-- Aim for 120 fps: animate only `transform` and `opacity`, no CSS blur on large areas.
+- Aim for 120 fps.
 - Check every interface change in French and English at 1440, 1100, 820 and 390 px, light and dark.
 - Home: a big drop zone at the top (phones too), then a plain list of what the app does.
 - Behind media: a blurred ambient copy of the picture (`Ambient`), never flat black. Phones: full-bleed media, no black
@@ -76,9 +76,3 @@ bun run test:rust
 ## Local files
 
 Personal tooling stays out of the repository: `.claude/`, `.impeccable/` and the like are ignored and must not be added.
-
-## Design system
-
-This project uses the Xantoom design system. Before any UI work (pages, components, styles, motion, icons,
-layout), load the `xantoom-design` skill (installed on the machine, not in this repository) and follow it.
-`bun run lint` also runs its lint. An exception kept on purpose carries its reason: `x-lint-ignore <rule>: <reason>`.
