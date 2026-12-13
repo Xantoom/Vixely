@@ -253,6 +253,7 @@ export function PanelTitle({
 	return (
 		<div
 			data-panel-title
+			data-x-pinned
 			className={`bg-bg border-line sticky top-0 z-10 -mx-5 -mb-1 flex h-14 flex-none items-center gap-1 border-b pe-3 max-md:h-12 ${onBack ? 'ps-2' : 'ps-5'}`}
 		>
 			{onBack && (
