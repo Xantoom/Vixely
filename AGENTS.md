@@ -50,7 +50,8 @@ bun run test:rust
 ## Rules of the interface
 
 - Built on the Xantoom design system (see below): its tokens, Geist and Geist Mono, focus ring and scrollbars.
-  Quiet flat chrome; colour only carries meaning. No gradients, glows, cards in panels or ALL CAPS.
+  Quiet flat chrome; colour only carries meaning. The only gradient is the logo's, on the main button outside the
+  editors; inside an editor, filled controls take its colour (`--ed`). No glows, cards in panels or ALL CAPS.
 - As little text as possible: icons with short tooltips, no marketing copy, no em dashes. Text must fit in both languages.
 - Everything clickable has `cursor: pointer`; what drags sideways has `ew-resize`.
 - Alerts are in-app dialogs, never `alert()` or `confirm()`. Scrollbars come from the design system.
