@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { sniffBytes } from './sniff';
 
 const enc = (text: string) => new TextEncoder().encode(text);

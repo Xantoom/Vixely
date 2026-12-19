@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { canRedo, canUndo, commit, createHistory, HISTORY_LIMIT, redo, replace, undo } from './history';
 
 interface Trim {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { Loudness } from './loudness';
 
 /** Blocks every 100 ms from 0.4 s: `level(k)` LUFS, true peak 0.5. */

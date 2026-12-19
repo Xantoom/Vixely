@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'bun:test';
 import { initAudioSync } from '@/wasm/audio';
 import wasmUrl from '@/wasm/vixely-audio/vixely_audio_bg.wasm?url&inline';
 import { SpeedPitch, TimeStretcher } from './stretch';

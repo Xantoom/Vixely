@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { assembleWebp, pictureChunks } from './webp-animation';
 
 /** A still WebP with a VP8X header, an ALPH chunk, an odd-sized VP8 chunk and an EXIF chunk. */

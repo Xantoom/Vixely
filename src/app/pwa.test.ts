@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'bun:test';
 import { hasOpenFile, type OpenedFile, useSession } from '@/media/session';
 import { autoUpdateWhenIdle, usePwa } from './pwa';
 

@@ -1,5 +1,5 @@
+import { describe, expect, it } from 'bun:test';
 import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny';
-import { describe, expect, it } from 'vitest';
 import { initAudioSync } from '@/wasm/audio';
 import audioWasmUrl from '@/wasm/vixely-audio/vixely_audio_bg.wasm?url&inline';
 import alacFile from './fixtures/alac.m4a?url&inline';

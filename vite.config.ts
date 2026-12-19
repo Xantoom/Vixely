@@ -1,4 +1,3 @@
-/// <reference types="vitest/config" />
 import { readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
@@ -86,5 +85,4 @@ export default defineConfig({
 	build: { target: 'es2023', manifest: true },
 	// Workers share chunks with the app: the default format copies what they import lazily into each.
 	worker: { format: 'es' },
-	test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });

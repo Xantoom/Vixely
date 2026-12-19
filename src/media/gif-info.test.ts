@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { readGifInfo } from './gif-info';
 
 /** A 2 × 1 GIF: a 4-colour global palette, a loop block, two frames of 50 and 5 hundredths. */

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'bun:test';
 import { cut, type Kept, keptRanges, restoreCut, setTrim } from './kept';
 
 const doc = (): Kept => ({ duration: 10, trim: { start: 0, end: 10 }, cuts: [] });

@@ -15,7 +15,7 @@
 		"allowJs": true,
 		"skipLibCheck": true,
 		"noEmit": true,
-		"types": ["vite/client"],
+		"types": ["vite/client", "bun"],
 		"paths": { "@/*": ["./src/*"] }
 	},
 	"include": ["src", "worker"]

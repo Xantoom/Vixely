@@ -1,5 +1,5 @@
+import { describe, expect, it } from 'bun:test';
 import { unzlibSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
 import { encodeBmp, encodeTiff, jpegQuality, packIco } from './image-formats';
 
 /** A 2 × 2 picture: red, green, blue, and half-transparent white. */

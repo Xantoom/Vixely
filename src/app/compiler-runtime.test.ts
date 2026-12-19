@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { syncLocaleCache } from './compiler-runtime';
 
 const SENTINEL = Symbol.for('react.memo_cache_sentinel');

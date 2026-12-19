@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { assFontEntry, fontMediaType, withAssFonts, woffToSfnt } from './font-attach';
 import { fontFamilies } from './font-names';
 

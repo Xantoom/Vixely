@@ -1,5 +1,5 @@
+import { describe, expect, it } from 'bun:test';
 import { unzipSync } from 'fflate';
-import { describe, expect, it } from 'vitest';
 import { createStreamingZip } from './file-destination';
 
 describe('createStreamingZip', () => {
