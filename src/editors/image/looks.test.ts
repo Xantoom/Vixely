@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { ADJUSTMENT_IDS, ADJUSTMENT_RANGE, sameAdjustments } from '@/editor/picture/document';
 import { autoAdjustments, lookAdjustments, LOOKS } from './looks';
 import { aspectOf, turnedAspect } from './store';

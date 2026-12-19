@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { duplicateCue, gridLines, insertAfter, joinWithNext, NEW_CUE, splitCue, type SubtitleDoc } from './document';
 
 function doc(format: SubtitleDoc['format'] = 'srt'): SubtitleDoc {

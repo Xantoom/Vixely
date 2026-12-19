@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { addCue, retime, syncPoints } from '../document';
 import { assTime, defaultGenerator, readGenerator, readScriptInfo, writeScriptInfo } from './ass';
 import { decodeText, detectEncoding } from './encoding';

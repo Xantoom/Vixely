@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'bun:test';
 import type { Cue, SubtitleDoc } from './document';
 import { checkLines } from './quality';
 

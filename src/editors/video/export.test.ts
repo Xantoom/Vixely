@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { createImageDoc } from '@/editor/picture/document';
 import type { SubtitleDoc } from '../subtitles/document';
 import { mergeParts } from './copy-tracks';

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { NO_STREAM_HDR, readPacketHdr, type StreamHdr, unescapeRbsp } from './bitstream';
 import { dtsExtension, eac3Atmos, flacDepth, trueHdAtmos, videoProfile } from './codec-details';
 import { readContainerFacts } from './container';

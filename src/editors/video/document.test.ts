@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { cut, isShortened, keptRanges, outputDuration, setTrim } from '@/document/kept';
 import { createText } from '@/editor/overlays/model';
 import { composeTurn, createVideoDoc, editTurn, fadeLevel, pictureChange, timeShaped, videoLength } from './document';

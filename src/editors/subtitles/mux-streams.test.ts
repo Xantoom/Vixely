@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'bun:test';
 import { applyTiming, outputFormat, useSubtitleBatch } from './batch';
 import type { SubtitleDoc } from './document';
 import { parseAss } from './formats/ass';
 import { matroskaStream, timedTextStream, trackCodec } from './mux-streams';
 
-vi.mock('@/wasm/subs', () => ({ loadSubs: vi.fn() }));
+void vi.mock('@/wasm/subs', () => ({ loadSubs: vi.fn() }));
 
 const decoder = new TextDecoder();
 

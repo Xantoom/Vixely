@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'bun:test';
 import type { ExtractedTrack, SubtitleTrackInfo } from '@/media/subtitle-source';
 import { preferredTrack, timedText, trackDoc, webvttCues } from './tracks';
 
-vi.mock('@/wasm/subs', () => ({ loadSubs: vi.fn() }));
+void vi.mock('@/wasm/subs', () => ({ loadSubs: vi.fn() }));
 
 const encoder = new TextEncoder();
 

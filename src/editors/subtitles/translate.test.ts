@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import type { SubtitleDoc } from './document';
 import { fileLanguage } from './project';
 import { translationTrack, untranslated } from './translate';

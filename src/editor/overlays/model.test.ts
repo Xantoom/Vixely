@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { createDrawing, fitDrawing } from './model';
 
 const output = { width: 1000, height: 500 };

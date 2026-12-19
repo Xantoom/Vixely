@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { FLAT_EQ } from '@/media/sound';
 import { createVideoDoc } from '../video/document';
 import type { SourceFormat } from './export';
