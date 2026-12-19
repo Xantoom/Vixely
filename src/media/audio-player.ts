@@ -41,8 +41,6 @@ export class AudioPlayer {
 	private ready: Promise<boolean>;
 	private context: AudioContext | null = null;
 	private gain: GainNode | null = null;
-	/** How loud the person listening wants it, after the edits' volume. */
-	private output: GainNode | null = null;
 	private stopListening: (() => void) | null = null;
 	/** The equalizer's filters, one per band, before the gain. */
 	private filters: BiquadFilterNode[] = [];
@@ -194,7 +192,6 @@ export class AudioPlayer {
 			});
 			const output = context.createGain();
 			output.gain.value = listeningGain(useListening.getState());
-			this.output = output;
 			this.stopListening = useListening.subscribe((state) => {
 				output.gain.setTargetAtTime(listeningGain(state), context.currentTime, 0.015);
 			});

@@ -107,13 +107,11 @@ function Thumbnail({
 				void source.fetch(frame.source).then((picture) => {
 					const context = canvas.getContext('2d');
 					if (!live || current !== generation || !context || !picture) return;
-					if (
-						!(
-							picture instanceof ImageBitmap ||
-							picture instanceof HTMLCanvasElement ||
-							picture instanceof OffscreenCanvas
-						)
-					)
+					if (!(
+						picture instanceof ImageBitmap ||
+						picture instanceof HTMLCanvasElement ||
+						picture instanceof OffscreenCanvas
+					))
 						return;
 					const size = frameLayout(doc, source, null);
 					const ratio = window.devicePixelRatio || 1;

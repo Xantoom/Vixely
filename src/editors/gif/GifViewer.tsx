@@ -106,13 +106,11 @@ function GifPicture({
 		const draw = (picture: CanvasImageSource) => {
 			// A picture freed while switching files is skipped; the next one draws.
 			if (picture instanceof ImageBitmap && picture.width === 0) return;
-			if (
-				!(
-					picture instanceof ImageBitmap ||
-					picture instanceof HTMLCanvasElement ||
-					picture instanceof OffscreenCanvas
-				)
-			)
+			if (!(
+				picture instanceof ImageBitmap ||
+				picture instanceof HTMLCanvasElement ||
+				picture instanceof OffscreenCanvas
+			))
 				return;
 			const options = { time: frame.start, source: frame.source, length, overlays: !hasOverlays };
 			const original = originalRef.current;

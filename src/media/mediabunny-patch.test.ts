@@ -17,10 +17,9 @@ describe('patched Mediabunny', () => {
 	});
 
 	it('reads and streams ALAC packets from MP4/M4A through vixely-audio', async () => {
-		const [file, wasm] = await Promise.all([
-			(await fetch(alacFile)).arrayBuffer(),
-			initAudioSync(await (await fetch(audioWasmUrl)).arrayBuffer()),
-		]);
+		const [alacResponse, wasmResponse] = await Promise.all([fetch(alacFile), fetch(audioWasmUrl)]);
+		const [file, wasmBytes] = await Promise.all([alacResponse.arrayBuffer(), wasmResponse.arrayBuffer()]);
+		const wasm = await initAudioSync(wasmBytes);
 		const input = new Input({ source: new BufferSource(file), formats: ALL_FORMATS });
 		try {
 			const audio = await input.getPrimaryAudioTrack();
