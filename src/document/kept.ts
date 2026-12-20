@@ -56,9 +56,21 @@ function normaliseCuts(cuts: readonly Range[], trim: Range): Range[] {
 	return merged;
 }
 
-/** Applies a new trim and cuts, unless they would leave almost nothing. */
+/** Applies a new trim and cuts, folding edge cuts into the trim so handles match the output. */
 function withRanges<T extends Kept>(doc: T, trim: Range, cuts: readonly Range[]): T {
-	const next = { ...doc, trim, cuts: normaliseCuts(cuts, trim) };
+	let { start, end } = trim;
+	const inner = normaliseCuts(cuts, trim);
+	const first = inner[0];
+	if (first && first.start <= start) {
+		start = first.end;
+		inner.shift();
+	}
+	const last = inner.at(-1);
+	if (last && last.end >= end) {
+		end = last.start;
+		inner.pop();
+	}
+	const next = { ...doc, trim: { start, end }, cuts: inner };
 	if (outputDuration(next) < MIN_OUTPUT) return doc;
 	return next;
 }

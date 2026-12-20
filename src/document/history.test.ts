@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'bun:test';
-import { canRedo, canUndo, commit, createHistory, HISTORY_LIMIT, redo, replace, undo } from './history';
+import {
+	canRedo,
+	canUndo,
+	commit,
+	createHistory,
+	HISTORY_LIMIT,
+	type HistorySlice,
+	historySlice,
+	redo,
+	replace,
+	undo,
+} from './history';
 
 interface Trim {
 	start: number;
@@ -57,5 +68,21 @@ describe('history', () => {
 		const h = createHistory(initial);
 		expect(undo(h)).toBe(h);
 		expect(redo(h)).toBe(h);
+	});
+
+	it('commits from gestureStart if apply runs during an unsettled preview', () => {
+		let state: HistorySlice<Trim>;
+		state = historySlice(
+			initial,
+			(partial) => {
+				state = { ...state, ...partial };
+			},
+			() => state,
+		);
+		state.preview(() => ({ start: 5, end: 64 }));
+		state.apply(() => ({ start: 10, end: 64 }));
+		expect(state.history.present).toEqual({ start: 10, end: 64 });
+		expect(state.history.past).toEqual([initial]);
+		expect(state.gestureStart).toBeNull();
 	});
 });

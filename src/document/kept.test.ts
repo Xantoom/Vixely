@@ -24,4 +24,14 @@ describe('kept ranges', () => {
 	test('cuts outside the trim are dropped', () => {
 		expect(setTrim(cut(doc(), { start: 7, end: 8 }), { start: 0, end: 6 }).cuts).toEqual([]);
 	});
+
+	test('cuts touching a trim edge fold into the trim', () => {
+		const afterTrim = setTrim(cut(doc(), { start: 4, end: 7 }), { start: 0, end: 7 });
+		expect(afterTrim.trim).toEqual({ start: 0, end: 4 });
+		expect(afterTrim.cuts).toEqual([]);
+
+		const afterEdgeCut = cut(cut(doc(), { start: 2, end: 4 }), { start: 0, end: 2 });
+		expect(afterEdgeCut.trim).toEqual({ start: 4, end: 10 });
+		expect(afterEdgeCut.cuts).toEqual([]);
+	});
 });

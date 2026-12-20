@@ -79,8 +79,9 @@ export function historySlice<T>(
 		history: createHistory(initial),
 		gestureStart: null,
 		apply(change) {
-			const { history } = get();
-			set({ history: commit(history, change(history.present)), gestureStart: null });
+			const { history, gestureStart } = get();
+			const base = gestureStart === null ? history : replace(history, gestureStart);
+			set({ history: commit(base, change(history.present)), gestureStart: null });
 		},
 		preview(change) {
 			const { history, gestureStart } = get();
@@ -88,7 +89,7 @@ export function historySlice<T>(
 		},
 		settle() {
 			const { history, gestureStart } = get();
-			if (!gestureStart) return;
+			if (gestureStart === null) return;
 			set({ history: commit(replace(history, gestureStart), history.present), gestureStart: null });
 		},
 		undo() {
