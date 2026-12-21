@@ -28,14 +28,17 @@ jobs:
         # A branch of this repository is checked when pushed: its pull request would only repeat that.
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
         runs-on: ubuntu-latest
+        timeout-minutes: 30
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
 
-            - uses: oven-sh/setup-bun@v2
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: 1.5.0
 
-            - uses: actions/cache@v6
+            - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ~/.bun/install/cache
                   key: bun-${{ hashFiles('bun.lock') }}
@@ -44,7 +47,7 @@ jobs:
             # On a partial restore, build-wasm.ts only rebuilds the crates whose inputs changed.
             - name: Restore the WebAssembly
               id: wasm
-              uses: actions/cache@v6
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: src/wasm/vixely-*
                   key: wasm-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'vendor/**', 'vixely-*/**', 'scripts/build-wasm.ts') }}
@@ -52,7 +55,7 @@ jobs:
 
             - name: Install Rust toolchain
               if: steps.wasm.outputs.cache-hit != 'true'
-              uses: dtolnay/rust-toolchain@stable
+              uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
               with:
                   targets: wasm32-unknown-unknown
 
@@ -61,14 +64,14 @@ jobs:
               if: steps.wasm.outputs.cache-hit != 'true'
               run: rustup toolchain install nightly-2026-09-20 --profile minimal --component rust-src --target wasm32-unknown-unknown
 
-            - uses: Swatinem/rust-cache@v2
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               if: steps.wasm.outputs.cache-hit != 'true'
 
             - name: Install clang and llvm
               if: steps.wasm.outputs.cache-hit != 'true'
               run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang llvm
 
-            - uses: taiki-e/install-action@v2
+            - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
               if: steps.wasm.outputs.cache-hit != 'true'
               with:
                   tool: wasm-pack@0.15.2
@@ -110,7 +113,7 @@ jobs:
 
             - name: Keep the build
               if: github.event_name != 'pull_request' && github.ref_name == 'main'
-              uses: actions/upload-artifact@v7
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: dist
                   path: dist
@@ -121,13 +124,16 @@ jobs:
         name: Test Rust
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
         runs-on: ubuntu-latest
+        timeout-minutes: 20
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
 
             # A mark left once these sources passed: found, there is nothing to test again.
             - name: Look for a passed run
               id: tested
-              uses: actions/cache/restore@v6
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: .rust-tested
                   key: rust-tested-${{ hashFiles('Cargo.toml', 'Cargo.lock', '.cargo/**', 'vendor/**', 'vixely-*/**') }}
@@ -135,9 +141,9 @@ jobs:
 
             - name: Install Rust toolchain
               if: steps.tested.outputs.cache-hit != 'true'
-              uses: dtolnay/rust-toolchain@stable
+              uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
 
-            - uses: Swatinem/rust-cache@v2
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               if: steps.tested.outputs.cache-hit != 'true'
 
             - name: Lint and test
@@ -146,7 +152,7 @@ jobs:
 
             - name: Remember the passed run
               if: steps.tested.outputs.cache-hit != 'true'
-              uses: actions/cache/save@v6
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: .rust-tested
                   key: ${{ steps.tested.outputs.cache-primary-key }}
@@ -156,27 +162,29 @@ jobs:
         needs: [check, rust]
         if: github.event_name != 'pull_request' && github.ref_name == 'main'
         runs-on: ubuntu-latest
+        timeout-minutes: 10
         # One deployment at a time.
         concurrency:
             group: deploy-${{ github.ref }}
             cancel-in-progress: false
         steps:
-            - uses: actions/checkout@v7
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
+                  persist-credentials: false
                   sparse-checkout: |
                       wrangler.jsonc
                       worker
 
-            - uses: actions/download-artifact@v8
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
               with:
                   name: dist
                   path: dist
 
-            - uses: oven-sh/setup-bun@v2
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
               with:
                   bun-version: 1.5.0
 
-            - uses: actions/cache@v6
+            - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ~/.bun/install/cache
                   key: bun-wrangler-4
