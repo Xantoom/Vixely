@@ -5,7 +5,8 @@
  * manifest or the lockfile are newer than its output. `--force` rebuilds everything (CI, Docker).
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -44,7 +45,7 @@ const CRATES: Crate[] = [
 	{ dir: 'vixely-subs', out: 'src/wasm/vixely-subs', name: 'vixely_subs' },
 	{ dir: 'vixely-truehd', out: 'src/wasm/vixely-truehd', name: 'vixely_truehd', watch: ['vendor/truehd'] },
 ];
-const force = process.argv.includes('--force') || process.env.CI === 'true';
+const force = process.argv.includes('--force');
 
 /**
  * vixely-image compiles C (libdeflate, for oxipng) to wasm32, which needs clang and llvm-ar.
@@ -69,22 +70,43 @@ const path = (process.env.PATH ?? '')
 	.join(':');
 const env = { ...process.env, PATH: path, CC_wasm32_unknown_unknown: cc, AR_wasm32_unknown_unknown: ar };
 
-function newest(path: string): number {
-	const stat = statSync(path);
-	if (!stat.isDirectory()) return stat.mtimeMs;
-	return Math.max(stat.mtimeMs, ...readdirSync(path).map((entry) => newest(join(path, entry))));
+function hashPath(hash: ReturnType<typeof createHash>, target: string): void {
+	const stat = statSync(target);
+	if (!stat.isDirectory()) {
+		hash.update(target);
+		hash.update('\0');
+		hash.update(readFileSync(target));
+		hash.update('\0');
+		return;
+	}
+	for (const entry of readdirSync(target).sort()) {
+		hashPath(hash, join(target, entry));
+	}
+}
+
+function crateHash(crate: Crate): string {
+	const hash = createHash('sha256');
+	hash.update(
+		JSON.stringify({ name: crate.name, threads: crate.threads ?? [], nightly: crate.threads ? NIGHTLY : null }),
+	);
+	for (const target of [
+		'Cargo.toml',
+		'Cargo.lock',
+		'.cargo',
+		'scripts/build-wasm.ts',
+		crate.dir,
+		...(crate.watch ?? []),
+	]) {
+		hashPath(hash, target);
+	}
+	return hash.digest('hex');
 }
 
 async function build(crate: Crate): Promise<void> {
 	const output = join(crate.out, `${crate.name}_bg.wasm`);
-	const inputs = Math.max(
-		newest(crate.dir),
-		...(crate.watch ?? []).map(newest),
-		newest('Cargo.toml'),
-		newest('Cargo.lock'),
-		newest('.cargo'),
-	);
-	if (!force && existsSync(output) && statSync(output).mtimeMs > inputs) {
+	const stamp = join(crate.out, '.hash');
+	const digest = crateHash(crate);
+	if (!force && existsSync(output) && existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === digest) {
 		console.log(`${crate.out}: up to date`);
 		return;
 	}
@@ -141,6 +163,7 @@ async function build(crate: Crate): Promise<void> {
 			`${JSON.stringify({ name: crate.out.split('/').pop(), type: 'module', main: `${crate.name}.js` }, null, '\t')}\n`,
 		);
 	}
+	writeFileSync(stamp, `${digest}\n`);
 }
 
 // Two lanes at once: the threaded build has its own target folder, so it runs beside the others,
