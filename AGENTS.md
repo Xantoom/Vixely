@@ -18,6 +18,7 @@ bun run typecheck && bun run lint && bun run fmt:check && bun run test
 bun run test:rust
 ```
 
+- Visual check during UI work: run `xantoom-design visual <url>` (phone/wide × light/dark screenshots + overflow/fonts/errors via `agent-browser`) and inspect the PNGs.
 - After changing a patched package, delete `node_modules/.vite` and restart the dev server.
 - `FFMPEG=/path/to/ffmpeg bun scripts/app-samples.ts` rewrites the example files the editors offer (`public/samples/`).
   The home page pictures (`public/shots/`, 1920 and 960 px WebP, light and dark, en and fr) and `public/og-image.png` are
