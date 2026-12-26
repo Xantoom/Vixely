@@ -15,5 +15,8 @@ js-sys = "0.3"
 # Matroska tracks may be zlib-compressed (older mkvmerge did it by default for subtitles).
 miniz_oxide = "0.9"
 
+[lints]
+workspace = true
+
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["-Os", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types", "--enable-multivalue", "--enable-simd"]

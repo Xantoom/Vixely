@@ -24,5 +24,8 @@ wasm-bindgen-rayon = { version = "1.3", optional = true }
 # compiler, and loaded only on cross-origin isolated pages.
 threads = ["dep:wasm-bindgen-rayon", "jxl-encoder/parallel"]
 
+[lints]
+workspace = true
+
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["-O3", "--enable-threads", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types", "--enable-multivalue", "--enable-simd"]

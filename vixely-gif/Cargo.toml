@@ -33,5 +33,8 @@ wasm-bindgen-rayon = { version = "1.3", optional = true }
 # Spreads gifski resize, quantization and LZW compression across cores via wasm-bindgen-rayon.
 threads = ["dep:wasm-bindgen-rayon", "gifski/threads", "imagequant/threads"]
 
+[lints]
+workspace = true
+
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["-O3", "--enable-threads", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types", "--enable-multivalue", "--enable-simd"]

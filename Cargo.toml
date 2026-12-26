@@ -2,11 +2,17 @@
 resolver = "3"
 members = ["vixely-core", "vixely-image", "vixely-avif", "vixely-jxl", "vixely-audio", "vixely-gif", "vixely-subs", "vixely-truehd"]
 
+# A dependency no target of its crate uses.
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+
 [profile.release]
 opt-level = 3
 lto = true
 codegen-units = 1
 panic = "abort"
+# No path of the machine that builds in what ships.
+trim-paths = "object"
 
 # Non-DSP crates (file sniffing, EXIF, container/subtitle parsing) favour smaller WASM binaries.
 [profile.release.package.vixely-core]

@@ -17,5 +17,8 @@ nnnoiseless = { version = "0.5", default-features = false }
 # Apple Lossless packet decoder, streamed through Mediabunny.
 symphonia = { version = "0.6", default-features = false, features = ["alac"] }
 
+[lints]
+workspace = true
+
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ["-O3", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types", "--enable-multivalue", "--enable-simd"]
