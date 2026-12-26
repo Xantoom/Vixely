@@ -1,0 +1,5 @@
+[toolchain]
+channel = "stable"
+# rust-src: the multithreaded codecs rebuild the standard library (scripts/build-wasm.ts).
+components = ["rustfmt", "clippy", "rust-src"]
+targets = ["wasm32-unknown-unknown"]

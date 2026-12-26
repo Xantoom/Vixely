@@ -26,7 +26,7 @@ Files are read, edited and saved on the device. The site works offline once load
 
 ## Development
 
-Needs [Bun](https://bun.sh), Rust with the `wasm32-unknown-unknown` target, [wasm-pack](https://github.com/wasm-bindgen/wasm-pack), clang and llvm. The multithreaded image codecs also need the nightly toolchain pinned in `scripts/build-wasm.ts`, with its `rust-src` component.
+Needs [Bun](https://bun.sh), [rustup](https://rustup.rs) (it installs what `rust-toolchain.toml` asks for), [wasm-pack](https://github.com/wasm-bindgen/wasm-pack), clang and llvm.
 
 ```bash
 bun install

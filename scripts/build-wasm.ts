@@ -9,12 +9,6 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/**
- * The nightly compiler for multithreaded builds: WebAssembly threads need the standard library
- * rebuilt with atomics, which only nightly can do. Pinned, so builds stay reproducible.
- */
-export const NIGHTLY = 'nightly-2026-11-06';
-
 interface Crate {
 	dir: string;
 	out: string;
@@ -86,13 +80,12 @@ function hashPath(hash: ReturnType<typeof createHash>, target: string): void {
 
 function crateHash(crate: Crate): string {
 	const hash = createHash('sha256');
-	hash.update(
-		JSON.stringify({ name: crate.name, threads: crate.threads ?? [], nightly: crate.threads ? NIGHTLY : null }),
-	);
+	hash.update(JSON.stringify({ name: crate.name, threads: crate.threads ?? [] }));
 	for (const target of [
 		'Cargo.toml',
 		'Cargo.lock',
 		'.cargo',
+		'rust-toolchain.toml',
 		'scripts/build-wasm.ts',
 		crate.dir,
 		...(crate.watch ?? []),
@@ -127,7 +120,10 @@ async function build(crate: Crate): Promise<void> {
 		? {
 				args: ['--', '--features', crate.threads.join(','), '-Z', 'build-std=panic_abort,std'],
 				env: {
-					RUSTUP_TOOLCHAIN: NIGHTLY,
+					// WebAssembly threads need the standard library rebuilt with atomics (`-Z build-std`, from the
+					// `rust-src` component). Cargo keeps that flag for nightly: this lets the stable compiler
+					// take it, so that one Rust builds everything.
+					RUSTC_BOOTSTRAP: '1',
 					// Replaces .cargo/config.toml's flags: threads need atomics and a shared memory,
 					// allowed to grow to 4 GB for large pictures.
 					RUSTFLAGS: [
