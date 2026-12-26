@@ -13,7 +13,7 @@ import { join } from 'node:path';
  * The nightly compiler for multithreaded builds: WebAssembly threads need the standard library
  * rebuilt with atomics, which only nightly can do. Pinned, so builds stay reproducible.
  */
-export const NIGHTLY = 'nightly-2026-09-20';
+export const NIGHTLY = 'nightly-2026-11-06';
 
 interface Crate {
 	dir: string;

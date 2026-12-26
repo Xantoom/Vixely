@@ -205,45 +205,6 @@ impl LoudnessMeter {
 	}
 }
 
-#[cfg(test)]
-mod tests {
-	use super::*;
-
-	fn sine(rate: usize, seconds: usize, amplitude: f32) -> Vec<f32> {
-		(0..rate * seconds)
-			.map(|i| (i as f32 / rate as f32 * 1000.0 * std::f32::consts::TAU).sin() * amplitude)
-			.collect()
-	}
-
-	/// BS.1770 is calibrated so a full-scale 1 kHz sine in one channel reads −3.01 LUFS: the same
-	/// sine at −20 dBFS on both channels reads −20 LUFS.
-	#[test]
-	fn reads_the_reference_level() {
-		let rate = 48_000;
-		let mono = sine(rate, 2, 0.1);
-		let mut meter = LoudnessMeter::create(2, rate as u32).unwrap();
-		let block = rate / 10;
-		let mut last = f64::NEG_INFINITY;
-		let mut peak: f64 = 0.0;
-		for step in 0..20 {
-			let part = &mono[step * block..(step + 1) * block];
-			let mut planar = part.to_vec();
-			planar.extend(part);
-			meter.add_planar(&planar, block).unwrap();
-			last = meter.momentary();
-			peak = peak.max(meter.true_peak());
-		}
-		assert!((last + 20.0).abs() < 0.1, "{last}");
-		assert!((peak - 0.1).abs() < 0.002, "{peak}");
-	}
-
-	#[test]
-	fn rejects_short_input() {
-		let mut meter = LoudnessMeter::create(2, 48_000).unwrap();
-		assert!(meter.add_planar(&[0.0; 10], 10).is_err());
-	}
-}
-
 /// An AIFF file as WAV: the header to put in front of its sound data, and how that data changes.
 #[wasm_bindgen]
 pub struct AiffWav {
@@ -332,5 +293,44 @@ impl AlacDecoder {
 
 	pub fn reset(&mut self) {
 		self.inner.reset();
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn sine(rate: usize, seconds: usize, amplitude: f32) -> Vec<f32> {
+		(0..rate * seconds)
+			.map(|i| (i as f32 / rate as f32 * 1000.0 * std::f32::consts::TAU).sin() * amplitude)
+			.collect()
+	}
+
+	/// BS.1770 is calibrated so a full-scale 1 kHz sine in one channel reads −3.01 LUFS: the same
+	/// sine at −20 dBFS on both channels reads −20 LUFS.
+	#[test]
+	fn reads_the_reference_level() {
+		let rate = 48_000;
+		let mono = sine(rate, 2, 0.1);
+		let mut meter = LoudnessMeter::create(2, rate as u32).unwrap();
+		let block = rate / 10;
+		let mut last = f64::NEG_INFINITY;
+		let mut peak: f64 = 0.0;
+		for step in 0..20 {
+			let part = &mono[step * block..(step + 1) * block];
+			let mut planar = part.to_vec();
+			planar.extend(part);
+			meter.add_planar(&planar, block).unwrap();
+			last = meter.momentary();
+			peak = peak.max(meter.true_peak());
+		}
+		assert!((last + 20.0).abs() < 0.1, "{last}");
+		assert!((peak - 0.1).abs() < 0.002, "{peak}");
+	}
+
+	#[test]
+	fn rejects_short_input() {
+		let mut meter = LoudnessMeter::create(2, 48_000).unwrap();
+		assert!(meter.add_planar(&[0.0; 10], 10).is_err());
 	}
 }
