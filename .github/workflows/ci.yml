@@ -57,6 +57,7 @@ jobs:
               if: steps.wasm.outputs.cache-hit != 'true'
               uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
               with:
+                  toolchain: stable
                   targets: wasm32-unknown-unknown
 
             # The multithreaded image codecs rebuild the standard library (see scripts/build-wasm.ts).
@@ -142,6 +143,9 @@ jobs:
             - name: Install Rust toolchain
               if: steps.tested.outputs.cache-hit != 'true'
               uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+              with:
+                  toolchain: stable
+                  components: clippy
 
             - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
               if: steps.tested.outputs.cache-hit != 'true'
