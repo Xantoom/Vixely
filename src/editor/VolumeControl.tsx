@@ -1,6 +1,6 @@
 import { Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { Popover } from 'xantoom-design/react';
+import { Popover } from '@/components/ui';
 import { isTyping } from '@/editor/shortcuts';
 import { formatPercent } from '@/lib/format';
 import { listeningGain, useListening } from '@/media/listening';

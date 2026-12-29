@@ -3,7 +3,7 @@
  * DurationField in 0.24.0 (Vixely alone used it): this is its v0.23.1 code, kept here.
  */
 import { type KeyboardEvent, type PointerEvent, type ReactElement, type Ref, useMemo, useRef, useState } from 'react';
-import { Field, type ControlProps, type NumberFieldProps } from 'xantoom-design/react';
+import { Field, type ControlProps, type NumberFieldProps } from '@/components/ui';
 
 const ICON = {
 	viewBox: '0 0 24 24',

@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { ChevronDown } from 'lucide-react';
-import { Menu as DsMenu, MenuItem as DsMenuItem } from 'xantoom-design/react';
+import { Menu as DsMenu, MenuItem as DsMenuItem } from '@/components/ui';
 import { EDITOR_ORDER, EDITORS, type MediaKind } from '@/editors/registry';
 import { m } from '@/paraglide/messages.js';
 import { Tile } from '@/ui/Tile';

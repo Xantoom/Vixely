@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Dialog } from 'xantoom-design/react';
+import { Dialog } from '@/components/ui';
 
 /**
  * A short message that waits for an answer: the design system's alert dialog, never the browser's `alert()` or

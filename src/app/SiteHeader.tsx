@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Menu as MenuIcon, MonitorDown } from 'lucide-react';
-import { Menu as DsMenu, MenuItem as DsMenuItem } from 'xantoom-design/react';
+import { Menu as DsMenu, MenuItem as DsMenuItem } from '@/components/ui';
 import { m } from '@/paraglide/messages.js';
 import { IconButton } from '@/ui/Button';
 import { LogoMark } from '@/ui/Logo';

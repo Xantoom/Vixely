@@ -7,7 +7,7 @@ import {
 	Switch as DsSwitch,
 	TextField as DsTextField,
 	type SelectProps,
-} from 'xantoom-design/react';
+} from '@/components/ui';
 import { m } from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { DurationField } from './DurationField';

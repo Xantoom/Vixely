@@ -1,11 +1,11 @@
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { StatusPage } from 'xantoom-design/react';
 import { GlobalDrop } from '@/app/GlobalDrop';
 import { usePageHead } from '@/app/head';
 import { LocaleContext, useRootLocale } from '@/app/locale';
 import { SiteFooter } from '@/app/SiteFooter';
 import { SiteHeader } from '@/app/SiteHeader';
+import { StatusPage } from '@/components/ui';
 import { EDITOR_ORDER, EDITORS } from '@/editors/registry';
 import { m } from '@/paraglide/messages.js';
 import { Tile } from '@/ui/Tile';

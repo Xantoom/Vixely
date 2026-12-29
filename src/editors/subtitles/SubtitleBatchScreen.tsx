@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Plus, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Radios } from 'xantoom-design/react';
+import { Radios } from '@/components/ui';
 import type { ItemStatus } from '@/editor/BatchList';
 import { EditorLayout, PanelTitle } from '@/editor/EditorLayout';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';

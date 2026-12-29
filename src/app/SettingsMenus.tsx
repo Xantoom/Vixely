@@ -1,5 +1,5 @@
 import { Moon, Sun } from 'lucide-react';
-import { LanguageMenu as Languages, SystemIcon, ThemeCycle } from 'xantoom-design/react';
+import { LanguageMenu as Languages, SystemIcon, ThemeCycle } from '@/components/ui';
 import { m } from '@/paraglide/messages.js';
 import { locales } from '@/paraglide/runtime.js';
 import { changeLocale, LOCALE_NAMES, useLocale } from './locale';

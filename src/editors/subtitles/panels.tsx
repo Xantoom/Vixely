@@ -10,7 +10,7 @@ import {
 	TriangleAlert,
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { Radios } from 'xantoom-design/react';
+import { Radios } from '@/components/ui';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
 import { Row } from '@/editor/facts';

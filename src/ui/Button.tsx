@@ -1,7 +1,7 @@
 // Buttons are the design system's. In an editor, its primary look and pressed state take the editor's colour
 // (app.css maps the design system's fill and accent onto it).
 import type { ButtonHTMLAttributes } from 'react';
-import { Button as DsButton } from 'xantoom-design/react';
+import { Button as DsButton } from '@/components/ui';
 
 export function Button({
 	variant = 'secondary',
@@ -17,4 +17,4 @@ export function Button({
 }
 
 /** A square button for one icon: named by `label`, which its tooltip repeats unless `tooltip` is false. */
-export { IconButton } from 'xantoom-design/react';
+export { IconButton } from '@/components/ui';

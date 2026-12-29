@@ -1,6 +1,6 @@
 import { Scissors } from 'lucide-react';
 import { useId, useMemo, useRef, useState } from 'react';
-import { Radios } from 'xantoom-design/react';
+import { Radios } from '@/components/ui';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { KeptPanel } from '@/editor/KeptPanel';
 import { Group, ResetButton, SpeedChoices } from '@/editor/panel-parts';

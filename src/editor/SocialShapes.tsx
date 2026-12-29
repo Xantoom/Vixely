@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SearchField } from 'xantoom-design/react';
+import { SearchField } from '@/components/ui';
 import type { FixedAspect } from '@/editor/picture/aspect';
 import { searchable } from '@/lib/format';
 import { m } from '@/paraglide/messages.js';

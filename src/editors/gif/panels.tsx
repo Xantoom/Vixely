@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Radios } from 'xantoom-design/react';
+import { Radios } from '@/components/ui';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { Row } from '@/editor/facts';
 import { FilePanel } from '@/editor/Inspector';

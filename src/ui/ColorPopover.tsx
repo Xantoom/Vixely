@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ColorPicker, Popover } from 'xantoom-design/react';
+import { ColorPicker, Popover } from '@/components/ui';
 import { m } from '@/paraglide/messages.js';
 
 /**

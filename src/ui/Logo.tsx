@@ -1,4 +1,4 @@
-import { Brand } from 'xantoom-design/react';
+import { Brand } from '@/components/ui';
 
 /**
  * The Vixely mark, from the design system's logos: the V selected for editing, inside the box and the four square

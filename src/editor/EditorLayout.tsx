@@ -1,12 +1,12 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Download, House, Keyboard, Languages, Moon, Redo2, Scan, Sun, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { SystemIcon } from 'xantoom-design/react';
 import { AppBar, type EditorActions } from '@/app/AppBar';
 import { entranceSide, useEditorEntrance, useShownOnce } from '@/app/editor-motion';
 import { changeLocale, LOCALE_NAMES } from '@/app/locale';
 import { useTask } from '@/app/task-context';
 import { setThemeMode, useTheme } from '@/app/theme';
+import { SystemIcon } from '@/components/ui';
 import { EDITOR_ORDER, EDITORS, type MediaKind, TOOL_LABELS, type ToolId } from '@/editors/registry';
 import { m } from '@/paraglide/messages.js';
 import { getLocale, locales } from '@/paraglide/runtime.js';

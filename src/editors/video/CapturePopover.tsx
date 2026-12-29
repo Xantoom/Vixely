@@ -1,6 +1,6 @@
 import { Camera, Download, Image as ImageIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Options, Popover, useClose } from 'xantoom-design/react';
+import { Options, Popover, useClose } from '@/components/ui';
 import { m } from '@/paraglide/messages.js';
 
 /** The picture taken: as the preview shows it, or as the video has it. */

@@ -5,7 +5,7 @@ import {
 	TrianglesCenterlineDashedVertical,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Options } from 'xantoom-design/react';
+import { Options } from '@/components/ui';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { ASPECT_LABELS, Group, ResetButton, Section, ToolButton } from '@/editor/panel-parts';
 import { containRect, fitRatio } from '@/editor/picture/crop';

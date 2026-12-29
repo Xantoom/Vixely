@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { EllipsisVertical, MonitorDown, Moon, Redo2, Search, Sun, Undo2 } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
-import { Menu as DsMenu, MenuItem as DsMenuItem, MenuLabel, MenuSeparator, SystemIcon } from 'xantoom-design/react';
+import { Menu as DsMenu, MenuItem as DsMenuItem, MenuLabel, MenuSeparator, SystemIcon } from '@/components/ui';
 import { EDITOR_ORDER, EDITORS, type MediaKind } from '@/editors/registry';
 import { m } from '@/paraglide/messages.js';
 import { locales } from '@/paraglide/runtime.js';

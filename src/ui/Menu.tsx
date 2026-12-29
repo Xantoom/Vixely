@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { Menu as DsMenu, MenuItem as DsMenuItem, MenuLabel, MenuSeparator } from 'xantoom-design/react';
+import { Menu as DsMenu, MenuItem as DsMenuItem, MenuLabel, MenuSeparator } from '@/components/ui';
 
 export interface MenuItem<T extends string> {
 	value: T;

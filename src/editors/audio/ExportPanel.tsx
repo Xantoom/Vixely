@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Radios } from 'xantoom-design/react';
+import { Radios } from '@/components/ui';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { ExportAnnounce } from '@/editor/ExportAnnounce';
 import { Group } from '@/editor/panel-parts';

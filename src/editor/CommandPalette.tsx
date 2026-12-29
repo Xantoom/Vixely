@@ -1,5 +1,5 @@
 import { type ComponentType, useState } from 'react';
-import { type CommandGroup, CommandPalette as DsCommandPalette, Dialog } from 'xantoom-design/react';
+import { type CommandGroup, CommandPalette as DsCommandPalette, Dialog } from '@/components/ui';
 import { m } from '@/paraglide/messages.js';
 
 export interface Command {

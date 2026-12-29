@@ -1,4 +1,4 @@
-import { Radios } from 'xantoom-design/react';
+import { Radios } from '@/components/ui';
 import { Group } from '@/editor/panel-parts';
 import { effectiveCrop, fitWithin, type Size } from '@/editor/picture/document';
 import { SharedResizePanel } from '@/editor/ResizePanel';

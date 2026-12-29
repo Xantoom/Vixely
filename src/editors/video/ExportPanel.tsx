@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Film } from 'lucide-react';
 import { useEffect, useId } from 'react';
-import { Radios } from 'xantoom-design/react';
+import { Radios } from '@/components/ui';
 import { isShortened, keptRanges } from '@/document/kept';
 import { PanelTitle } from '@/editor/EditorLayout';
 import { Group, Section } from '@/editor/panel-parts';

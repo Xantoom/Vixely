@@ -1,4 +1,4 @@
-import { ErrorPage } from 'xantoom-design/react';
+import { ErrorPage } from '@/components/ui';
 import { m } from '@/paraglide/messages.js';
 
 /** Shown when a screen crashes, in place of the router's own message. */
