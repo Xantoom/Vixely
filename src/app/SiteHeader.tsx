@@ -60,7 +60,7 @@ export function SiteHeader() {
 						label={copy.nav.label}
 						className="min-w-44"
 						trigger={(props) => (
-							<IconButton {...props} data-menu="" label={copy.nav.label}>
+							<IconButton {...props} data-menu="" label={copy.nav.label} className="md:hidden">
 								<MenuIcon className="size-5" aria-hidden="true" />
 							</IconButton>
 						)}

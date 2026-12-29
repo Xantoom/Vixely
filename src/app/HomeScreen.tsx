@@ -11,8 +11,8 @@ import { SiteFooter } from './SiteFooter';
 import { SiteHeader } from './SiteHeader';
 import { TASKS } from './tasks';
 
-const SECTION = 'grid scroll-mt-20 gap-8 pt-[clamp(4rem,8vw,6.5rem)] max-md:gap-5 max-md:pt-14';
-const H2 = 'text-xl font-bold text-balance md:text-3xl';
+const SECTION = 'grid scroll-mt-20 gap-8 pt-[clamp(4rem,8vw,6.5rem)] max-md:gap-6 max-md:pt-14';
+const H2 = 'text-2xl font-bold tracking-tight text-balance md:text-3xl';
 
 /** The pictures of an editor, wrapping cleanly so every caption stays readable on phones too. */
 function ShotTabs({
@@ -45,11 +45,11 @@ function ShotTabs({
 
 function SectionHeader({ id, title, lede }: { id: string; title: string; lede?: string }) {
 	return (
-		<header className="grid max-w-[44rem] gap-3">
+		<header className="grid max-w-[46rem] gap-3">
 			<h2 id={id} className={H2}>
 				{title}
 			</h2>
-			{lede && <p className="text-md text-fg-faint">{lede}</p>}
+			{lede && <p className="text-base leading-relaxed text-fg-muted">{lede}</p>}
 		</header>
 	);
 }
@@ -143,13 +143,13 @@ function EditorTabs() {
 					<ShotTabs key={kind} shots={editor.shots} shot={shot} onShot={setShot} />
 				</figure>
 				<div className="grid gap-5">
-					<h3 className="text-xl font-bold">{editor.title}</h3>
-					<p className="text-md text-fg-faint">{editor.lede}</p>
+					<h3 className="text-2xl font-bold tracking-tight">{editor.title}</h3>
+					<p className="text-base leading-relaxed text-fg-muted">{editor.lede}</p>
 					<ul className="grid gap-4">
 						{editor.points.map(([title, text]) => (
-							<li key={title} className="grid gap-0.5">
-								<span className="text-sm font-bold">{title}</span>
-								<span className="text-sm text-fg-faint">{text}</span>
+							<li key={title} className="grid gap-1">
+								<span className="text-[0.9375rem] font-semibold text-fg">{title}</span>
+								<span className="text-[0.9375rem] leading-relaxed text-fg-muted">{text}</span>
 							</li>
 						))}
 					</ul>
@@ -265,7 +265,7 @@ export function HomeScreen() {
 	return (
 		<div className="flex min-h-full flex-col">
 			<SiteHeader />
-			<main className="x-container">
+			<main className="x-container pb-[clamp(4rem,8vw,6.5rem)]">
 				<Hero />
 				<EditorTabs />
 				<Tasks />

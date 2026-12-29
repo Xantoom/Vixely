@@ -76,12 +76,12 @@ export function DropZone({
 				}`}
 			>
 				{/* In an editor, its own kind of file; on the home page, every kind. Others still open. */}
-				<span className="mb-2 flex gap-1.5" aria-hidden="true">
+				<span className="mb-3 flex gap-2" aria-hidden="true">
 					{(prefer ? [prefer] : EDITOR_ORDER).map((kind) => (
 						<Tile key={kind} kind={kind} size="lg" />
 					))}
 				</span>
-				<strong>
+				<strong className="text-lg font-semibold text-fg">
 					{reading ?? (
 						<>
 							<span className="pointer-coarse:hidden">{m.drop_title()}</span>
@@ -91,7 +91,7 @@ export function DropZone({
 					)}
 				</strong>
 				{!reading && (
-					<span className="pointer-coarse:hidden">
+					<span className="pointer-coarse:hidden text-base text-fg-muted">
 						{m.drop_or()}{' '}
 						<span className="text-fg underline underline-offset-[3px]">{m.drop_choose()}</span>
 					</span>
